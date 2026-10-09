@@ -68,7 +68,7 @@ final class Newsletter_Test extends TestCase {
 					'headers' => [
 						'Content-Type' => 'application/json',
 					],
-					'body'    => '{"customerDetails":{"email":"user@example.com","firstName":""},"list":"Yoast newsletter"}',
+					'body'    => '{"customerDetails":{"email":"user@example.com","firstName":""},"list":"Yoast newsletter","source":["duplicate-post-welcome-banner","duplicate-post"]}',
 				],
 			)
 			->andReturn( $response );

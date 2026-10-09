@@ -122,6 +122,7 @@ class Newsletter {
 							'firstName' => '',
 						],
 						'list'            => 'Yoast newsletter',
+						'source'          => [ 'duplicate-post-welcome-banner', 'duplicate-post' ],
 					],
 				),
 			],
