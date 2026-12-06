@@ -556,6 +556,66 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that republish attaches the copy's media to the original post.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_attachments
+	 *
+	 * @return void
+	 */
+	public function test_republish_moves_copy_attachments_to_original() {
+		$original     = Mockery::mock( WP_Post::class );
+		$original->ID = 1;
+
+		$copy     = Mockery::mock( WP_Post::class );
+		$copy->ID = 123;
+
+		$this->instance->shouldAllowMockingProtectedMethods();
+		$this->instance->expects( 'republish_post_taxonomies' )->with( $copy )->once();
+		$this->instance->expects( 'republish_post_meta' )->with( $copy )->once();
+		$this->instance->expects( 'republish_post_elements' )->with( $copy, $original )->once();
+
+		Monkey\Functions\stubs(
+			[
+				'remove_action'    => true,
+				'add_action'       => true,
+				'update_post_meta' => true,
+			],
+		);
+
+		Monkey\Functions\expect( 'get_children' )
+			->once()
+			->with(
+				[
+					'post_parent' => 123,
+					'post_type'   => 'attachment',
+					'post_status' => 'any',
+					'fields'      => 'ids',
+				],
+			)
+			->andReturn( [ 10, 11 ] );
+
+		Monkey\Functions\expect( 'wp_update_post' )
+			->once()
+			->with(
+				[
+					'ID'          => 10,
+					'post_parent' => 1,
+				],
+			);
+		Monkey\Functions\expect( 'wp_update_post' )
+			->once()
+			->with(
+				[
+					'ID'          => 11,
+					'post_parent' => 1,
+				],
+			);
+
+		$this->instance->republish( $copy, $original );
+	}
+
+	/**
 	 * Tests the republish_scheduled_post function when an invalid copy is passed.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
