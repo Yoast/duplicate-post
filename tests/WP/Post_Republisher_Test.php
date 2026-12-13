@@ -213,6 +213,94 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that create_duplicate_for_rewrite_and_republish copies the password.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
+	 *
+	 * @return void
+	 */
+	public function test_create_duplicate_for_rewrite_and_republish_copies_password() {
+		$original = $this->create_original_post( [ 'post_password' => 'secret123' ] );
+		$copy     = $this->create_rewrite_and_republish_copy( $original );
+
+		$this->assertSame( 'secret123', $copy->post_password );
+	}
+
+	/**
+	 * Tests that republish keeps the password protection of the original post.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
+	 *
+	 * @return void
+	 */
+	public function test_republish_keeps_original_password() {
+		$original = $this->create_original_post( [ 'post_password' => 'secret123' ] );
+		$copy     = $this->create_rewrite_and_republish_copy( $original );
+
+		\wp_update_post(
+			[
+				'ID'           => $copy->ID,
+				'post_title'   => 'Updated Title',
+				'post_content' => 'Updated content.',
+			],
+		);
+		$copy = \get_post( $copy->ID );
+
+		$this->instance->republish( $copy, $original );
+
+		$this->assertSame( 'secret123', \get_post( $original->ID )->post_password );
+	}
+
+	/**
+	 * Tests that a changed password on the copy reaches the original on republish.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_elements
+	 *
+	 * @return void
+	 */
+	public function test_republish_applies_changed_password_from_copy() {
+		$original = $this->create_original_post( [ 'post_password' => 'secret123' ] );
+		$copy     = $this->create_rewrite_and_republish_copy( $original );
+
+		\wp_update_post(
+			[
+				'ID'            => $copy->ID,
+				'post_password' => 'newsecret456',
+			],
+		);
+		$copy = \get_post( $copy->ID );
+
+		$this->instance->republish( $copy, $original );
+
+		$this->assertSame( 'newsecret456', \get_post( $original->ID )->post_password );
+	}
+
+	/**
+	 * Tests that republish keeps an unprotected post unprotected.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 *
+	 * @return void
+	 */
+	public function test_republish_keeps_unprotected_post_unprotected() {
+		$original = $this->create_original_post();
+		$copy     = $this->create_rewrite_and_republish_copy( $original );
+
+		$this->assertEmpty( $copy->post_password );
+
+		$this->instance->republish( $copy, $original );
+
+		$this->assertEmpty( \get_post( $original->ID )->post_password );
+	}
+
+	/**
 	 * Tests that create_duplicate_for_rewrite_and_republish copies taxonomies.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
