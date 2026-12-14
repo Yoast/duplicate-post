@@ -128,6 +128,22 @@ class Admin_Bar {
 				);
 			}
 		}
+
+		$copy = $this->permissions_helper->get_rewrite_and_republish_copy( $post );
+
+		if ( $copy instanceof WP_Post && $copy->post_status !== 'trash' ) {
+			$edit_copy_link = \get_edit_post_link( $copy->ID );
+
+			if ( ! empty( $edit_copy_link ) ) {
+				$wp_admin_bar->add_menu(
+					[
+						'id'    => 'edit-rewrite-republish',
+						'title' => \__( 'Edit Rewritten Post', 'duplicate-post' ),
+						'href'  => $edit_copy_link,
+					],
+				);
+			}
+		}
 	}
 
 	/**
