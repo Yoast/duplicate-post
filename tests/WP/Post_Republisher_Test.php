@@ -459,6 +459,40 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that images attached to the copy end up attached to the original after republishing.
+	 *
+	 * When the copy is deleted, WordPress moves its attachments to the copy's parent,
+	 * so they must be moved to the original before that.
+	 *
+	 * @covers ::republish_scheduled_post
+	 * @covers ::republish
+	 * @covers ::republish_attachments
+	 * @covers ::delete_copy
+	 *
+	 * @return void
+	 */
+	public function test_republish_moves_copy_attachments_to_original() {
+		$parent_page_id = $this->factory->post->create( [ 'post_type' => 'page' ] );
+		$original       = $this->create_original_post(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $parent_page_id,
+			],
+		);
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		$copy_attachment_id   = $this->factory->attachment->create_object( 'copy-image.jpg', $copy->ID, [ 'post_mime_type' => 'image/jpeg' ] );
+		$parent_attachment_id = $this->factory->attachment->create_object( 'parent-image.jpg', $parent_page_id, [ 'post_mime_type' => 'image/jpeg' ] );
+
+		$this->instance->republish_scheduled_post( $copy );
+
+		$this->assertNull( \get_post( $copy->ID ) );
+		$this->assertSame( $original->ID, \get_post( $copy_attachment_id )->post_parent );
+		$this->assertSame( $parent_page_id, \get_post( $parent_attachment_id )->post_parent );
+	}
+
+	/**
 	 * Tests republish_scheduled_post trashes copy when original is deleted.
 	 *
 	 * @covers ::republish_scheduled_post

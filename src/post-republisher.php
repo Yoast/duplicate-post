@@ -335,6 +335,9 @@ class Post_Republisher {
 		// Republish the post.
 		$this->republish_post_elements( $post, $original_post );
 
+		// Move the copy's attachments to the original, before the copy is deleted.
+		$this->republish_attachments( $post, $original_post );
+
 		// Mark the copy as already published.
 		\update_post_meta( $post->ID, '_dp_has_been_republished', '1' );
 
@@ -413,6 +416,37 @@ class Post_Republisher {
 
 		if ( $rewritten_post_id === 0 ) {
 			\wp_die( \esc_html__( 'An error occurred while republishing the post.', 'duplicate-post' ) );
+		}
+	}
+
+	/**
+	 * Attaches the media attached to the copy to the original post.
+	 *
+	 * Deleting the copy would otherwise move its attachments to the copy's parent post,
+	 * or leave them unattached when the copy has no parent.
+	 *
+	 * @param WP_Post $post          The copy's post object.
+	 * @param WP_Post $original_post The original post.
+	 *
+	 * @return void
+	 */
+	protected function republish_attachments( $post, $original_post ) {
+		$attachment_ids = \get_children(
+			[
+				'post_parent' => $post->ID,
+				'post_type'   => 'attachment',
+				'post_status' => 'any',
+				'fields'      => 'ids',
+			],
+		);
+
+		foreach ( $attachment_ids as $attachment_id ) {
+			\wp_update_post(
+				[
+					'ID'          => $attachment_id,
+					'post_parent' => $original_post->ID,
+				],
+			);
 		}
 	}
 
