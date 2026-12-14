@@ -165,8 +165,12 @@ class Post_Duplicator {
 		$new_post_id = $this->create_duplicate( $post, $options );
 
 		if ( ! \is_wp_error( $new_post_id ) ) {
-			$this->copy_post_taxonomies( $new_post_id, $post, $options );
-			$this->copy_post_meta_info( $new_post_id, $post, $options );
+			// Apply the excludelist filters to taxonomies and meta, but not to the new post.
+			$copy_options                = $options;
+			$copy_options['use_filters'] = true;
+
+			$this->copy_post_taxonomies( $new_post_id, $post, $copy_options );
+			$this->copy_post_meta_info( $new_post_id, $post, $copy_options );
 
 			\update_post_meta( $new_post_id, '_dp_is_rewrite_republish_copy', 1 );
 			\update_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', $new_post_id );

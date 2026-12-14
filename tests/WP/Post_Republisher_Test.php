@@ -1646,4 +1646,162 @@ final class Post_Republisher_Test extends TestCase {
 		$this->assertSame( 'Original Title', $unchanged_original->post_title );
 		$this->assertSame( 'Original content.', $unchanged_original->post_content );
 	}
+
+	/**
+	 * Tests that R&R creation applies the duplicate_post_excludelist_filter to meta.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 *
+	 * @return void
+	 */
+	public function test_create_duplicate_for_rewrite_and_republish_applies_excludelist_filter() {
+		$original = $this->create_original_post();
+		\add_post_meta( $original->ID, 'filtered_out', 'value' );
+		\add_post_meta( $original->ID, 'kept_key', 'value' );
+
+		$callback = static function ( $excludelist ) {
+			$excludelist[] = 'filtered_out';
+			return $excludelist;
+		};
+		\add_filter( 'duplicate_post_excludelist_filter', $callback );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		\remove_filter( 'duplicate_post_excludelist_filter', $callback );
+
+		$this->assertSame( '', \get_post_meta( $copy->ID, 'filtered_out', true ) );
+		$this->assertSame( 'value', \get_post_meta( $copy->ID, 'kept_key', true ) );
+	}
+
+	/**
+	 * Tests that R&R creation applies the duplicate_post_taxonomies_excludelist_filter.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
+	 *
+	 * @return void
+	 */
+	public function test_create_duplicate_for_rewrite_and_republish_applies_taxonomies_excludelist_filter() {
+		$category_id = $this->factory->category->create( [ 'name' => 'Kept Category' ] );
+		$tag_id      = $this->factory->tag->create( [ 'name' => 'Excluded Tag' ] );
+
+		$original = $this->create_original_post();
+		\wp_set_post_categories( $original->ID, [ $category_id ] );
+		\wp_set_post_tags( $original->ID, [ $tag_id ] );
+
+		$callback = static function ( $excludelist ) {
+			$excludelist[] = 'post_tag';
+			return $excludelist;
+		};
+		\add_filter( 'duplicate_post_taxonomies_excludelist_filter', $callback );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		\remove_filter( 'duplicate_post_taxonomies_excludelist_filter', $callback );
+
+		$this->assertSame( [], \wp_get_post_tags( $copy->ID, [ 'fields' => 'ids' ] ) );
+		$this->assertSame( \wp_get_post_categories( $original->ID ), \wp_get_post_categories( $copy->ID ) );
+	}
+
+	/**
+	 * Tests that R&R creation applies the duplicate_post_meta_keys_filter.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 *
+	 * @return void
+	 */
+	public function test_create_duplicate_for_rewrite_and_republish_applies_meta_keys_filter() {
+		$original = $this->create_original_post();
+		\add_post_meta( $original->ID, 'dropped_by_filter', 'value' );
+		\add_post_meta( $original->ID, 'kept_key', 'value' );
+
+		$callback = static function ( $meta_keys ) {
+			return \array_values( \array_diff( $meta_keys, [ 'dropped_by_filter' ] ) );
+		};
+		\add_filter( 'duplicate_post_meta_keys_filter', $callback );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		\remove_filter( 'duplicate_post_meta_keys_filter', $callback );
+
+		$this->assertSame( '', \get_post_meta( $copy->ID, 'dropped_by_filter', true ) );
+		$this->assertSame( 'value', \get_post_meta( $copy->ID, 'kept_key', true ) );
+	}
+
+	/**
+	 * Tests that republish applies the duplicate_post_excludelist_filter to meta.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_meta
+	 *
+	 * @return void
+	 */
+	public function test_republish_applies_excludelist_filter() {
+		$original = $this->create_original_post();
+		\update_post_meta( $original->ID, 'excluded_key', 'original_value' );
+		\update_post_meta( $original->ID, 'kept_key', 'original_value' );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		// Simulate edits on the copy, including the key that will be excluded.
+		\update_post_meta( $copy->ID, 'excluded_key', 'copy_value' );
+		\update_post_meta( $copy->ID, 'kept_key', 'copy_updated' );
+
+		$callback = static function ( $excludelist ) {
+			$excludelist[] = 'excluded_key';
+			return $excludelist;
+		};
+		\add_filter( 'duplicate_post_excludelist_filter', $callback );
+
+		$this->instance->republish( $copy, $original );
+
+		\remove_filter( 'duplicate_post_excludelist_filter', $callback );
+
+		// The excluded key keeps the original's value.
+		$this->assertSame( 'original_value', \get_post_meta( $original->ID, 'excluded_key', true ) );
+		// The non-excluded key is overwritten with the copy's value.
+		$this->assertSame( 'copy_updated', \get_post_meta( $original->ID, 'kept_key', true ) );
+	}
+
+	/**
+	 * Tests that republish applies the duplicate_post_taxonomies_excludelist_filter.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_taxonomies
+	 *
+	 * @return void
+	 */
+	public function test_republish_applies_taxonomies_excludelist_filter() {
+		$original_category_id = $this->factory->category->create( [ 'name' => 'Original Category' ] );
+		$copy_category_id     = $this->factory->category->create( [ 'name' => 'Copy Category' ] );
+		$original_tag_id      = $this->factory->tag->create( [ 'name' => 'Original Tag' ] );
+		$copy_tag_id          = $this->factory->tag->create( [ 'name' => 'Copy Tag' ] );
+
+		$original = $this->create_original_post();
+		\wp_set_post_categories( $original->ID, [ $original_category_id ] );
+		\wp_set_post_tags( $original->ID, [ $original_tag_id ] );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		// Change both taxonomies on the copy.
+		\wp_set_post_categories( $copy->ID, [ $copy_category_id ] );
+		\wp_set_post_tags( $copy->ID, [ $copy_tag_id ] );
+
+		$callback = static function ( $excludelist ) {
+			$excludelist[] = 'post_tag';
+			return $excludelist;
+		};
+		\add_filter( 'duplicate_post_taxonomies_excludelist_filter', $callback );
+
+		$this->instance->republish( $copy, $original );
+
+		\remove_filter( 'duplicate_post_taxonomies_excludelist_filter', $callback );
+
+		// The excluded taxonomy keeps the original's terms.
+		$this->assertSame( [ $original_tag_id ], \wp_get_post_tags( $original->ID, [ 'fields' => 'ids' ] ) );
+		// The non-excluded taxonomy is replaced with the copy's terms.
+		$this->assertSame( [ $copy_category_id ], \wp_get_post_categories( $original->ID ) );
+	}
 }
