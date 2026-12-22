@@ -61,7 +61,7 @@ class Link_Actions_Watcher {
 	 */
 	public function add_clone_admin_notice() {
 		if ( ! empty( $_REQUEST['cloned'] ) ) {
-			if ( ! $this->permissions_helper->is_classic_editor() ) {
+			if ( $this->permissions_helper->is_edit_post_screen() && ! $this->permissions_helper->is_classic_editor() ) {
 				return;
 			}
 
