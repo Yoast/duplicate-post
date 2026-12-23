@@ -2,19 +2,10 @@
 
 namespace Yoast\WP\Duplicate_Post\UI;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-
 /**
  * Duplicate Post user interface.
  */
 class User_Interface {
-
-	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
 
 	/**
 	 * Holds the object to manage the row actions for the post.
@@ -66,13 +57,6 @@ class User_Interface {
 	protected $metabox;
 
 	/**
-	 * Newsletter object.
-	 *
-	 * @var Newsletter
-	 */
-	protected $newsletter;
-
-	/**
 	 * Column object.
 	 *
 	 * @var Column
@@ -80,14 +64,7 @@ class User_Interface {
 	protected $column;
 
 	/**
-	 * Holds the object to create the action link to duplicate.
-	 *
-	 * @var Link_Builder
-	 */
-	protected $link_builder;
-
-	/**
-	 * Holds the object to create the action link to duplicate.
+	 * Holds the object to enqueue the assets.
 	 *
 	 * @var Asset_Manager
 	 */
@@ -96,22 +73,36 @@ class User_Interface {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The permissions helper object.
+	 * @param Asset_Manager  $asset_manager  The Asset_Manager object.
+	 * @param Admin_Bar      $admin_bar      The Admin_Bar object.
+	 * @param Block_Editor   $block_editor   The Block_Editor object.
+	 * @param Bulk_Actions   $bulk_actions   The Bulk_Actions object.
+	 * @param Column         $column         The Column object.
+	 * @param Metabox        $metabox        The Metabox object.
+	 * @param Post_States    $post_states    The Post_States object.
+	 * @param Classic_Editor $classic_editor The Classic_Editor object.
+	 * @param Row_Actions    $row_actions    The Row_Actions object.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->link_builder       = new Link_Builder();
-		$this->asset_manager      = new Asset_Manager();
-
-		$this->admin_bar      = new Admin_Bar( $this->link_builder, $this->permissions_helper, $this->asset_manager );
-		$this->block_editor   = new Block_Editor( $this->link_builder, $this->permissions_helper, $this->asset_manager );
-		$this->bulk_actions   = new Bulk_Actions( $this->permissions_helper );
-		$this->column         = new Column( $this->permissions_helper, $this->asset_manager );
-		$this->metabox        = new Metabox( $this->permissions_helper );
-		$this->newsletter     = new Newsletter();
-		$this->post_states    = new Post_States( $this->permissions_helper );
-		$this->classic_editor = new Classic_Editor( $this->link_builder, $this->permissions_helper, $this->asset_manager );
-		$this->row_actions    = new Row_Actions( $this->link_builder, $this->permissions_helper );
+	public function __construct(
+		Asset_Manager $asset_manager,
+		Admin_Bar $admin_bar,
+		Block_Editor $block_editor,
+		Bulk_Actions $bulk_actions,
+		Column $column,
+		Metabox $metabox,
+		Post_States $post_states,
+		Classic_Editor $classic_editor,
+		Row_Actions $row_actions
+	) {
+		$this->asset_manager  = $asset_manager;
+		$this->admin_bar      = $admin_bar;
+		$this->block_editor   = $block_editor;
+		$this->bulk_actions   = $bulk_actions;
+		$this->column         = $column;
+		$this->metabox        = $metabox;
+		$this->post_states    = $post_states;
+		$this->classic_editor = $classic_editor;
+		$this->row_actions    = $row_actions;
 	}
 
 	/**
