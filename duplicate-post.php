@@ -72,7 +72,8 @@ if ( class_exists( Duplicate_Post::class ) ) {
  * @return void
  */
 function __duplicate_post_main() {
-	new Duplicate_Post();
+	$duplicate_post = new Duplicate_Post();
+	$duplicate_post->register_hooks();
 }
 // phpcs:enable
 

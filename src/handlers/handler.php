@@ -76,7 +76,14 @@ class Handler {
 		$this->check_handler     = new Check_Changes_Handler( $this->permissions_helper );
 		$this->save_post_handler = new Save_Post_Handler( $this->permissions_helper );
 		$this->rest_api_handler  = new Rest_API_Handler( $this->permissions_helper );
+	}
 
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
 		$this->bulk_handler->register_hooks();
 		$this->link_handler->register_hooks();
 		$this->check_handler->register_hooks();
