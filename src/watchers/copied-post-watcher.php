@@ -24,8 +24,6 @@ class Copied_Post_Watcher {
 	 */
 	public function __construct( $permissions_helper ) {
 		$this->permissions_helper = $permissions_helper;
-
-		$this->register_hooks();
 	}
 
 	/**

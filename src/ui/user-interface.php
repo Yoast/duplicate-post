@@ -102,7 +102,6 @@ class User_Interface {
 		$this->permissions_helper = $permissions_helper;
 		$this->link_builder       = new Link_Builder();
 		$this->asset_manager      = new Asset_Manager();
-		$this->asset_manager->register_hooks();
 
 		$this->admin_bar      = new Admin_Bar( $this->link_builder, $this->permissions_helper, $this->asset_manager );
 		$this->block_editor   = new Block_Editor( $this->link_builder, $this->permissions_helper, $this->asset_manager );
@@ -113,7 +112,15 @@ class User_Interface {
 		$this->post_states    = new Post_States( $this->permissions_helper );
 		$this->classic_editor = new Classic_Editor( $this->link_builder, $this->permissions_helper, $this->asset_manager );
 		$this->row_actions    = new Row_Actions( $this->link_builder, $this->permissions_helper );
+	}
 
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		$this->asset_manager->register_hooks();
 		$this->admin_bar->register_hooks();
 		$this->block_editor->register_hooks();
 		$this->bulk_actions->register_hooks();

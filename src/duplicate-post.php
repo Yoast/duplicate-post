@@ -73,7 +73,17 @@ class Duplicate_Post {
 		$this->post_republisher   = new Post_Republisher( $this->post_duplicator, $this->permissions_helper );
 		$this->revisions_migrator = new Revisions_Migrator();
 		$this->watchers           = new Watchers( $this->permissions_helper );
+	}
 
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		$this->user_interface->register_hooks();
+		$this->handler->register_hooks();
+		$this->watchers->register_hooks();
 		$this->post_republisher->register_hooks();
 		$this->revisions_migrator->register_hooks();
 	}

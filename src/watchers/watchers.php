@@ -64,4 +64,17 @@ class Watchers {
 		$this->link_actions_watcher     = new Link_Actions_Watcher( $this->permissions_helper );
 		$this->republished_post_watcher = new Republished_Post_Watcher( $this->permissions_helper );
 	}
+
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		$this->copied_post_watcher->register_hooks();
+		$this->original_post_watcher->register_hooks();
+		$this->bulk_actions_watcher->register_hooks();
+		$this->link_actions_watcher->register_hooks();
+		$this->republished_post_watcher->register_hooks();
+	}
 }
