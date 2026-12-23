@@ -34,6 +34,7 @@
  */
 
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit();
@@ -72,8 +73,7 @@ if ( class_exists( Duplicate_Post::class ) ) {
  * @return void
  */
 function __duplicate_post_main() {
-	$duplicate_post = new Duplicate_Post();
-	$duplicate_post->register_hooks();
+	Service_Provider::get_container()->get( Duplicate_Post::class )->register_hooks();
 }
 // phpcs:enable
 

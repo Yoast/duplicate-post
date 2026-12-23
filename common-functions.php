@@ -7,6 +7,7 @@
  */
 
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\Utils;
 
@@ -41,8 +42,9 @@ function duplicate_post_get_clone_post_link( $id = 0, $context = 'display', $dra
 		return '';
 	}
 
-	$link_builder       = new Link_Builder();
-	$permissions_helper = new Permissions_Helper();
+	$container          = Service_Provider::get_container();
+	$link_builder       = $container->get( Link_Builder::class );
+	$permissions_helper = $container->get( Permissions_Helper::class );
 
 	if ( ! $permissions_helper->should_links_be_displayed( $post ) ) {
 		return '';
