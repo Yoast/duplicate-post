@@ -5,7 +5,6 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
@@ -32,13 +31,6 @@ final class Row_Actions_Test extends TestCase {
 	protected $rewrite_copies;
 
 	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * The instance.
 	 *
 	 * @var Row_Actions
@@ -62,11 +54,10 @@ final class Row_Actions_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->link_builder   = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
 
-		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->rewrite_copies, $this->permissions_helper, $this->plugin_options ] )
+		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->rewrite_copies, $this->plugin_options ] )
 			->makePartial();
 	}
 
@@ -86,11 +77,6 @@ final class Row_Actions_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
-		);
-
-		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
 		);
 	}
 
@@ -157,7 +143,7 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID         = '464';
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&amp;post=464';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -203,7 +189,7 @@ final class Row_Actions_Test extends TestCase {
 		];
 		$post    = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
@@ -249,7 +235,7 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID         = '464';
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&amp;post=464';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -295,7 +281,7 @@ final class Row_Actions_Test extends TestCase {
 		];
 		$post    = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
@@ -342,7 +328,7 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID          = '464';
 		$url               = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&amp;post=464';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -394,7 +380,7 @@ final class Row_Actions_Test extends TestCase {
 		$post              = Mockery::mock( WP_Post::class );
 		$post->post_status = 'publish';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -439,7 +425,7 @@ final class Row_Actions_Test extends TestCase {
 		$post              = Mockery::mock( WP_Post::class );
 		$post->post_status = 'draft';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 

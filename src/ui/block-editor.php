@@ -3,7 +3,6 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
@@ -35,13 +34,6 @@ class Block_Editor {
 	protected $edit_screen;
 
 	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * Holds the asset manager.
 	 *
 	 * @var Asset_Manager
@@ -58,20 +50,18 @@ class Block_Editor {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Link_Builder       $link_builder       The link builder.
-	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
-	 * @param Edit_Screen        $edit_screen        The edit screen of a post.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Link_Builder   $link_builder   The link builder.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
-		$this->link_builder       = $link_builder;
-		$this->rewrite_copies     = $rewrite_copies;
-		$this->edit_screen        = $edit_screen;
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->link_builder   = $link_builder;
+		$this->rewrite_copies = $rewrite_copies;
+		$this->edit_screen    = $edit_screen;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -179,7 +169,7 @@ class Block_Editor {
 	public function get_new_draft_permalink() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->should_links_be_displayed( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->link_builder->should_links_be_displayed( $post ) ) {
 			return '';
 		}
 
@@ -198,7 +188,7 @@ class Block_Editor {
 			! $post instanceof WP_Post
 			|| $this->rewrite_copies->is_copy( $post )
 			|| $this->rewrite_copies->has_copy( $post )
-			|| ! $this->permissions_helper->should_links_be_displayed( $post )
+			|| ! $this->link_builder->should_links_be_displayed( $post )
 		) {
 			return '';
 		}

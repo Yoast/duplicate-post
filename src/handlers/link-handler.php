@@ -2,7 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
@@ -28,23 +28,23 @@ class Link_Handler {
 	protected $rewrite_copies;
 
 	/**
-	 * Holds the permissions helper.
+	 * What the user may copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Permissions
 	 */
-	protected $permissions_helper;
+	protected $copy_permissions;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
-	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
+	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper ) {
-		$this->post_duplicator    = $post_duplicator;
-		$this->rewrite_copies     = $rewrite_copies;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Post_Duplicator $post_duplicator, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+		$this->post_duplicator  = $post_duplicator;
+		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -64,7 +64,7 @@ class Link_Handler {
 	 * @return void
 	 */
 	public function new_draft_link_action_handler() {
-		if ( ! $this->permissions_helper->is_current_user_allowed_to_copy() ) {
+		if ( ! $this->copy_permissions->can_user_copy() ) {
 			\wp_die( \esc_html__( 'Current user is not allowed to copy posts.', 'duplicate-post' ) );
 		}
 
@@ -124,7 +124,7 @@ class Link_Handler {
 	 * @return void
 	 */
 	public function clone_link_action_handler() {
-		if ( ! $this->permissions_helper->is_current_user_allowed_to_copy() ) {
+		if ( ! $this->copy_permissions->can_user_copy() ) {
 			\wp_die( \esc_html__( 'Current user is not allowed to copy posts.', 'duplicate-post' ) );
 		}
 
@@ -202,7 +202,7 @@ class Link_Handler {
 	 * @return void
 	 */
 	public function rewrite_link_action_handler() {
-		if ( ! $this->permissions_helper->is_current_user_allowed_to_copy() ) {
+		if ( ! $this->copy_permissions->can_user_copy() ) {
 			\wp_die( \esc_html__( 'Current user is not allowed to copy posts.', 'duplicate-post' ) );
 		}
 

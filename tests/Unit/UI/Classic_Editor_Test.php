@@ -5,7 +5,6 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
@@ -41,13 +40,6 @@ final class Classic_Editor_Test extends TestCase {
 	protected $edit_screen;
 
 	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper|Mockery\MockInterface
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * Holds the asset manager.
 	 *
 	 * @var Asset_Manager|Mockery\MockInterface
@@ -78,11 +70,10 @@ final class Classic_Editor_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen        = Mockery::mock( Edit_Screen::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
+		$this->link_builder   = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = Mockery::mock(
 			Classic_Editor::class,
@@ -90,7 +81,6 @@ final class Classic_Editor_Test extends TestCase {
 				$this->link_builder,
 				$this->rewrite_copies,
 				$this->edit_screen,
-				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
 			],
@@ -118,11 +108,6 @@ final class Classic_Editor_Test extends TestCase {
 		$this->assertInstanceOf(
 			Edit_Screen::class,
 			$this->getPropertyValue( $this->instance, 'edit_screen' ),
-		);
-
-		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
 		);
 	}
 
@@ -231,7 +216,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper->expects( 'should_links_be_displayed' )
+		$this->link_builder->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -267,7 +252,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( $post )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -308,7 +293,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -343,7 +328,7 @@ final class Classic_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 
@@ -374,7 +359,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( $post )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
@@ -410,7 +395,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( $post )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -457,7 +442,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -497,7 +482,7 @@ final class Classic_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 
@@ -529,7 +514,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( $post )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -565,7 +550,7 @@ final class Classic_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 

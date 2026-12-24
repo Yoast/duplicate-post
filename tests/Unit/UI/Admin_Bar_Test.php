@@ -8,7 +8,6 @@ use WP_Admin_Bar;
 use WP_Post;
 use WP_Query;
 use WP_Term;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
@@ -44,13 +43,6 @@ final class Admin_Bar_Test extends TestCase {
 	protected $edit_screen;
 
 	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * Holds the asset manager.
 	 *
 	 * @var Asset_Manager
@@ -81,11 +73,10 @@ final class Admin_Bar_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen        = Mockery::mock( Edit_Screen::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
+		$this->link_builder   = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = Mockery::mock(
 			Admin_Bar::class,
@@ -93,7 +84,6 @@ final class Admin_Bar_Test extends TestCase {
 				$this->link_builder,
 				$this->rewrite_copies,
 				$this->edit_screen,
-				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
 			],
@@ -121,11 +111,6 @@ final class Admin_Bar_Test extends TestCase {
 		$this->assertInstanceOf(
 			Edit_Screen::class,
 			$this->getPropertyValue( $this->instance, 'edit_screen' ),
-		);
-
-		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
 		);
 
 		$this->assertInstanceOf(
@@ -439,7 +424,7 @@ final class Admin_Bar_Test extends TestCase {
 		$wp_the_query->expects( 'get_queried_object' )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -487,7 +472,7 @@ final class Admin_Bar_Test extends TestCase {
 			->expects( 'get_queried_object' )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -534,7 +519,7 @@ final class Admin_Bar_Test extends TestCase {
 			->expects( 'get_queried_object' )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -581,7 +566,7 @@ final class Admin_Bar_Test extends TestCase {
 			->expects( 'get_queried_object' )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -634,7 +619,7 @@ final class Admin_Bar_Test extends TestCase {
 			->with( 'post' )
 			->andReturn( $post_type_object );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 
@@ -711,7 +696,7 @@ final class Admin_Bar_Test extends TestCase {
 				],
 			);
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->once()

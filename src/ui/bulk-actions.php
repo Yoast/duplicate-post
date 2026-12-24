@@ -2,7 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\UI;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
 
@@ -19,11 +19,11 @@ class Bulk_Actions {
 	protected $post_types;
 
 	/**
-	 * Holds the permissions helper.
+	 * What the user may copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Permissions
 	 */
-	protected $permissions_helper;
+	protected $copy_permissions;
 
 	/**
 	 * The options of the plugin.
@@ -35,14 +35,14 @@ class Bulk_Actions {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Types         $post_types         The post types that the plugin works on.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
+	 * @param Plugin_Options   $plugin_options   The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
-		$this->post_types         = $post_types;
-		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Post_Types $post_types, Copy_Permissions $copy_permissions, Plugin_Options $plugin_options ) {
+		$this->post_types       = $post_types;
+		$this->copy_permissions = $copy_permissions;
+		$this->plugin_options   = $plugin_options;
 	}
 
 	/**
@@ -64,7 +64,7 @@ class Bulk_Actions {
 	 * @return void
 	 */
 	public function add_bulk_filters() {
-		if ( ! $this->permissions_helper->is_current_user_allowed_to_copy() ) {
+		if ( ! $this->copy_permissions->can_user_copy() ) {
 			return;
 		}
 
