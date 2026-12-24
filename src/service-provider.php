@@ -6,6 +6,7 @@ use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
+use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
@@ -107,6 +108,8 @@ class Service_Provider {
 		Options_Inputs::class           => [],
 		Options_Form_Generator::class   => [ Options_Inputs::class ],
 		Options_Page::class             => [ Options::class, Options_Form_Generator::class, Asset_Manager::class ],
+
+		Jetpack::class                  => [],
 	];
 
 	/**

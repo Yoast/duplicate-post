@@ -100,6 +100,7 @@ The top-level paths you will touch (or explicitly avoid):
 ```
 src/
 ├── admin/        Admin screens, settings, and their views.
+├── compat/       Code that makes the plugin work together with other plugins (WPML, Jetpack).
 ├── handlers/     Request handlers (bulk, REST, save-post, links, …).
 ├── ui/           User-facing surfaces (metabox, block editor, columns, row actions, …).
 ├── watchers/     Hook listeners that react to post lifecycle events.
