@@ -84,7 +84,11 @@ class Link_Handler {
 			);
 		}
 
-		$new_id = \duplicate_post_create_duplicate( $post, 'draft' );
+		$new_id = $this->post_duplicator->create_duplicate_from_settings( $post, 'draft' );
+
+		if ( $this->post_duplicator->is_refusal( $new_id ) ) {
+			\wp_die( \esc_html( $new_id->get_error_message() ) );
+		}
 
 		if ( \is_wp_error( $new_id ) ) {
 			\wp_die(
@@ -140,7 +144,11 @@ class Link_Handler {
 			);
 		}
 
-		$new_id = \duplicate_post_create_duplicate( $post );
+		$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
+
+		if ( $this->post_duplicator->is_refusal( $new_id ) ) {
+			\wp_die( \esc_html( $new_id->get_error_message() ) );
+		}
 
 		if ( \is_wp_error( $new_id ) ) {
 			\wp_die(
