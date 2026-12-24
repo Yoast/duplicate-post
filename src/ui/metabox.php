@@ -5,12 +5,20 @@ namespace Yoast\WP\Duplicate_Post\UI;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the metabox.
  */
 class Metabox {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
 
 	/**
 	 * Holds the permissions helper.
@@ -29,10 +37,12 @@ class Metabox {
 	/**
 	 * Initializes the class.
 	 *
+	 * @param Post_Types         $post_types         The post types that the plugin works on.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Types $post_types, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
+		$this->post_types         = $post_types;
 		$this->permissions_helper = $permissions_helper;
 		$this->plugin_options     = $plugin_options;
 	}
@@ -62,7 +72,7 @@ class Metabox {
 			return;
 		}
 
-		$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+		$enabled_post_types = $this->post_types->get_enabled();
 
 		if ( \in_array( $post_type, $enabled_post_types, true )
 			&& $post instanceof WP_Post ) {

@@ -19,6 +19,13 @@ class Post_Republisher {
 	protected $post_duplicator;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper
@@ -29,10 +36,12 @@ class Post_Republisher {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
+	 * @param Post_Types         $post_types         The post types that the plugin works on.
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Permissions_Helper $permissions_helper ) {
 		$this->post_duplicator    = $post_duplicator;
+		$this->post_types         = $post_types;
 		$this->permissions_helper = $permissions_helper;
 	}
 
@@ -45,7 +54,7 @@ class Post_Republisher {
 		\add_action( 'init', [ $this, 'register_post_statuses' ] );
 		\add_filter( 'wp_insert_post_data', [ $this, 'change_post_copy_status' ], 1, 2 );
 
-		$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+		$enabled_post_types = $this->post_types->get_enabled();
 		foreach ( $enabled_post_types as $enabled_post_type ) {
 			/**
 			 * Called in the REST API when submitting the post copy in the Block Editor.

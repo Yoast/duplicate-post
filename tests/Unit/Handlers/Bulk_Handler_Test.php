@@ -9,12 +9,20 @@ use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
  * Test the Bulk_Handler class.
  */
 final class Bulk_Handler_Test extends TestCase {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	protected $post_types;
 
 	/**
 	 * Holds the permissions helper.
@@ -46,9 +54,10 @@ final class Bulk_Handler_Test extends TestCase {
 		parent::set_up();
 
 		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
+		$this->post_types         = Mockery::mock( Post_Types::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->permissions_helper );
 	}
 
 	/**
@@ -62,6 +71,11 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->assertInstanceOf(
 			Post_Duplicator::class,
 			$this->getPropertyValue( $this->instance, 'post_duplicator' ),
+		);
+
+		$this->assertInstanceOf(
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
 		);
 
 		$this->assertInstanceOf(

@@ -9,6 +9,7 @@ use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Test the Post_Republisher class.
@@ -30,6 +31,13 @@ final class Post_Republisher_Test extends TestCase {
 	protected $post_duplicator;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	protected $post_types;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper|Mockery\Mock
@@ -45,11 +53,12 @@ final class Post_Republisher_Test extends TestCase {
 		parent::set_up();
 
 		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
+		$this->post_types         = Mockery::mock( Post_Types::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
 		$this->instance = Mockery::mock(
 			Post_Republisher::class,
-			[ $this->post_duplicator, $this->permissions_helper ],
+			[ $this->post_duplicator, $this->post_types, $this->permissions_helper ],
 		)->makePartial();
 	}
 
@@ -78,6 +87,11 @@ final class Post_Republisher_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
 			Permissions_Helper::class,
 			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
 		);
@@ -93,8 +107,8 @@ final class Post_Republisher_Test extends TestCase {
 	public function test_register_hooks() {
 		$enabled_post_types = [ 'post', 'page' ];
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		Monkey\Functions\expect( 'get_option' )

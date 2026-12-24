@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Handlers;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Duplicate Post handler class for duplication bulk actions.
@@ -21,6 +22,13 @@ class Bulk_Handler {
 	protected $post_duplicator;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper
@@ -31,10 +39,12 @@ class Bulk_Handler {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
+	 * @param Post_Types         $post_types         The post types that the plugin works on.
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Permissions_Helper $permissions_helper ) {
 		$this->post_duplicator    = $post_duplicator;
+		$this->post_types         = $post_types;
 		$this->permissions_helper = $permissions_helper;
 	}
 
@@ -53,7 +63,7 @@ class Bulk_Handler {
 	 * @return void
 	 */
 	public function add_bulk_handlers() {
-		$duplicate_post_types_enabled = $this->permissions_helper->get_enabled_post_types();
+		$duplicate_post_types_enabled = $this->post_types->get_enabled();
 
 		foreach ( $duplicate_post_types_enabled as $duplicate_post_type_enabled ) {
 			\add_filter( "handle_bulk_actions-edit-{$duplicate_post_type_enabled}", [ $this, 'bulk_action_handler' ], 10, 3 );

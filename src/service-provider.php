@@ -22,6 +22,7 @@ use Yoast\WP\Duplicate_Post\UI\Block_Editor;
 use Yoast\WP\Duplicate_Post\UI\Bulk_Actions;
 use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
 use Yoast\WP\Duplicate_Post\UI\Column;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
@@ -52,9 +53,12 @@ class Service_Provider {
 	private const CONSTRUCTOR_ARGUMENTS = [
 		Plugin_Options::class           => [],
 		Permissions_Helper::class       => [ Plugin_Options::class ],
+		Post_Types::class               => [ Plugin_Options::class ],
+		Rewrite_Copies::class           => [],
+		Copy_Permissions::class         => [],
 		Post_Duplicator::class          => [ Plugin_Options::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Permissions_Helper::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Permissions_Helper::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
@@ -63,6 +67,7 @@ class Service_Provider {
 			Revisions_Migrator::class,
 		],
 
+		Edit_Screen::class              => [],
 		Link_Builder::class             => [],
 		Asset_Manager::class            => [],
 		Admin_Bar::class                => [
@@ -77,15 +82,20 @@ class Service_Provider {
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Bulk_Actions::class             => [ Permissions_Helper::class, Plugin_Options::class ],
+		Bulk_Actions::class             => [ Post_Types::class, Permissions_Helper::class, Plugin_Options::class ],
 		Classic_Editor::class           => [
 			Link_Builder::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Column::class                   => [ Permissions_Helper::class, Asset_Manager::class, Plugin_Options::class ],
-		Metabox::class                  => [ Permissions_Helper::class, Plugin_Options::class ],
+		Column::class                   => [
+			Post_Types::class,
+			Permissions_Helper::class,
+			Asset_Manager::class,
+			Plugin_Options::class,
+		],
+		Metabox::class                  => [ Post_Types::class, Permissions_Helper::class, Plugin_Options::class ],
 		Post_States::class              => [ Permissions_Helper::class, Plugin_Options::class ],
 		Row_Actions::class              => [ Link_Builder::class, Permissions_Helper::class, Plugin_Options::class ],
 		User_Interface::class           => [
@@ -103,7 +113,7 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Permissions_Helper::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Check_Changes_Handler::class    => [ Permissions_Helper::class ],
 		Save_Post_Handler::class        => [ Permissions_Helper::class, Plugin_Options::class ],

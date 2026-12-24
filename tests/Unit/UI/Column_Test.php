@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Column;
@@ -13,6 +14,13 @@ use Yoast\WP\Duplicate_Post\UI\Column;
  * Test the Column class.
  */
 final class Column_Test extends TestCase {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	protected $post_types;
 
 	/**
 	 * Holds the permissions helper.
@@ -52,10 +60,11 @@ final class Column_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
+		$this->post_types         = Mockery::mock( Post_Types::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
-		$this->instance = new Column( $this->permissions_helper, $this->asset_manager, $this->plugin_options );
+		$this->instance = new Column( $this->post_types, $this->permissions_helper, $this->asset_manager, $this->plugin_options );
 	}
 
 	/**
@@ -66,6 +75,11 @@ final class Column_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
+		$this->assertInstanceOf(
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
 		$this->assertInstanceOf(
 			Permissions_Helper::class,
 			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
@@ -91,8 +105,8 @@ final class Column_Test extends TestCase {
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '1' );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		$this->instance->register_hooks();

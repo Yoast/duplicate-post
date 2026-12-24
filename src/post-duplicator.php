@@ -730,7 +730,7 @@ class Post_Duplicator {
 			$enabled_post_types = [ $enabled_post_types ];
 		}
 
-		/** This filter is documented in src/permissions-helper.php */
+		/** This filter is documented in src/post-types.php */
 		$enabled_post_types = \apply_filters( 'duplicate_post_enabled_post_types', $enabled_post_types );
 
 		return \in_array( $post_type, $enabled_post_types, true );

@@ -7,6 +7,7 @@ use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
 
@@ -14,6 +15,13 @@ use Yoast\WP\Duplicate_Post\UI\Metabox;
  * Test the Metabox class.
  */
 final class Metabox_Test extends TestCase {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	protected $post_types;
 
 	/**
 	 * Holds the permissions helper.
@@ -46,12 +54,13 @@ final class Metabox_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
+		$this->post_types         = Mockery::mock( Post_Types::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
 		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
-		$this->instance = new Metabox( $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Metabox( $this->post_types, $this->permissions_helper, $this->plugin_options );
 	}
 
 	/**
@@ -62,6 +71,11 @@ final class Metabox_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
+		$this->assertInstanceOf(
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
 		$this->assertInstanceOf(
 			Permissions_Helper::class,
 			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
@@ -106,7 +120,7 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper->expects( 'get_enabled_post_types' )
+		$this->post_types->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		$utils->expects( 'get_original' )
@@ -144,8 +158,8 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		Monkey\Functions\expect( 'add_meta_box' )
@@ -172,8 +186,8 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		$utils->expects( 'get_original' )

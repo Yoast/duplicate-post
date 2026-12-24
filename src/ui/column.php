@@ -5,12 +5,20 @@ namespace Yoast\WP\Duplicate_Post\UI;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the custom column + quick edit.
  */
 class Column {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
 
 	/**
 	 * Holds the permissions helper.
@@ -36,11 +44,13 @@ class Column {
 	/**
 	 * Initializes the class.
 	 *
+	 * @param Post_Types         $post_types         The post types that the plugin works on.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
 	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Types $post_types, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->post_types         = $post_types;
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
 		$this->plugin_options     = $plugin_options;
@@ -53,7 +63,7 @@ class Column {
 	 */
 	public function register_hooks() {
 		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1 ) {
-			$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+			$enabled_post_types = $this->post_types->get_enabled();
 			if ( \count( $enabled_post_types ) ) {
 				foreach ( $enabled_post_types as $enabled_post_type ) {
 					\add_filter( "manage_{$enabled_post_type}_posts_columns", [ $this, 'add_original_column' ] );
