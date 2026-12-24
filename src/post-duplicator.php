@@ -318,26 +318,7 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_taxonomies_from_settings( $new_id, $post ) {
-		// Clear default category (added by wp_insert_post).
-		\wp_set_object_terms( $new_id, [], 'category' );
-
-		$post_taxonomies = $this->get_taxonomies_of_post_type( $post );
-
-		$taxonomies_excludelist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist', [] );
-		if ( empty( $taxonomies_excludelist ) ) {
-			$taxonomies_excludelist = [];
-		}
-		elseif ( ! \is_array( $taxonomies_excludelist ) ) {
-			$taxonomies_excludelist = [ $taxonomies_excludelist ];
-		}
-
-		$options = [
-			'taxonomies_excludelist' => $taxonomies_excludelist,
-			'copy_format'            => ( (int) $this->plugin_options->get( 'duplicate_post_copyformat' ) !== 0 ),
-			'use_filters'            => true,
-		];
-
-		$this->copy_terms( $new_id, $post, $post_taxonomies, $options );
+		$this->copy_post_taxonomies( $new_id, $post, $this->get_options_from_settings() );
 	}
 
 	/**
@@ -461,23 +442,16 @@ class Post_Duplicator {
 		if ( empty( $post_meta_keys ) ) {
 			return;
 		}
-		$meta_excludelist = $this->plugin_options->get( 'duplicate_post_blacklist' );
-		if ( $meta_excludelist === '' ) {
-			$meta_excludelist = [];
-		}
-		else {
-			$meta_excludelist = \explode( ',', $meta_excludelist );
-			$meta_excludelist = \array_filter( $meta_excludelist );
-			$meta_excludelist = \array_map( 'trim', $meta_excludelist );
-		}
+		$options            = $this->get_options_from_settings();
+		$meta_excludelist   = $options['meta_excludelist'];
 		$meta_excludelist[] = '_edit_lock'; // Edit lock.
 		$meta_excludelist[] = '_edit_last'; // Edit lock.
 		$meta_excludelist[] = '_dp_is_rewrite_republish_copy';
 		$meta_excludelist[] = '_dp_has_rewrite_republish_copy';
-		if ( (int) $this->plugin_options->get( 'duplicate_post_copytemplate' ) === 0 ) {
+		if ( ! $options['copy_template'] ) {
 			$meta_excludelist[] = '_wp_page_template';
 		}
-		if ( (int) $this->plugin_options->get( 'duplicate_post_copythumbnail' ) === 0 ) {
+		if ( ! $options['copy_thumbnail'] ) {
 			$meta_excludelist[] = '_thumbnail_id';
 		}
 
@@ -495,6 +469,7 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_attachments( $new_id, $post ) {
+		$options = $this->get_options_from_settings();
 		// Get thumbnail ID.
 		$old_thumbnail_id = \get_post_thumbnail_id( $post->ID );
 		// Get children.
@@ -546,7 +521,7 @@ class Post_Duplicator {
 			}
 
 			// If we have cloned the post thumbnail, set the copy as the thumbnail for the new post.
-			if ( (int) $this->plugin_options->get( 'duplicate_post_copythumbnail' ) === 1 && $old_thumbnail_id === $child->ID ) {
+			if ( $options['copy_thumbnail'] && $old_thumbnail_id === $child->ID ) {
 				\set_post_thumbnail( $new_id, $new_attachment_id );
 			}
 		}
@@ -594,6 +569,7 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_comments( $new_id, $post ) {
+		$options  = $this->get_options_from_settings();
 		$comments = \get_comments(
 			[
 				'post_id' => $post->ID,
@@ -623,7 +599,7 @@ class Post_Duplicator {
 				'comment_karma'        => $comment->comment_karma,
 				'comment_approved'     => $comment->comment_approved,
 			];
-			if ( (int) $this->plugin_options->get( 'duplicate_post_copydate' ) === 1 ) {
+			if ( $options['copy_date'] ) {
 				$commentdata['comment_date']     = $comment->comment_date;
 				$commentdata['comment_date_gmt'] = \get_gmt_from_date( $comment->comment_date );
 			}
@@ -703,6 +679,52 @@ class Post_Duplicator {
 	}
 
 	/**
+	 * Returns the options for a copy that follows the settings of the plugin.
+	 *
+	 * @return array<string, bool|int|string|array<int, string>> The options.
+	 */
+	private function get_options_from_settings() {
+		$taxonomies_excludelist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist', [] );
+		if ( empty( $taxonomies_excludelist ) ) {
+			$taxonomies_excludelist = [];
+		}
+		elseif ( ! \is_array( $taxonomies_excludelist ) ) {
+			$taxonomies_excludelist = [ $taxonomies_excludelist ];
+		}
+
+		$meta_excludelist = $this->plugin_options->get( 'duplicate_post_blacklist' );
+		if ( $meta_excludelist === '' ) {
+			$meta_excludelist = [];
+		}
+		else {
+			$meta_excludelist = \explode( ',', $meta_excludelist );
+			$meta_excludelist = \array_filter( $meta_excludelist );
+			$meta_excludelist = \array_map( 'trim', $meta_excludelist );
+		}
+
+		return [
+			'copy_title'             => ( (int) $this->plugin_options->get( 'duplicate_post_copytitle' ) === 1 ),
+			'copy_date'              => ( (int) $this->plugin_options->get( 'duplicate_post_copydate' ) === 1 ),
+			'copy_status'            => ( (int) $this->plugin_options->get( 'duplicate_post_copystatus' ) !== 0 ),
+			'copy_name'              => ( (int) $this->plugin_options->get( 'duplicate_post_copyslug' ) === 1 ),
+			'copy_excerpt'           => ( (int) $this->plugin_options->get( 'duplicate_post_copyexcerpt' ) === 1 ),
+			'copy_content'           => ( (int) $this->plugin_options->get( 'duplicate_post_copycontent' ) === 1 ),
+			'copy_thumbnail'         => ( (int) $this->plugin_options->get( 'duplicate_post_copythumbnail' ) === 1 ),
+			'copy_template'          => ( (int) $this->plugin_options->get( 'duplicate_post_copytemplate' ) !== 0 ),
+			'copy_format'            => ( (int) $this->plugin_options->get( 'duplicate_post_copyformat' ) !== 0 ),
+			'copy_author'            => ( (int) $this->plugin_options->get( 'duplicate_post_copyauthor' ) === 1 ),
+			'copy_password'          => ( (int) $this->plugin_options->get( 'duplicate_post_copypassword' ) === 1 ),
+			'copy_menu_order'        => ( (int) $this->plugin_options->get( 'duplicate_post_copymenuorder' ) === 1 ),
+			'title_prefix'           => $this->plugin_options->get( 'duplicate_post_title_prefix' ),
+			'title_suffix'           => $this->plugin_options->get( 'duplicate_post_title_suffix' ),
+			'increase_menu_order_by' => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),
+			'meta_excludelist'       => $meta_excludelist,
+			'taxonomies_excludelist' => $taxonomies_excludelist,
+			'use_filters'            => true,
+		];
+	}
+
+	/**
 	 * Returns the values for the new post, accordingly to the settings of the plugin.
 	 *
 	 * @param WP_Post    $post      The original post object.
@@ -712,15 +734,16 @@ class Post_Duplicator {
 	 * @return array<string, int|string> The values for the new post.
 	 */
 	private function get_new_post_from_settings( $post, $status, $parent_id ) {
+		$options         = $this->get_options_from_settings();
 		$new_post_status = ( empty( $status ) ) ? $post->post_status : $status;
 		$title           = ' ';
 
 		if ( $post->post_type !== 'attachment' ) {
-			$prefix = \sanitize_text_field( $this->plugin_options->get( 'duplicate_post_title_prefix' ) );
-			$suffix = \sanitize_text_field( $this->plugin_options->get( 'duplicate_post_title_suffix' ) );
-			$title  = $this->build_copy_title( $post, $prefix, $suffix, ( (int) $this->plugin_options->get( 'duplicate_post_copytitle' ) === 1 ), ' ' );
+			$prefix = \sanitize_text_field( $options['title_prefix'] );
+			$suffix = \sanitize_text_field( $options['title_suffix'] );
+			$title  = $this->build_copy_title( $post, $prefix, $suffix, $options['copy_title'], ' ' );
 
-			if ( (int) $this->plugin_options->get( 'duplicate_post_copystatus' ) === 0 ) {
+			if ( ! $options['copy_status'] ) {
 				$new_post_status = 'draft';
 			}
 			else {
@@ -729,16 +752,16 @@ class Post_Duplicator {
 		}
 
 		$new_post_author    = \wp_get_current_user();
-		$new_post_author_id = $this->get_copy_author_id( $post, $new_post_author->ID, ( (int) $this->plugin_options->get( 'duplicate_post_copyauthor' ) === 1 ) );
+		$new_post_author_id = $this->get_copy_author_id( $post, $new_post_author->ID, $options['copy_author'] );
 
-		$menu_order             = ( (int) $this->plugin_options->get( 'duplicate_post_copymenuorder' ) === 1 ) ? $post->menu_order : 0;
-		$increase_menu_order_by = $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' );
+		$menu_order             = ( $options['copy_menu_order'] ) ? $post->menu_order : 0;
+		$increase_menu_order_by = $options['increase_menu_order_by'];
 		if ( ! empty( $increase_menu_order_by ) && \is_numeric( $increase_menu_order_by ) ) {
 			$menu_order += (int) $increase_menu_order_by;
 		}
 
 		$post_name = $post->post_name;
-		if ( (int) $this->plugin_options->get( 'duplicate_post_copyslug' ) !== 1 ) {
+		if ( ! $options['copy_name'] ) {
 			$post_name = '';
 		}
 		$new_post_parent = empty( $parent_id ) ? $post->post_parent : $parent_id;
@@ -748,19 +771,19 @@ class Post_Duplicator {
 			'comment_status'        => $post->comment_status,
 			'ping_status'           => $post->ping_status,
 			'post_author'           => $new_post_author_id,
-			'post_content'          => ( (int) $this->plugin_options->get( 'duplicate_post_copycontent' ) === 1 ) ? $post->post_content : '',
-			'post_content_filtered' => ( (int) $this->plugin_options->get( 'duplicate_post_copycontent' ) === 1 ) ? $post->post_content_filtered : '',
-			'post_excerpt'          => ( (int) $this->plugin_options->get( 'duplicate_post_copyexcerpt' ) === 1 ) ? $post->post_excerpt : '',
+			'post_content'          => ( $options['copy_content'] ) ? $post->post_content : '',
+			'post_content_filtered' => ( $options['copy_content'] ) ? $post->post_content_filtered : '',
+			'post_excerpt'          => ( $options['copy_excerpt'] ) ? $post->post_excerpt : '',
 			'post_mime_type'        => $post->post_mime_type,
 			'post_parent'           => $new_post_parent,
-			'post_password'         => ( (int) $this->plugin_options->get( 'duplicate_post_copypassword' ) === 1 ) ? $post->post_password : '',
+			'post_password'         => ( $options['copy_password'] ) ? $post->post_password : '',
 			'post_status'           => $new_post_status,
 			'post_title'            => $title,
 			'post_type'             => $post->post_type,
 			'post_name'             => $post_name,
 		];
 
-		if ( (int) $this->plugin_options->get( 'duplicate_post_copydate' ) === 1 ) {
+		if ( $options['copy_date'] ) {
 			$new_post_date             = $post->post_date;
 			$new_post['post_date']     = $new_post_date;
 			$new_post['post_date_gmt'] = \get_gmt_from_date( $new_post_date );
