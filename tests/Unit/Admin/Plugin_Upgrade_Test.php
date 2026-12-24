@@ -445,6 +445,7 @@ final class Plugin_Upgrade_Test extends TestCase {
 			'duplicate_post_copyattachments'              => '0',
 			'duplicate_post_copychildren'                 => '0',
 			'duplicate_post_copycomments'                 => '0',
+			'duplicate_post_copynotes'                    => '0',
 			'duplicate_post_copymenuorder'                => '1',
 			'duplicate_post_taxonomies_blacklist'         => [],
 			'duplicate_post_blacklist'                    => '',
