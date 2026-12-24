@@ -202,7 +202,7 @@ class Post_Duplicator {
 	/**
 	 * Creates a copy of a post, accordingly to the settings of the plugin.
 	 *
-	 * The steps that fill the copy are the callbacks hooked to the duplicate_post_after_duplicated action.
+	 * The duplicate_post_copy_options filter can change which parts of the post are copied.
 	 *
 	 * @param WP_Post    $post      The original post object.
 	 * @param string     $status    Optional. The intended destination status.
@@ -246,7 +246,8 @@ class Post_Duplicator {
 			);
 		}
 
-		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id );
+		$options  = $this->get_copy_options( $post, $status, $parent_id );
+		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id, $options );
 
 		/**
 		 * Filter new post values.
@@ -259,12 +260,14 @@ class Post_Duplicator {
 		$new_post    = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
 		$new_post_id = \wp_insert_post( \wp_slash( $new_post ), true );
 
-		// If you have written a plugin which uses non-WP database tables to save
-		// information about a post you can hook this action to dupe that data.
 		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {
+			$this->copy_parts( $new_post_id, $post, $status, $options );
+
+			// If you have written a plugin which uses non-WP database tables to save
+			// information about a post you can hook this action to dupe that data.
 
 			/**
-			 * Fires after a post has been duplicated.
+			 * Fires after a post has been duplicated, when the parts that the options ask for are copied.
 			 *
 			 * @param int     $new_post_id The ID of the new post.
 			 * @param WP_Post $post        The original post object.
@@ -310,15 +313,70 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Copies the taxonomies of a post to another post, accordingly to the settings of the plugin.
+	 * Returns the options of a copy that follows the settings of the plugin.
 	 *
-	 * @param int     $new_id New post ID.
-	 * @param WP_Post $post   The original post object.
+	 * @param WP_Post    $post      The original post object.
+	 * @param string     $status    Optional. The intended destination status.
+	 * @param int|string $parent_id Optional. The parent post ID if the copy is the child of another copy.
+	 *
+	 * @return array<string, bool|int|string|array<int, string>> The options.
+	 */
+	public function get_copy_options( $post, $status = '', $parent_id = '' ) {
+		$options = $this->get_options_from_settings();
+
+		/**
+		 * Filters the options of a copy that follows the settings of the plugin.
+		 *
+		 * The entries copy_meta, copy_children, copy_attachments, copy_comments and copy_taxonomies
+		 * tell whether that part of the post is copied. A child post is a copy of its own, with its own options.
+		 *
+		 * @since 4.8
+		 *
+		 * @param array<string, bool|int|string|array<int, string>> $options   The options, as the settings of the plugin give them.
+		 * @param WP_Post                                           $post      The original post object.
+		 * @param string                                            $status    The intended destination status.
+		 * @param int|string                                        $parent_id The parent post ID if the copy is the child of another copy.
+		 *
+		 * @return array<string, bool|int|string|array<int, string>>
+		 */
+		$filtered_options = \apply_filters( 'duplicate_post_copy_options', $options, $post, $status, $parent_id );
+		if ( ! \is_array( $filtered_options ) ) {
+			return $options;
+		}
+
+		return \array_merge( $options, $filtered_options );
+	}
+
+	/**
+	 * Copies the parts of a post that the options ask for to its copy.
+	 *
+	 * @param int                                               $new_id  The new post ID.
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param string                                            $status  The intended destination status.
+	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
 	 *
 	 * @return void
 	 */
-	public function copy_post_taxonomies_from_settings( $new_id, $post ) {
-		$this->copy_post_taxonomies( $new_id, $post, $this->get_options_from_settings() );
+	private function copy_parts( $new_id, $post, $status, $options ) {
+		if ( $options['copy_meta'] ) {
+			$this->copy_post_meta_info_from_settings( $new_id, $post, $options );
+		}
+
+		if ( $options['copy_children'] ) {
+			$this->copy_post_children( $new_id, $post, $status );
+		}
+
+		if ( $options['copy_attachments'] ) {
+			$this->copy_post_attachments( $new_id, $post, $options );
+		}
+
+		if ( $options['copy_comments'] ) {
+			$this->copy_post_comments( $new_id, $post, $options );
+		}
+
+		if ( $options['copy_taxonomies'] ) {
+			$this->copy_post_taxonomies( $new_id, $post, $options );
+		}
 	}
 
 	/**
@@ -430,19 +488,19 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Copies the meta information of a post to another post, accordingly to the settings of the plugin.
+	 * Copies the meta information of a post to another post, for a copy that follows the settings of the plugin.
 	 *
-	 * @param int     $new_id The new post ID.
-	 * @param WP_Post $post   The original post object.
+	 * @param int                                               $new_id  The new post ID.
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
 	 *
 	 * @return void
 	 */
-	public function copy_post_meta_info_from_settings( $new_id, $post ) {
+	public function copy_post_meta_info_from_settings( $new_id, $post, $options ) {
 		$post_meta_keys = \get_post_custom_keys( $post->ID );
 		if ( empty( $post_meta_keys ) ) {
 			return;
 		}
-		$options            = $this->get_options_from_settings();
 		$meta_excludelist   = $options['meta_excludelist'];
 		$meta_excludelist[] = '_edit_lock'; // Edit lock.
 		$meta_excludelist[] = '_edit_last'; // Edit lock.
@@ -463,13 +521,18 @@ class Post_Duplicator {
 	/**
 	 * Copies attachments, including physical files.
 	 *
-	 * @param int     $new_id The new post ID.
-	 * @param WP_Post $post   The original post object.
+	 * @param int                                               $new_id  The new post ID.
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
 	 *
 	 * @return void
 	 */
-	public function copy_post_attachments( $new_id, $post ) {
-		$options = $this->get_options_from_settings();
+	public function copy_post_attachments( $new_id, $post, $options ) {
+		// WordPress loads these files by itself only in wp-admin.
+		require_once \ABSPATH . 'wp-admin/includes/file.php';
+		require_once \ABSPATH . 'wp-admin/includes/media.php';
+		require_once \ABSPATH . 'wp-admin/includes/image.php';
+
 		// Get thumbnail ID.
 		$old_thumbnail_id = \get_post_thumbnail_id( $post->ID );
 		// Get children.
@@ -528,13 +591,13 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Copies child posts.
+	 * Copies child posts. A child whose copy is refused is left out.
 	 *
 	 * @param int     $new_id The new post ID.
 	 * @param WP_Post $post   The original post object.
 	 * @param string  $status Optional. The destination status.
 	 *
-	 * @return WP_Error|null The error of the first child whose copy is refused, null otherwise.
+	 * @return void
 	 */
 	public function copy_post_children( $new_id, $post, $status = '' ) {
 		// Get children.
@@ -551,25 +614,20 @@ class Post_Duplicator {
 			if ( $child->post_type === 'attachment' ) {
 				continue;
 			}
-			$child_copy_id = $this->create_duplicate_from_settings( $child, $status, $new_id );
-			if ( $this->is_refusal( $child_copy_id ) ) {
-				return $child_copy_id;
-			}
+			$this->create_duplicate_from_settings( $child, $status, $new_id );
 		}
-
-		return null;
 	}
 
 	/**
 	 * Copies comments.
 	 *
-	 * @param int     $new_id The new post ID.
-	 * @param WP_Post $post   The original post object.
+	 * @param int                                               $new_id  The new post ID.
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
 	 *
 	 * @return void
 	 */
-	public function copy_post_comments( $new_id, $post ) {
-		$options  = $this->get_options_from_settings();
+	public function copy_post_comments( $new_id, $post, $options ) {
 		$comments = \get_comments(
 			[
 				'post_id' => $post->ID,
@@ -715,6 +773,11 @@ class Post_Duplicator {
 			'copy_author'            => ( (int) $this->plugin_options->get( 'duplicate_post_copyauthor' ) === 1 ),
 			'copy_password'          => ( (int) $this->plugin_options->get( 'duplicate_post_copypassword' ) === 1 ),
 			'copy_menu_order'        => ( (int) $this->plugin_options->get( 'duplicate_post_copymenuorder' ) === 1 ),
+			'copy_meta'              => true,
+			'copy_taxonomies'        => true,
+			'copy_children'          => ( (int) $this->plugin_options->get( 'duplicate_post_copychildren' ) === 1 ),
+			'copy_attachments'       => ( (int) $this->plugin_options->get( 'duplicate_post_copyattachments' ) === 1 ),
+			'copy_comments'          => ( (int) $this->plugin_options->get( 'duplicate_post_copycomments' ) === 1 ),
 			'title_prefix'           => $this->plugin_options->get( 'duplicate_post_title_prefix' ),
 			'title_suffix'           => $this->plugin_options->get( 'duplicate_post_title_suffix' ),
 			'increase_menu_order_by' => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),
@@ -727,14 +790,14 @@ class Post_Duplicator {
 	/**
 	 * Returns the values for the new post, accordingly to the settings of the plugin.
 	 *
-	 * @param WP_Post    $post      The original post object.
-	 * @param string     $status    The intended destination status.
-	 * @param int|string $parent_id The parent post ID if this is called recursively.
+	 * @param WP_Post                                           $post      The original post object.
+	 * @param string                                            $status    The intended destination status.
+	 * @param int|string                                        $parent_id The parent post ID if this is called recursively.
+	 * @param array<string, bool|int|string|array<int, string>> $options   The options of the copy.
 	 *
 	 * @return array<string, int|string> The values for the new post.
 	 */
-	private function get_new_post_from_settings( $post, $status, $parent_id ) {
-		$options         = $this->get_options_from_settings();
+	private function get_new_post_from_settings( $post, $status, $parent_id, $options ) {
 		$new_post_status = ( empty( $status ) ) ? $post->post_status : $status;
 		$title           = ' ';
 
