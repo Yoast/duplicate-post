@@ -4,7 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the row actions.
@@ -26,14 +26,23 @@ class Row_Actions {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder       $link_builder       The link builder.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper ) {
+	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->link_builder       = $link_builder;
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -42,21 +51,21 @@ class Row_Actions {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'row' ) === 0 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'row' ) === 0 ) {
 			return;
 		}
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link', 'clone' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'clone' ) === 1 ) {
 			\add_filter( 'post_row_actions', [ $this, 'add_clone_action_link' ], 10, 2 );
 			\add_filter( 'page_row_actions', [ $this, 'add_clone_action_link' ], 10, 2 );
 		}
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
 			\add_filter( 'post_row_actions', [ $this, 'add_new_draft_action_link' ], 10, 2 );
 			\add_filter( 'page_row_actions', [ $this, 'add_new_draft_action_link' ], 10, 2 );
 		}
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
 			\add_filter( 'post_row_actions', [ $this, 'add_rewrite_and_republish_action_link' ], 10, 2 );
 			\add_filter( 'page_row_actions', [ $this, 'add_rewrite_and_republish_action_link' ], 10, 2 );
 		}

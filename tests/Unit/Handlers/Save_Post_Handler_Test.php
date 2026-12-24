@@ -7,6 +7,7 @@ use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -31,6 +32,13 @@ final class Save_Post_Handler_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -38,9 +46,11 @@ final class Save_Post_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
-		$this->instance = new Save_Post_Handler( $this->permissions_helper );
+		$this->instance = new Save_Post_Handler( $this->permissions_helper, $this->plugin_options );
 	}
 
 	/**
@@ -76,11 +86,11 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_no_options_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '0' );
 
@@ -97,7 +107,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_with_meta_box_option_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
 
@@ -114,12 +124,12 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_with_column_option_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->expects( 'get' )
 			->once()
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
-		Functions\expect( 'get_option' )
+		$this->plugin_options->expects( 'get' )
 			->once()
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '1' );

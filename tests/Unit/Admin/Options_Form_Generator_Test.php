@@ -9,6 +9,7 @@ use WP_Post_Type;
 use WP_Taxonomy;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -31,6 +32,13 @@ final class Options_Form_Generator_Test extends TestCase {
 	protected $options_inputs;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -41,7 +49,8 @@ final class Options_Form_Generator_Test extends TestCase {
 		$this->stubEscapeFunctions();
 
 		$this->options_inputs = Mockery::mock( Options_Inputs::class )->makePartial();
-		$this->instance       = Mockery::mock( Options_Form_Generator::class, [ $this->options_inputs ] )->makePartial();
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+		$this->instance       = Mockery::mock( Options_Form_Generator::class, [ $this->options_inputs, $this->plugin_options ] )->makePartial();
 
 		$labels       = new stdClass();
 		$labels->name = 'Custom Type';
@@ -82,7 +91,7 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
-		$this->instance->__construct( $this->options_inputs );
+		$this->instance->__construct( $this->options_inputs, $this->plugin_options );
 
 		$this->assertInstanceOf(
 			Options_Inputs::class,
@@ -106,7 +115,7 @@ final class Options_Form_Generator_Test extends TestCase {
 			],
 		);
 
-		Monkey\Functions\expect( '\get_option' )->twice();
+		$this->plugin_options->expects( 'get' )->twice();
 
 		$options = [
 			'option_1' => [
@@ -355,7 +364,7 @@ final class Options_Form_Generator_Test extends TestCase {
 			->with( [], 'objects' )
 			->andReturn( $taxonomies );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->expects( 'get' )
 			->with( 'duplicate_post_taxonomies_blacklist' )
 			->once()
 			->andReturn( [ 'custom_taxonomy_private_1', 'custom_taxonomy_private_2' ] );
@@ -477,7 +486,7 @@ final class Options_Form_Generator_Test extends TestCase {
 				$returned_option = [ $option => $returned_option ];
 			}
 
-			Monkey\Functions\expect( '\get_option' )
+			$this->plugin_options->expects( 'get' )
 				->with( $used_option )
 				->once()
 				->andReturn( $returned_option );

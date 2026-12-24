@@ -8,6 +8,7 @@ use WP_Post;
 use WP_Post_Type;
 use WP_Screen;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Test the Permissions_Helper class.
@@ -22,6 +23,13 @@ final class Permissions_Helper_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -29,7 +37,8 @@ final class Permissions_Helper_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->instance = Mockery::mock( Permissions_Helper::class )->makePartial();
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+		$this->instance       = Mockery::mock( Permissions_Helper::class, [ $this->plugin_options ] )->makePartial();
 	}
 
 	/**
@@ -44,7 +53,7 @@ final class Permissions_Helper_Test extends TestCase {
 	public function test_get_enabled_post_types() {
 		$post_types = [ 'post', 'page', 'book', 'movie ' ];
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->expects( 'get' )
 			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
 			->andReturn( $post_types );
 
@@ -68,7 +77,7 @@ final class Permissions_Helper_Test extends TestCase {
 	public function test_get_enabled_post_types_not_array() {
 		$post_types = 'post';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->expects( 'get' )
 			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
 			->andReturn( $post_types );
 

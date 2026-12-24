@@ -4,7 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the admin bar.
@@ -33,16 +33,25 @@ class Admin_Bar {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder       $link_builder       The link builder.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
+	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder       = $link_builder;
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -51,7 +60,7 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'adminbar' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'adminbar' ) === 1 ) {
 			\add_action( 'wp_before_admin_bar_render', [ $this, 'admin_bar_render' ] );
 			\add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_styles' ] );
 			\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_styles' ] );
@@ -78,8 +87,8 @@ class Admin_Bar {
 			return;
 		}
 
-		$show_new_draft             = ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1 );
-		$show_rewrite_and_republish = ( (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
+		$show_new_draft             = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 );
+		$show_rewrite_and_republish = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
 									&& $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post );
 
 		if ( $show_new_draft && $show_rewrite_and_republish ) {
