@@ -5,7 +5,6 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Template_Tags;
@@ -21,13 +20,6 @@ final class Template_Tags_Test extends TestCase {
 	 * @var Link_Builder|Mockery\MockInterface
 	 */
 	protected $link_builder;
-
-	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper|Mockery\MockInterface
-	 */
-	protected $permissions_helper;
 
 	/**
 	 * A post with ID 7.
@@ -51,12 +43,11 @@ final class Template_Tags_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->post               = Mockery::mock( WP_Post::class );
-		$this->post->ID           = 7;
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+		$this->post         = Mockery::mock( WP_Post::class );
+		$this->post->ID     = 7;
 
-		$this->instance = new Template_Tags( $this->link_builder, $this->permissions_helper );
+		$this->instance = new Template_Tags( $this->link_builder );
 	}
 
 	/**
@@ -68,7 +59,6 @@ final class Template_Tags_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertSame( $this->link_builder, $this->getPropertyValue( $this->instance, 'link_builder' ) );
-		$this->assertSame( $this->permissions_helper, $this->getPropertyValue( $this->instance, 'permissions_helper' ) );
 	}
 
 	/**
@@ -84,7 +74,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 0 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
@@ -114,7 +104,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
@@ -140,7 +130,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
@@ -170,7 +160,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( null );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 
@@ -190,7 +180,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( false );
@@ -307,7 +297,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( false );
@@ -352,7 +342,7 @@ final class Template_Tags_Test extends TestCase {
 			->with( 7 )
 			->andReturn( $this->post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );

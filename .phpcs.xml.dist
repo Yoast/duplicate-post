@@ -144,7 +144,7 @@
 		 at a future date. -->
 	<rule ref="Yoast.NamingConventions.ValidHookName.WrongPrefix">
 		<exclude-pattern>/(admin|common)-functions\.php$</exclude-pattern>
-		<exclude-pattern>/src/(permissions-helper|post-(duplicator|republisher))\.php$</exclude-pattern>
+		<exclude-pattern>/src/(permissions-helper|post-(duplicator|republisher|types))\.php$</exclude-pattern>
 		<exclude-pattern>/src/ui/(link-builder|template-tags)\.php$</exclude-pattern>
 	</rule>
 

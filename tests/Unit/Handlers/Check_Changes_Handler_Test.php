@@ -6,20 +6,12 @@ use Brain\Monkey;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
  * Test the Check_Changes_Handler class.
  */
 final class Check_Changes_Handler_Test extends TestCase {
-
-	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
 
 	/**
 	 * The instance.
@@ -39,23 +31,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 		$this->stubTranslationFunctions();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-
-		$this->instance = Mockery::mock( Check_Changes_Handler::class, [ $this->permissions_helper ] )->makePartial();
-	}
-
-	/**
-	 * Tests the constructor.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler::__construct
-	 *
-	 * @return void
-	 */
-	public function test_constructor() {
-		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
-		);
+		$this->instance = Mockery::mock( Check_Changes_Handler::class )->makePartial();
 	}
 
 	/**

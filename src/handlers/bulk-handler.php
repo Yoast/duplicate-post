@@ -3,8 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post handler class for duplication bulk actions.
@@ -21,21 +22,30 @@ class Bulk_Handler {
 	protected $post_duplicator;
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Post_Duplicator $post_duplicator The Post_Duplicator object.
+	 * @param Post_Types      $post_types      The post types that the plugin works on.
+	 * @param Rewrite_Copies  $rewrite_copies  The relationship between a post and its Rewrite & Republish copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
-		$this->post_duplicator    = $post_duplicator;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies ) {
+		$this->post_duplicator = $post_duplicator;
+		$this->post_types      = $post_types;
+		$this->rewrite_copies  = $rewrite_copies;
 	}
 
 	/**
@@ -53,7 +63,7 @@ class Bulk_Handler {
 	 * @return void
 	 */
 	public function add_bulk_handlers() {
-		$duplicate_post_types_enabled = $this->permissions_helper->get_enabled_post_types();
+		$duplicate_post_types_enabled = $this->post_types->get_enabled();
 
 		foreach ( $duplicate_post_types_enabled as $duplicate_post_type_enabled ) {
 			\add_filter( "handle_bulk_actions-edit-{$duplicate_post_type_enabled}", [ $this, 'bulk_action_handler' ], 10, 3 );
@@ -93,7 +103,7 @@ class Bulk_Handler {
 		if ( \is_array( $post_ids ) ) {
 			foreach ( $post_ids as $post_id ) {
 				$post = \get_post( $post_id );
-				if ( empty( $post ) || ! $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post ) ) {
+				if ( empty( $post ) || ! $this->rewrite_copies->can_be_rewritten( $post ) ) {
 					continue;
 				}
 				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
@@ -132,7 +142,7 @@ class Bulk_Handler {
 		if ( \is_array( $post_ids ) ) {
 			foreach ( $post_ids as $post_id ) {
 				$post = \get_post( $post_id );
-				if ( empty( $post ) || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+				if ( empty( $post ) || $this->rewrite_copies->is_copy( $post ) ) {
 					continue;
 				}
 				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {

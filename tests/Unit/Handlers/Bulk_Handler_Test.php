@@ -7,8 +7,9 @@ use Exception;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -17,11 +18,18 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Bulk_Handler_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper|Mockery\Mock
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the post duplicator.
@@ -45,10 +53,11 @@ final class Bulk_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->post_duplicator = Mockery::mock( Post_Duplicator::class );
+		$this->post_types      = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies  = Mockery::mock( Rewrite_Copies::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->rewrite_copies );
 	}
 
 	/**
@@ -65,8 +74,13 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 	}
 
@@ -109,13 +123,13 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 2 )
 			->andReturn( $post2 );
 
-		$this->permissions_helper
-			->allows( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->allows( 'is_copy' )
 			->with( $post1 )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->allows( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->allows( 'is_copy' )
 			->with( $post2 )
 			->andReturn( false );
 
@@ -165,8 +179,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -219,8 +233,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -279,8 +293,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -356,7 +370,7 @@ final class Bulk_Handler_Test extends TestCase {
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->permissions_helper->allows( 'is_rewrite_and_republish_copy' )->andReturn( false );
+		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -409,7 +423,7 @@ final class Bulk_Handler_Test extends TestCase {
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->permissions_helper->allows( 'is_rewrite_and_republish_copy' )->andReturn( false );
+		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -477,13 +491,13 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 2 )
 			->andReturn( $post2 );
 
-		$this->permissions_helper
-			->allows( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->allows( 'can_be_rewritten' )
 			->with( $post1 )
 			->andReturn( true );
 
-		$this->permissions_helper
-			->allows( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->allows( 'can_be_rewritten' )
 			->with( $post2 )
 			->andReturn( true );
 
@@ -529,8 +543,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturn( true );
 
