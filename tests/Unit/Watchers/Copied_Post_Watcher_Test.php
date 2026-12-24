@@ -5,9 +5,9 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Watchers;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
 
 /**
@@ -23,11 +23,11 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	protected $rewrite_copies;
 
 	/**
-	 * Holds the permissions helper.
+	 * The edit screen of a post.
 	 *
-	 * @var Permissions_Helper
+	 * @var Edit_Screen|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $edit_screen;
 
 	/**
 	 * The instance.
@@ -44,13 +44,13 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
 
 		$this->instance = Mockery::mock(
 			Copied_Post_Watcher::class,
 		)->makePartial();
-		$this->instance->__construct( $this->rewrite_copies, $this->permissions_helper );
+		$this->instance->__construct( $this->rewrite_copies, $this->edit_screen );
 	}
 
 	/**
@@ -67,8 +67,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 	}
 
@@ -265,7 +265,7 @@ final class Copied_Post_Watcher_Test extends TestCase {
 
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
@@ -298,7 +298,7 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_add_admin_notice_not_classic() {
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnFalse();
 
@@ -317,7 +317,7 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	public function test_add_admin_notice_not_rewrite_and_republish() {
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 

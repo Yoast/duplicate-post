@@ -11,6 +11,7 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
@@ -31,6 +32,13 @@ final class Block_Editor_Test extends TestCase {
 	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
 	protected $rewrite_copies;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the permissions helper.
@@ -72,6 +80,7 @@ final class Block_Editor_Test extends TestCase {
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen        = Mockery::mock( Edit_Screen::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
@@ -80,6 +89,7 @@ final class Block_Editor_Test extends TestCase {
 			[
 				$this->link_builder,
 				$this->rewrite_copies,
+				$this->edit_screen,
 				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
@@ -103,6 +113,11 @@ final class Block_Editor_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 
 		$this->assertInstanceOf(
@@ -191,12 +206,12 @@ final class Block_Editor_Test extends TestCase {
 	public function test_should_previously_used_keyword_assessment_run( $original, $expected ) {
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturn( $original['is_edit_post_screen'] );
 
-		$this->permissions_helper
-			->allows( 'is_new_post_screen' )
+		$this->edit_screen
+			->allows( 'is_new_post' )
 			->andReturn( $original['is_new_post_screen'] );
 
 		Monkey\Functions\when( '\get_post' )
@@ -312,12 +327,12 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
+		$this->edit_screen
+			->expects( 'is_new_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -419,8 +434,8 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -535,8 +550,8 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -637,8 +652,8 @@ final class Block_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_enqueue_block_editor_scripts_no_post() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -667,12 +682,12 @@ final class Block_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_enqueue_block_editor_scripts_not_editor() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
+		$this->edit_screen
+			->expects( 'is_new_post' )
 			->andReturnFalse();
 
 		$this->asset_manager

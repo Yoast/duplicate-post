@@ -11,6 +11,7 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
@@ -31,6 +32,13 @@ final class Classic_Editor_Test extends TestCase {
 	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
 	protected $rewrite_copies;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the permissions helper.
@@ -72,6 +80,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen        = Mockery::mock( Edit_Screen::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
@@ -80,6 +89,7 @@ final class Classic_Editor_Test extends TestCase {
 			[
 				$this->link_builder,
 				$this->rewrite_copies,
+				$this->edit_screen,
 				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
@@ -103,6 +113,11 @@ final class Classic_Editor_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 
 		$this->assertInstanceOf(
@@ -177,7 +192,7 @@ final class Classic_Editor_Test extends TestCase {
 		$_GET['post'] = '123';
 		$post         = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper->expects( 'is_classic_editor' )
+		$this->edit_screen->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -209,7 +224,7 @@ final class Classic_Editor_Test extends TestCase {
 		$_GET['post'] = '123';
 		$post         = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper->expects( 'is_classic_editor' )
+		$this->edit_screen->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )

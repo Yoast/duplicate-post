@@ -14,6 +14,7 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
@@ -34,6 +35,13 @@ final class Admin_Bar_Test extends TestCase {
 	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
 	protected $rewrite_copies;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the permissions helper.
@@ -75,6 +83,7 @@ final class Admin_Bar_Test extends TestCase {
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen        = Mockery::mock( Edit_Screen::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
@@ -83,6 +92,7 @@ final class Admin_Bar_Test extends TestCase {
 			[
 				$this->link_builder,
 				$this->rewrite_copies,
+				$this->edit_screen,
 				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
@@ -106,6 +116,11 @@ final class Admin_Bar_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 
 		$this->assertInstanceOf(
@@ -429,14 +444,19 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'post_type_has_admin_bar' )
-			->with( $post->post_type )
-			->andReturnTrue();
+		Monkey\Functions\expect( '\get_post_type_object' )
+			->once()
+			->with( 'post' )
+			->andReturn(
+				(object) [
+					'public'            => true,
+					'show_in_admin_bar' => true,
+				],
+			);
 
 		$this->assertSame( $post, $this->instance->get_current_post() );
 
@@ -472,14 +492,19 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'post_type_has_admin_bar' )
-			->with( $post->post_type )
-			->andReturnTrue();
+		Monkey\Functions\expect( '\get_post_type_object' )
+			->once()
+			->with( 'post' )
+			->andReturn(
+				(object) [
+					'public'            => true,
+					'show_in_admin_bar' => true,
+				],
+			);
 
 		$this->assertSame( $post, $this->instance->get_current_post() );
 
@@ -514,12 +539,11 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'post_type_has_admin_bar' )
+		Monkey\Functions\expect( '\get_post_type_object' )
 			->never();
 
 		$this->assertFalse( $this->instance->get_current_post() );
@@ -562,16 +586,14 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->never();
 
 		Monkey\Functions\expect( '\is_singular' )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'post_type_has_admin_bar' )
-			->with( $post->post_type )
+		Monkey\Functions\expect( '\get_post_type_object' )
 			->never();
 
 		$this->assertFalse( $this->instance->get_current_post() );
@@ -579,6 +601,73 @@ final class Admin_Bar_Test extends TestCase {
 
 		// Clean up after the test.
 		unset( $GLOBALS['wp_the_query'] );
+	}
+
+	/**
+	 * Tests the get_current_post function when the post type does not show in the admin bar.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
+	 *
+	 * @dataProvider provide_post_types_without_admin_bar
+	 *
+	 * @param object|null $post_type_object The post type object.
+	 *
+	 * @return void
+	 */
+	public function test_get_current_post_unsuccessful_post_type_without_admin_bar( $post_type_object ) {
+		$post            = Mockery::mock( WP_Post::class );
+		$post->post_type = 'post';
+
+		Monkey\Functions\expect( '\is_admin' )
+			->andReturn( true );
+
+		Monkey\Functions\expect( '\get_post' )
+			->andReturn( $post );
+
+		$this->edit_screen
+			->expects( 'is_edit_post' )
+			->andReturnTrue();
+
+		Monkey\Functions\expect( '\get_post_type_object' )
+			->once()
+			->with( 'post' )
+			->andReturn( $post_type_object );
+
+		$this->permissions_helper
+			->expects( 'should_links_be_displayed' )
+			->never();
+
+		$this->assertFalse( $this->instance->get_current_post() );
+	}
+
+	/**
+	 * Provides post type objects of post types that do not show in the admin bar.
+	 *
+	 * @return array<string, array<object|null>>
+	 */
+	public static function provide_post_types_without_admin_bar() {
+		return [
+			'a post type that is not public'           => [
+				(object) [
+					'public'            => false,
+					'show_in_admin_bar' => true,
+				],
+			],
+			'a post type that is not in the admin bar' => [
+				(object) [
+					'public'            => true,
+					'show_in_admin_bar' => false,
+				],
+			],
+			'a post type that is neither'              => [
+				(object) [
+					'public'            => false,
+					'show_in_admin_bar' => false,
+				],
+			],
+			'a post type that does not exist'          => [ null ],
+		];
 	}
 
 	/**
@@ -604,19 +693,23 @@ final class Admin_Bar_Test extends TestCase {
 			->expects( 'get_queried_object' )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->once()
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\is_singular' )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->expects( 'post_type_has_admin_bar' )
-			->with( $post->post_type )
+		Monkey\Functions\expect( '\get_post_type_object' )
 			->once()
-			->andReturnTrue();
+			->with( 'post' )
+			->andReturn(
+				(object) [
+					'public'            => true,
+					'show_in_admin_bar' => true,
+				],
+			);
 
 		$this->permissions_helper
 			->expects( 'should_links_be_displayed' )

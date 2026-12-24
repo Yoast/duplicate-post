@@ -73,6 +73,7 @@ class Service_Provider {
 		Admin_Bar::class                => [
 			Link_Builder::class,
 			Rewrite_Copies::class,
+			Edit_Screen::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -80,6 +81,7 @@ class Service_Provider {
 		Block_Editor::class             => [
 			Link_Builder::class,
 			Rewrite_Copies::class,
+			Edit_Screen::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -88,6 +90,7 @@ class Service_Provider {
 		Classic_Editor::class           => [
 			Link_Builder::class,
 			Rewrite_Copies::class,
+			Edit_Screen::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -135,10 +138,10 @@ class Service_Provider {
 		],
 
 		Bulk_Actions_Watcher::class     => [],
-		Copied_Post_Watcher::class      => [ Rewrite_Copies::class, Permissions_Helper::class ],
-		Link_Actions_Watcher::class     => [ Permissions_Helper::class ],
-		Original_Post_Watcher::class    => [ Rewrite_Copies::class, Permissions_Helper::class ],
-		Republished_Post_Watcher::class => [ Permissions_Helper::class ],
+		Copied_Post_Watcher::class      => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Link_Actions_Watcher::class     => [ Edit_Screen::class ],
+		Original_Post_Watcher::class    => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Republished_Post_Watcher::class => [ Edit_Screen::class ],
 		Watchers::class                 => [
 			Copied_Post_Watcher::class,
 			Original_Post_Watcher::class,

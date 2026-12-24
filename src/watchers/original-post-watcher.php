@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -24,21 +24,21 @@ class Original_Post_Watcher {
 	protected $rewrite_copies;
 
 	/**
-	 * Holds the permissions helper.
+	 * The edit screen of a post.
 	 *
-	 * @var Permissions_Helper
+	 * @var Edit_Screen
 	 */
-	protected $permissions_helper;
+	protected $edit_screen;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
-	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper ) {
-		$this->rewrite_copies     = $rewrite_copies;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen ) {
+		$this->rewrite_copies = $rewrite_copies;
+		$this->edit_screen    = $edit_screen;
 	}
 
 	/**
@@ -69,7 +69,7 @@ class Original_Post_Watcher {
 	 * @return void
 	 */
 	public function add_admin_notice() {
-		if ( ! $this->permissions_helper->is_classic_editor() ) {
+		if ( ! $this->edit_screen->is_classic_editor() ) {
 			return;
 		}
 

@@ -28,6 +28,13 @@ class Block_Editor {
 	protected $rewrite_copies;
 
 	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen
+	 */
+	protected $edit_screen;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper
@@ -53,13 +60,15 @@ class Block_Editor {
 	 *
 	 * @param Link_Builder       $link_builder       The link builder.
 	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Edit_Screen        $edit_screen        The edit screen of a post.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
 	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder       = $link_builder;
 		$this->rewrite_copies     = $rewrite_copies;
+		$this->edit_screen        = $edit_screen;
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
 		$this->plugin_options     = $plugin_options;
@@ -117,7 +126,7 @@ class Block_Editor {
 	 * @return void
 	 */
 	public function should_previously_used_keyword_assessment_run() {
-		if ( $this->permissions_helper->is_edit_post_screen() || $this->permissions_helper->is_new_post_screen() ) {
+		if ( $this->edit_screen->is_edit_post() || $this->edit_screen->is_new_post() ) {
 
 			$post = \get_post();
 
@@ -139,7 +148,7 @@ class Block_Editor {
 	 * @return void
 	 */
 	public function enqueue_block_editor_scripts() {
-		if ( ! $this->permissions_helper->is_edit_post_screen() && ! $this->permissions_helper->is_new_post_screen() ) {
+		if ( ! $this->edit_screen->is_edit_post() && ! $this->edit_screen->is_new_post() ) {
 			return;
 		}
 
