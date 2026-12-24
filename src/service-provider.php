@@ -6,6 +6,9 @@ use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
+use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Jetpack;
+use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
@@ -20,9 +23,12 @@ use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
 use Yoast\WP\Duplicate_Post\UI\Column;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
+use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
+use Yoast\WP\Duplicate_Post\UI\Template_Tags;
 use Yoast\WP\Duplicate_Post\UI\User_Interface;
+use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
 use Yoast\WP\Duplicate_Post\Watchers\Bulk_Actions_Watcher;
 use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
 use Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher;
@@ -76,6 +82,9 @@ class Service_Provider {
 			Classic_Editor::class,
 			Row_Actions::class,
 		],
+		Plugin_Links::class             => [],
+		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
+		Welcome_Notice::class           => [],
 
 		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
@@ -107,6 +116,10 @@ class Service_Provider {
 		Options_Inputs::class           => [],
 		Options_Form_Generator::class   => [ Options_Inputs::class ],
 		Options_Page::class             => [ Options::class, Options_Form_Generator::class, Asset_Manager::class ],
+		Plugin_Upgrade::class           => [],
+
+		Jetpack::class                  => [],
+		WPML_Translations::class        => [ Post_Duplicator::class ],
 	];
 
 	/**

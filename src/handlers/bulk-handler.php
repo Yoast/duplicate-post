@@ -145,7 +145,13 @@ class Bulk_Handler {
 					++$skipped;
 					continue;
 				}
-				if ( ! \is_wp_error( \duplicate_post_create_duplicate( $post ) ) ) {
+				$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
+
+				if ( $this->post_duplicator->is_refusal( $new_id ) ) {
+					\wp_die( \esc_html( $new_id->get_error_message() ) );
+				}
+
+				if ( ! \is_wp_error( $new_id ) ) {
 					++$counter;
 				}
 			}
