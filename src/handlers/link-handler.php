@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post handler class for duplication actions from links.
@@ -20,6 +21,13 @@ class Link_Handler {
 	protected $post_duplicator;
 
 	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper
@@ -30,10 +38,12 @@ class Link_Handler {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
+	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
+	public function __construct( Post_Duplicator $post_duplicator, Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper ) {
 		$this->post_duplicator    = $post_duplicator;
+		$this->rewrite_copies     = $rewrite_copies;
 		$this->permissions_helper = $permissions_helper;
 	}
 
@@ -78,7 +88,7 @@ class Link_Handler {
 			);
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
 			);
@@ -138,7 +148,7 @@ class Link_Handler {
 			);
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
 			);
@@ -216,7 +226,7 @@ class Link_Handler {
 			);
 		}
 
-		if ( ! $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post ) ) {
+		if ( ! $this->rewrite_copies->can_be_rewritten( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy for Rewrite & Republish if the original is not published or if it already has a copy.', 'duplicate-post' ),
 			);

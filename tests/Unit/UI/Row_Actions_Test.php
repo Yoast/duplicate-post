@@ -7,6 +7,7 @@ use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
@@ -22,6 +23,13 @@ final class Row_Actions_Test extends TestCase {
 	 * @var Link_Builder
 	 */
 	protected $link_builder;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -55,9 +63,10 @@ final class Row_Actions_Test extends TestCase {
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
-		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->permissions_helper, $this->plugin_options ] )
+		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->rewrite_copies, $this->permissions_helper, $this->plugin_options ] )
 			->makePartial();
 	}
 
@@ -72,6 +81,11 @@ final class Row_Actions_Test extends TestCase {
 		$this->assertInstanceOf(
 			Link_Builder::class,
 			$this->getPropertyValue( $this->instance, 'link_builder' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 
 		$this->assertInstanceOf(
@@ -333,8 +347,8 @@ final class Row_Actions_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -385,8 +399,8 @@ final class Row_Actions_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -429,8 +443,8 @@ final class Row_Actions_Test extends TestCase {
 			->expects( 'should_links_be_displayed' )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
 

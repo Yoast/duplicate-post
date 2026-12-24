@@ -2,8 +2,8 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post handler class for save_post action.
@@ -13,11 +13,11 @@ use Yoast\WP\Duplicate_Post\Plugin_Options;
 class Save_Post_Handler {
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The options of the plugin.
@@ -29,12 +29,12 @@ class Save_Post_Handler {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+		$this->rewrite_copies = $rewrite_copies;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -73,7 +73,7 @@ class Save_Post_Handler {
 			return;
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
 

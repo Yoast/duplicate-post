@@ -4,11 +4,19 @@ namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to watch if the current post has a Rewrite & Republish copy.
  */
 class Copied_Post_Watcher {
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -20,9 +28,11 @@ class Copied_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
+	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper ) {
+		$this->rewrite_copies     = $rewrite_copies;
 		$this->permissions_helper = $permissions_helper;
 	}
 
@@ -44,7 +54,9 @@ class Copied_Post_Watcher {
 	 * @return string The translated text for the notice.
 	 */
 	public function get_notice_text( $post ) {
-		if ( $this->permissions_helper->has_trashed_rewrite_and_republish_copy( $post ) ) {
+		$copy = $this->rewrite_copies->get_copy( $post );
+
+		if ( $copy && $copy->post_status === 'trash' ) {
 			$trash_url       = \add_query_arg(
 				[
 					'post_status' => 'trash',
@@ -64,7 +76,6 @@ class Copied_Post_Watcher {
 			) . $view_trash_html;
 		}
 
-		$copy      = $this->permissions_helper->get_rewrite_and_republish_copy( $post );
 		$edit_url  = ( $copy instanceof WP_Post ) ? \get_edit_post_link( $copy->ID, 'raw' ) : '';
 		$link_html = '';
 		if ( ! empty( $edit_url ) ) {
@@ -75,8 +86,7 @@ class Copied_Post_Watcher {
 			);
 		}
 
-		$scheduled_copy = $this->permissions_helper->has_scheduled_rewrite_and_republish_copy( $post );
-		if ( ! $scheduled_copy ) {
+		if ( empty( $copy ) || $copy->post_status !== 'future' ) {
 			return \__(
 				'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
 				'duplicate-post',
@@ -89,8 +99,8 @@ class Copied_Post_Watcher {
 				'A duplicate of this post was made, which is scheduled to replace this post on %1$s at %2$s.',
 				'duplicate-post',
 			),
-			\get_the_time( \get_option( 'date_format' ), $scheduled_copy ),
-			\get_the_time( \get_option( 'time_format' ), $scheduled_copy ),
+			\get_the_time( \get_option( 'date_format' ), $copy ),
+			\get_the_time( \get_option( 'time_format' ), $copy ),
 		) . $link_html;
 	}
 
@@ -110,7 +120,7 @@ class Copied_Post_Watcher {
 			return;
 		}
 
-		if ( $this->permissions_helper->has_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->has_copy( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
 				. \wp_kses( $this->get_notice_text( $post ), [ 'a' => [ 'href' => [] ] ] )
 				. '</p></div>';
@@ -129,7 +139,7 @@ class Copied_Post_Watcher {
 			return;
 		}
 
-		if ( $this->permissions_helper->has_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->has_copy( $post ) ) {
 
 			$notice = [
 				'text'          => $this->get_notice_text( $post ),

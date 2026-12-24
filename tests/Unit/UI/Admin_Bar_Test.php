@@ -10,6 +10,7 @@ use WP_Query;
 use WP_Term;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
@@ -26,6 +27,13 @@ final class Admin_Bar_Test extends TestCase {
 	 * @var Link_Builder
 	 */
 	protected $link_builder;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -66,6 +74,7 @@ final class Admin_Bar_Test extends TestCase {
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
@@ -73,6 +82,7 @@ final class Admin_Bar_Test extends TestCase {
 			Admin_Bar::class,
 			[
 				$this->link_builder,
+				$this->rewrite_copies,
 				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
@@ -91,6 +101,11 @@ final class Admin_Bar_Test extends TestCase {
 		$this->assertInstanceOf(
 			Link_Builder::class,
 			$this->getPropertyValue( $this->instance, 'link_builder' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 
 		$this->assertInstanceOf(
@@ -169,8 +184,8 @@ final class Admin_Bar_Test extends TestCase {
 			->once()
 			->andReturn( '1' );
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
 

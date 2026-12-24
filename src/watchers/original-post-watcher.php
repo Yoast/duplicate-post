@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post Original post watcher class.
@@ -15,6 +17,13 @@ use Yoast\WP\Duplicate_Post\Permissions_Helper;
 class Original_Post_Watcher {
 
 	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
+
+	/**
 	 * Holds the permissions helper.
 	 *
 	 * @var Permissions_Helper
@@ -24,9 +33,11 @@ class Original_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
+	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper ) {
+		$this->rewrite_copies     = $rewrite_copies;
 		$this->permissions_helper = $permissions_helper;
 	}
 
@@ -68,7 +79,7 @@ class Original_Post_Watcher {
 			return;
 		}
 
-		if ( $this->permissions_helper->has_original_changed( $post ) ) {
+		if ( $this->has_original_changed( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
 				. \esc_html( $this->get_notice_text() )
 				. '</p></div>';
@@ -87,7 +98,7 @@ class Original_Post_Watcher {
 			return;
 		}
 
-		if ( $this->permissions_helper->has_original_changed( $post ) ) {
+		if ( $this->has_original_changed( $post ) ) {
 
 			$notice = [
 				'text'          => $this->get_notice_text(),
@@ -101,5 +112,29 @@ class Original_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/**
+	 * Determines if the original post has changed since the creation of the copy.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return bool Whether the original post has changed since the creation of the copy.
+	 */
+	private function has_original_changed( WP_Post $post ) {
+		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+			return false;
+		}
+
+		$original               = Utils::get_original( $post );
+		$copy_creation_date_gmt = \get_post_meta( $post->ID, '_dp_creation_date_gmt', true );
+
+		if ( $original && $copy_creation_date_gmt ) {
+			if ( \strtotime( $original->post_modified_gmt ) > \strtotime( $copy_creation_date_gmt ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

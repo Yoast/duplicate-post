@@ -3,9 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -21,11 +21,11 @@ class Column {
 	protected $post_types;
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the asset manager.
@@ -44,16 +44,16 @@ class Column {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Types         $post_types         The post types that the plugin works on.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
-		$this->post_types         = $post_types;
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->post_types     = $post_types;
+		$this->rewrite_copies = $rewrite_copies;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -108,7 +108,7 @@ class Column {
 				$data_attr = '';
 
 				if ( $post instanceof WP_Post
-					&& $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+					&& $this->rewrite_copies->is_copy( $post ) ) {
 					$data_attr = ' data-copy-is-for-rewrite-and-republish="1"';
 				}
 

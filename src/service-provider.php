@@ -58,7 +58,7 @@ class Service_Provider {
 		Copy_Permissions::class         => [],
 		Post_Duplicator::class          => [ Plugin_Options::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Permissions_Helper::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
@@ -72,12 +72,14 @@ class Service_Provider {
 		Asset_Manager::class            => [],
 		Admin_Bar::class                => [
 			Link_Builder::class,
+			Rewrite_Copies::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Block_Editor::class             => [
 			Link_Builder::class,
+			Rewrite_Copies::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -85,19 +87,25 @@ class Service_Provider {
 		Bulk_Actions::class             => [ Post_Types::class, Permissions_Helper::class, Plugin_Options::class ],
 		Classic_Editor::class           => [
 			Link_Builder::class,
+			Rewrite_Copies::class,
 			Permissions_Helper::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Column::class                   => [
 			Post_Types::class,
-			Permissions_Helper::class,
+			Rewrite_Copies::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Metabox::class                  => [ Post_Types::class, Permissions_Helper::class, Plugin_Options::class ],
-		Post_States::class              => [ Permissions_Helper::class, Plugin_Options::class ],
-		Row_Actions::class              => [ Link_Builder::class, Permissions_Helper::class, Plugin_Options::class ],
+		Metabox::class                  => [ Post_Types::class, Rewrite_Copies::class, Plugin_Options::class ],
+		Post_States::class              => [ Rewrite_Copies::class, Plugin_Options::class ],
+		Row_Actions::class              => [
+			Link_Builder::class,
+			Rewrite_Copies::class,
+			Permissions_Helper::class,
+			Plugin_Options::class,
+		],
 		User_Interface::class           => [
 			Asset_Manager::class,
 			Admin_Bar::class,
@@ -113,11 +121,11 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Permissions_Helper::class ],
-		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Link_Handler::class             => [ Post_Duplicator::class, Rewrite_Copies::class, Permissions_Helper::class ],
 		Check_Changes_Handler::class    => [ Permissions_Helper::class ],
-		Save_Post_Handler::class        => [ Permissions_Helper::class, Plugin_Options::class ],
-		Rest_API_Handler::class         => [ Permissions_Helper::class ],
+		Save_Post_Handler::class        => [ Rewrite_Copies::class, Plugin_Options::class ],
+		Rest_API_Handler::class         => [ Rewrite_Copies::class ],
 		Handler::class                  => [
 			Bulk_Handler::class,
 			Link_Handler::class,
@@ -127,9 +135,9 @@ class Service_Provider {
 		],
 
 		Bulk_Actions_Watcher::class     => [],
-		Copied_Post_Watcher::class      => [ Permissions_Helper::class ],
+		Copied_Post_Watcher::class      => [ Rewrite_Copies::class, Permissions_Helper::class ],
 		Link_Actions_Watcher::class     => [ Permissions_Helper::class ],
-		Original_Post_Watcher::class    => [ Permissions_Helper::class ],
+		Original_Post_Watcher::class    => [ Rewrite_Copies::class, Permissions_Helper::class ],
 		Republished_Post_Watcher::class => [ Permissions_Helper::class ],
 		Watchers::class                 => [
 			Copied_Post_Watcher::class,

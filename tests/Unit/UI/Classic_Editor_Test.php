@@ -7,6 +7,7 @@ use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
@@ -23,6 +24,13 @@ final class Classic_Editor_Test extends TestCase {
 	 * @var Link_Builder|Mockery\MockInterface
 	 */
 	protected $link_builder;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -63,6 +71,7 @@ final class Classic_Editor_Test extends TestCase {
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
@@ -70,6 +79,7 @@ final class Classic_Editor_Test extends TestCase {
 			Classic_Editor::class,
 			[
 				$this->link_builder,
+				$this->rewrite_copies,
 				$this->permissions_helper,
 				$this->asset_manager,
 				$this->plugin_options,
@@ -88,6 +98,11 @@ final class Classic_Editor_Test extends TestCase {
 		$this->assertInstanceOf(
 			Link_Builder::class,
 			$this->getPropertyValue( $this->instance, 'link_builder' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 
 		$this->assertInstanceOf(
@@ -169,7 +184,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -385,8 +400,8 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -432,8 +447,8 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -504,8 +519,8 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->rewrite_copies
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -1142,7 +1157,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1167,7 +1182,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1232,7 +1247,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnFalse();
@@ -1254,7 +1269,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1277,7 +1292,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnFalse();
@@ -1303,7 +1318,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1326,7 +1341,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->permissions_helper->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies->expects( 'is_copy' )
 			->once()
 			->with( $post )
 			->andReturnFalse();

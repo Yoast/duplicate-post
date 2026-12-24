@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -18,6 +19,13 @@ class Block_Editor {
 	 * @var Link_Builder
 	 */
 	protected $link_builder;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -44,12 +52,14 @@ class Block_Editor {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder       $link_builder       The link builder.
+	 * @param Rewrite_Copies     $rewrite_copies     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
 	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder       = $link_builder;
+		$this->rewrite_copies     = $rewrite_copies;
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
 		$this->plugin_options     = $plugin_options;
@@ -92,7 +102,7 @@ class Block_Editor {
 	public function hide_elementor_post_status() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
 		\wp_add_inline_style(
@@ -114,8 +124,8 @@ class Block_Editor {
 			if (
 				$post instanceof WP_Post
 				&& (
-					$this->permissions_helper->is_rewrite_and_republish_copy( $post )
-					|| $this->permissions_helper->has_rewrite_and_republish_copy( $post )
+					$this->rewrite_copies->is_copy( $post )
+					|| $this->rewrite_copies->has_copy( $post )
 				)
 			) {
 				\add_filter( 'wpseo_previously_used_keyword_active', '__return_false' );
@@ -144,7 +154,7 @@ class Block_Editor {
 		$edit_js_object = $this->generate_js_object( $post );
 		$this->asset_manager->enqueue_edit_script( $edit_js_object );
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			$string_js_object = [
 				'checkLink' => $this->get_check_permalink(),
 			];
@@ -177,8 +187,8 @@ class Block_Editor {
 
 		if (
 			! $post instanceof WP_Post
-			|| $this->permissions_helper->is_rewrite_and_republish_copy( $post )
-			|| $this->permissions_helper->has_rewrite_and_republish_copy( $post )
+			|| $this->rewrite_copies->is_copy( $post )
+			|| $this->rewrite_copies->has_copy( $post )
 			|| ! $this->permissions_helper->should_links_be_displayed( $post )
 		) {
 			return '';
@@ -195,7 +205,7 @@ class Block_Editor {
 	public function get_check_permalink() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return '';
 		}
 
@@ -210,7 +220,7 @@ class Block_Editor {
 	public function get_original_post_edit_url() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return '';
 		}
 
@@ -238,7 +248,7 @@ class Block_Editor {
 	 * @return array<string, mixed> The data to pass to JavaScript.
 	 */
 	protected function generate_js_object( WP_Post $post ) {
-		$is_rewrite_and_republish_copy = $this->permissions_helper->is_rewrite_and_republish_copy( $post );
+		$is_rewrite_and_republish_copy = $this->rewrite_copies->is_copy( $post );
 		$original_item                 = Utils::get_original( $post );
 		$original_data                 = null;
 
@@ -287,7 +297,7 @@ class Block_Editor {
 		// WordPress get_post already checks if the passed ID is valid and returns null if it's not.
 		$post = \get_post( $object_id );
 
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return $suggestions;
 		}
 

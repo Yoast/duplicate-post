@@ -3,9 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -21,11 +21,11 @@ class Metabox {
 	protected $post_types;
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The options of the plugin.
@@ -37,14 +37,14 @@ class Metabox {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Types         $post_types         The post types that the plugin works on.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
-		$this->post_types         = $post_types;
-		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+		$this->post_types     = $post_types;
+		$this->rewrite_copies = $rewrite_copies;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -102,7 +102,7 @@ class Metabox {
 	 */
 	public function custom_metabox_html( $post, $metabox ) {
 		$original_item = $metabox['args']['original'];
-		if ( ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
 			?>
 		<p>
 			<input type="checkbox"

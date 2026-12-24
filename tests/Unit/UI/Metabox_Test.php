@@ -5,9 +5,9 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
 
@@ -24,11 +24,11 @@ final class Metabox_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The instance.
@@ -54,13 +54,13 @@ final class Metabox_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->post_types         = Mockery::mock( Post_Types::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->post_types     = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
 
 		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
-		$this->instance = new Metabox( $this->post_types, $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Metabox( $this->post_types, $this->rewrite_copies, $this->plugin_options );
 	}
 
 	/**
@@ -77,8 +77,8 @@ final class Metabox_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 	}
 

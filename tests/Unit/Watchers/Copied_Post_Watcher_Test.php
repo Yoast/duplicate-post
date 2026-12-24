@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
 
@@ -13,6 +14,13 @@ use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
  * Test the Copied_Post_Watcher class.
  */
 final class Copied_Post_Watcher_Test extends TestCase {
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the permissions helper.
@@ -36,12 +44,13 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
+		$this->rewrite_copies     = Mockery::mock( Rewrite_Copies::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
 		$this->instance = Mockery::mock(
 			Copied_Post_Watcher::class,
 		)->makePartial();
-		$this->instance->__construct( $this->permissions_helper );
+		$this->instance->__construct( $this->rewrite_copies, $this->permissions_helper );
 	}
 
 	/**
@@ -52,6 +61,11 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
 		$this->assertInstanceOf(
 			Permissions_Helper::class,
 			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
@@ -86,20 +100,11 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 		$copy = Mockery::mock( WP_Post::class );
 
-		$copy->ID = 456;
+		$copy->ID          = 456;
+		$copy->post_status = 'dp-rewrite-republish';
 
-		$this->permissions_helper
-			->expects( 'has_scheduled_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'has_trashed_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->with( $post )
 			->andReturn( $copy );
 
@@ -130,20 +135,11 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 		$copy = Mockery::mock( WP_Post::class );
 
-		$copy->ID = 456;
+		$copy->ID          = 456;
+		$copy->post_status = 'dp-rewrite-republish';
 
-		$this->permissions_helper
-			->expects( 'has_scheduled_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'has_trashed_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->with( $post )
 			->andReturn( $copy );
 
@@ -170,20 +166,11 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 		$copy = Mockery::mock( WP_Post::class );
 
-		$copy->ID = 789;
+		$copy->ID          = 789;
+		$copy->post_status = 'future';
 
-		$this->permissions_helper
-			->expects( 'has_scheduled_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		$this->permissions_helper
-			->expects( 'has_trashed_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->with( $post )
 			->andReturn( $copy );
 
@@ -205,6 +192,32 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests the get_notice_text function when the stored copy does not exist any more.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
+	 *
+	 * @return void
+	 */
+	public function test_get_notice_text_copy_is_gone() {
+		$this->stubTranslationFunctions();
+		$this->stubEscapeFunctions();
+
+		$post = Mockery::mock( WP_Post::class );
+
+		$this->rewrite_copies
+			->expects( 'get_copy' )
+			->with( $post )
+			->andReturn( null );
+
+		Monkey\Functions\expect( '\get_edit_post_link' )->never();
+
+		$this->assertSame(
+			'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
+			$this->instance->get_notice_text( $post ),
+		);
+	}
+
+	/**
 	 * Tests the get_notice_text function when the copy is in the trash.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
@@ -219,14 +232,14 @@ final class Copied_Post_Watcher_Test extends TestCase {
 
 		$post->post_type = 'post';
 
-		$this->permissions_helper
-			->expects( 'has_scheduled_rewrite_and_republish_copy' )
-			->never();
+		$copy              = Mockery::mock( WP_Post::class );
+		$copy->ID          = 456;
+		$copy->post_status = 'trash';
 
-		$this->permissions_helper
-			->expects( 'has_trashed_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->with( $post )
-			->andReturnTrue();
+			->andReturn( $copy );
 
 		Monkey\Functions\when( '\admin_url' )
 			->justReturn( 'http://example.com/wp-admin/edit.php' );
@@ -259,8 +272,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -311,8 +324,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -334,8 +347,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -378,8 +391,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnFalse();
 

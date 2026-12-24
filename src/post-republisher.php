@@ -26,23 +26,23 @@ class Post_Republisher {
 	protected $post_types;
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
-	 * @param Post_Types         $post_types         The post types that the plugin works on.
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Post_Duplicator $post_duplicator The Post_Duplicator object.
+	 * @param Post_Types      $post_types      The post types that the plugin works on.
+	 * @param Rewrite_Copies  $rewrite_copies  The relationship between a post and its Rewrite & Republish copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Permissions_Helper $permissions_helper ) {
-		$this->post_duplicator    = $post_duplicator;
-		$this->post_types         = $post_types;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies ) {
+		$this->post_duplicator = $post_duplicator;
+		$this->post_types      = $post_types;
+		$this->rewrite_copies  = $rewrite_copies;
 	}
 
 	/**
@@ -118,7 +118,7 @@ class Post_Republisher {
 
 		$post = \get_post( $postarr['ID'] );
 
-		if ( ! $post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return $data;
 		}
 
@@ -137,11 +137,11 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_request( $post ) {
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
 
-		$is_republishing = $this->permissions_helper->is_copy_allowed_to_be_republished( $post );
+		$is_republishing = $this->is_copy_allowed_to_be_republished( $post );
 		$is_scheduling   = ( $post->post_status === 'future' );
 
 		// Only act on a republish submission or the scheduling of a republish.
@@ -215,7 +215,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_scheduled_post( $copy ) {
-		if ( ! $copy instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $copy ) ) {
+		if ( ! $copy instanceof WP_Post || ! $this->rewrite_copies->is_copy( $copy ) ) {
 			return;
 		}
 
@@ -250,12 +250,12 @@ class Post_Republisher {
 		$post_id = \intval( \wp_unslash( $_GET['post'] ) );
 		$post    = \get_post( $post_id );
 
-		if ( ! $post || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post || $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
 
 		// Check if this post has an orphaned R&R copy.
-		$copy = $this->permissions_helper->get_rewrite_and_republish_copy( $post );
+		$copy = $this->rewrite_copies->get_copy( $post );
 
 		if ( ! $copy ) {
 			return;
@@ -533,11 +533,22 @@ class Post_Republisher {
 	public function clean_up_when_copy_manually_deleted( $post_id ) {
 		$post = \get_post( $post_id );
 
-		if ( ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
 
 		$original_post_id = Utils::get_original_post_id( $post_id );
 		\delete_post_meta( $original_post_id, '_dp_has_rewrite_republish_copy' );
+	}
+
+	/**
+	 * Determines whether a Rewrite & Republish copy can be republished.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return bool Whether the Rewrite & Republish copy can be republished.
+	 */
+	private function is_copy_allowed_to_be_republished( WP_Post $post ) {
+		return \in_array( $post->post_status, [ 'dp-rewrite-republish', 'private' ], true );
 	}
 }
