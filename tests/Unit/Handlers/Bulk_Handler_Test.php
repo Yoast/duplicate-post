@@ -8,7 +8,6 @@ use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
@@ -39,13 +38,6 @@ final class Bulk_Handler_Test extends TestCase {
 	protected $instance;
 
 	/**
-	 * The options of the plugin.
-	 *
-	 * @var Plugin_Options|Mockery\MockInterface
-	 */
-	protected $plugin_options;
-
-	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -53,12 +45,10 @@ final class Bulk_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->plugin_options = Mockery::mock( Plugin_Options::class );
-
 		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper );
 	}
 
 	/**
@@ -129,10 +119,6 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post2 )
 			->andReturn( false );
 
-		$this->plugin_options->allows( 'get' )
-			->with( 'duplicate_post_copychildren' )
-			->andReturn( 0 );
-
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
 			->with( 'post' )
 			->andReturn( false );
@@ -183,10 +169,6 @@ final class Bulk_Handler_Test extends TestCase {
 			->expects( 'is_rewrite_and_republish_copy' )
 			->with( $post )
 			->andReturn( false );
-
-		$this->plugin_options->allows( 'get' )
-			->with( 'duplicate_post_copychildren' )
-			->andReturn( 0 );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
 			->with( 'post' )
@@ -241,10 +223,6 @@ final class Bulk_Handler_Test extends TestCase {
 			->expects( 'is_rewrite_and_republish_copy' )
 			->with( $post )
 			->andReturn( false );
-
-		$this->plugin_options->allows( 'get' )
-			->with( 'duplicate_post_copychildren' )
-			->andReturn( 0 );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
 			->with( 'post' )
@@ -306,10 +284,6 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->plugin_options->allows( 'get' )
-			->with( 'duplicate_post_copychildren' )
-			->andReturn( 0 );
-
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
 			->with( 'post' )
 			->andReturn( false );
@@ -337,6 +311,131 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->expectExceptionMessage( 'wp_die called.' );
 
 		$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
+	}
+
+	/**
+	 * Tests that a selected page is left to a selected ancestor only when every page between them copies its children.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
+	 *
+	 * @dataProvider provide_ancestors_that_copy_their_children
+	 *
+	 * @param bool $parent_copies_children      Whether the parent, which is not selected, copies its children.
+	 * @param bool $grandparent_copies_children Whether the grandparent, which is selected, copies its children.
+	 * @param int  $expected_copies             How many times the bulk action copies the page itself.
+	 *
+	 * @return void
+	 */
+	public function test_clone_bulk_action_handler_for_a_page_with_a_selected_ancestor( $parent_copies_children, $grandparent_copies_children, $expected_copies ) {
+		$redirect_to = 'http://example.com/wp-admin/edit.php';
+		$parent_ids  = [
+			1 => 0,
+			2 => 1,
+			3 => 2,
+		];
+		$posts       = [];
+		foreach ( \array_keys( $parent_ids ) as $id ) {
+			$posts[ $id ]            = Mockery::mock( WP_Post::class );
+			$posts[ $id ]->ID        = $id;
+			$posts[ $id ]->post_type = 'page';
+		}
+
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $id ) use ( $posts ) {
+				return $posts[ $id ];
+			},
+		);
+		Monkey\Functions\when( 'wp_get_post_parent_id' )->alias(
+			static function ( $id ) use ( $parent_ids ) {
+				return $parent_ids[ $id ];
+			},
+		);
+		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
+		Monkey\Functions\when( 'current_user_can' )->justReturn( true );
+		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
+		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
+
+		$this->permissions_helper->allows( 'is_rewrite_and_republish_copy' )->andReturn( false );
+		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
+
+		$this->post_duplicator
+			->allows( 'get_copy_options' )
+			->with( $posts[2] )
+			->andReturn( [ 'copy_children' => $parent_copies_children ] );
+		$this->post_duplicator
+			->allows( 'get_copy_options' )
+			->with( $posts[1] )
+			->andReturn( [ 'copy_children' => $grandparent_copies_children ] );
+
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
+			->once()
+			->with( $posts[1] )
+			->andReturn( 11 );
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
+			->times( $expected_copies )
+			->with( $posts[3] )
+			->andReturn( 13 );
+
+		$this->assertSame(
+			( 1 + $expected_copies ),
+			$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 3 ] ),
+		);
+	}
+
+	/**
+	 * Tests that a selected page whose parent does not exist any more is copied, and that no options are asked for that parent.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
+	 *
+	 * @return void
+	 */
+	public function test_clone_bulk_action_handler_for_a_page_whose_parent_is_missing() {
+		$post            = Mockery::mock( WP_Post::class );
+		$post->ID        = 3;
+		$post->post_type = 'page';
+
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $id ) use ( $post ) {
+				return ( $id === 3 ) ? $post : null;
+			},
+		);
+		Monkey\Functions\when( 'wp_get_post_parent_id' )->justReturn( 2 );
+		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
+		Monkey\Functions\when( 'current_user_can' )->justReturn( true );
+		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
+		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
+
+		$this->permissions_helper->allows( 'is_rewrite_and_republish_copy' )->andReturn( false );
+		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
+
+		$this->post_duplicator
+			->expects( 'get_copy_options' )
+			->never();
+
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
+			->once()
+			->with( $post )
+			->andReturn( 13 );
+
+		$this->assertSame( 1, $this->instance->clone_bulk_action_handler( 'http://example.com/wp-admin/edit.php', 'duplicate_post_bulk_clone', [ 3 ] ) );
+	}
+
+	/**
+	 * Provides which ancestors of a selected page copy their children, and how often the bulk action copies the page itself.
+	 *
+	 * @return array<string, array{0: bool, 1: bool, 2: int}>
+	 */
+	public static function provide_ancestors_that_copy_their_children() {
+		return [
+			'every ancestor copies its children'    => [ true, true, 0 ],
+			'the parent does not copy its children' => [ false, true, 1 ],
+			'the selected ancestor does not copy its children' => [ true, false, 1 ],
+		];
 	}
 
 	/**

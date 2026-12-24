@@ -2,10 +2,9 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
+use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post handler class for duplication bulk actions.
@@ -29,23 +28,14 @@ class Bulk_Handler {
 	protected $permissions_helper;
 
 	/**
-	 * The options of the plugin.
-	 *
-	 * @var Plugin_Options
-	 */
-	protected $plugin_options;
-
-	/**
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
 		$this->post_duplicator    = $post_duplicator;
 		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -145,10 +135,7 @@ class Bulk_Handler {
 				if ( empty( $post ) || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
 					continue;
 				}
-				if ( (int) $this->plugin_options->get( 'duplicate_post_copychildren' ) === 1
-					&& \is_post_type_hierarchical( $post->post_type )
-					&& Utils::has_ancestors_marked( $post, $post_ids )
-				) {
+				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {
 					continue;
 				}
 				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
@@ -171,5 +158,29 @@ class Bulk_Handler {
 			$redirect_to = \add_query_arg( 'bulk_cloned_skipped', $skipped, $redirect_to );
 		}
 		return $redirect_to;
+	}
+
+	/**
+	 * Tells whether a selected ancestor of a post copies the post along as one of its descendants.
+	 *
+	 * @param WP_Post    $post     The post.
+	 * @param array<int> $post_ids The IDs of the selected posts.
+	 *
+	 * @return bool Whether a selected ancestor copies the post along.
+	 */
+	private function is_copied_by_an_ancestor( WP_Post $post, array $post_ids ) {
+		$ancestor_id = \wp_get_post_parent_id( $post->ID );
+		while ( $ancestor_id ) {
+			$ancestor = \get_post( $ancestor_id );
+			if ( ! $ancestor instanceof WP_Post || ! $this->post_duplicator->get_copy_options( $ancestor )['copy_children'] ) {
+				return false;
+			}
+			if ( \in_array( $ancestor_id, $post_ids, true ) ) {
+				return true;
+			}
+			$ancestor_id = \wp_get_post_parent_id( $ancestor_id );
+		}
+
+		return false;
 	}
 }

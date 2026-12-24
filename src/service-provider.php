@@ -103,7 +103,7 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class, Plugin_Options::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Check_Changes_Handler::class    => [ Permissions_Helper::class ],
 		Save_Post_Handler::class        => [ Permissions_Helper::class, Plugin_Options::class ],
