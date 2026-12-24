@@ -64,15 +64,6 @@ final class Admin_Functions_Test extends TestCase {
 		if ( ! \function_exists( 'duplicate_post_create_duplicate' ) ) {
 			require_once \DUPLICATE_POST_PATH . 'admin-functions.php';
 		}
-
-		// Register the hooks that are normally registered in admin_init.
-		// These are always needed for duplication to work properly.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
-		}
 	}
 
 	/**
@@ -85,6 +76,15 @@ final class Admin_Functions_Test extends TestCase {
 
 		// Ensure we're in admin context.
 		\set_current_screen( 'edit.php' );
+
+		// Register the hooks that are normally registered in admin_init.
+		// These are always needed for duplication to work properly.
+		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
+			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
+		}
+		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
+			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
+		}
 
 		// Store original options.
 		foreach ( self::$options_to_reset as $option ) {

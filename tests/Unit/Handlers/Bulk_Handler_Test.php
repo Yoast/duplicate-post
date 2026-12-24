@@ -3,10 +3,12 @@
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 
 use Brain\Monkey;
+use Exception;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
@@ -37,6 +39,13 @@ final class Bulk_Handler_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -44,10 +53,12 @@ final class Bulk_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+
 		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->permissions_helper, $this->plugin_options );
 	}
 
 	/**
@@ -118,7 +129,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post2 )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_copychildren' )
 			->andReturn( 0 );
 
@@ -173,7 +184,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_copychildren' )
 			->andReturn( 0 );
 
@@ -181,9 +192,15 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'post' )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'duplicate_post_create_duplicate' )
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
 			->with( $post )
 			->andReturn( 2 );
+
+		$this->post_duplicator
+			->expects( 'is_refusal' )
+			->with( 2 )
+			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_wp_error' )
 			->with( 2 )
@@ -225,7 +242,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_copychildren' )
 			->andReturn( 0 );
 
@@ -233,9 +250,15 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'post' )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'duplicate_post_create_duplicate' )
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
 			->with( $post )
 			->andReturn( $wp_error );
+
+		$this->post_duplicator
+			->expects( 'is_refusal' )
+			->with( $wp_error )
+			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_wp_error' )
 			->with( $wp_error )
@@ -251,6 +274,69 @@ final class Bulk_Handler_Test extends TestCase {
 		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
 
 		$this->assertStringContainsString( 'bulk_cloned=0', $result );
+	}
+
+	/**
+	 * Tests that clone_bulk_action_handler stops at the first copy that is refused, with the message of the refusal.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 *
+	 * @return void
+	 */
+	public function test_clone_bulk_action_handler_dies_when_the_copy_is_refused() {
+		$redirect_to     = 'http://example.com/wp-admin/edit.php';
+		$post            = Mockery::mock( WP_Post::class );
+		$post->ID        = 1;
+		$post->post_type = 'post';
+		$wp_error        = Mockery::mock( 'WP_Error' );
+
+		$this->stubEscapeFunctions();
+
+		Monkey\Functions\expect( 'current_user_can' )
+			->with( 'edit_post', 1 )
+			->andReturn( true );
+
+		Monkey\Functions\expect( 'get_post' )
+			->once()
+			->with( 1 )
+			->andReturn( $post );
+
+		$this->permissions_helper
+			->expects( 'is_rewrite_and_republish_copy' )
+			->with( $post )
+			->andReturn( false );
+
+		$this->plugin_options->allows( 'get' )
+			->with( 'duplicate_post_copychildren' )
+			->andReturn( 0 );
+
+		Monkey\Functions\expect( 'is_post_type_hierarchical' )
+			->with( 'post' )
+			->andReturn( false );
+
+		$this->post_duplicator
+			->expects( 'create_duplicate_from_settings' )
+			->with( $post )
+			->andReturn( $wp_error );
+
+		$this->post_duplicator
+			->expects( 'is_refusal' )
+			->with( $wp_error )
+			->andReturn( true );
+
+		$wp_error
+			->expects( 'get_error_message' )
+			->andReturn( 'The copy is refused' );
+
+		Monkey\Functions\expect( 'wp_die' )
+			->once()
+			->with( 'The copy is refused' )
+			->andThrow( Exception::class, 'wp_die called.' );
+
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'wp_die called.' );
+
+		$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
 	}
 
 	/**

@@ -6,6 +6,9 @@
  * @since   3.2
  */
 
+use Yoast\WP\Duplicate_Post\Compat\Jetpack;
+use Yoast\WP\Duplicate_Post\Service_Provider;
+
 add_action( 'admin_init', 'duplicate_post_jetpack_init' );
 
 /**
@@ -29,12 +32,7 @@ function duplicate_post_jetpack_init() {
  * @return array
  */
 function duplicate_post_jetpack_add_to_excludelist( $meta_excludelist ) {
-	$meta_excludelist[] = '_wpas*'; // Jetpack Publicize.
-	$meta_excludelist[] = '_publicize*'; // Jetpack Publicize.
-
-	$meta_excludelist[] = '_jetpack*'; // Jetpack Subscriptions etc.
-
-	return $meta_excludelist;
+	return Service_Provider::get_container()->get( Jetpack::class )->add_to_excludelist( $meta_excludelist );
 }
 
 /**
@@ -45,7 +43,7 @@ function duplicate_post_jetpack_add_to_excludelist( $meta_excludelist ) {
  * @return void
  */
 function duplicate_post_jetpack_disable_markdown() {
-	WPCom_Markdown::get_instance()->unload_markdown_for_posts();
+	Service_Provider::get_container()->get( Jetpack::class )->disable_markdown();
 }
 
 /**
@@ -56,5 +54,5 @@ function duplicate_post_jetpack_disable_markdown() {
  * @return void
  */
 function duplicate_post_jetpack_enable_markdown() {
-	WPCom_Markdown::get_instance()->load_markdown_for_posts();
+	Service_Provider::get_container()->get( Jetpack::class )->enable_markdown();
 }

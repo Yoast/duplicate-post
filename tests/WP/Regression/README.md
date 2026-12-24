@@ -1,0 +1,74 @@
+# Regression tests
+
+These tests describe what the plugin does, seen from the outside: what it stores, what a copy contains, which functions and hooks other code can use. They do not name the classes and methods of the plugin. A change that only moves code leaves them untouched. A test that fails after such a change points at behaviour that changed.
+
+## How a test works
+
+Every test is one request to a site that was prepared earlier.
+
+1. Before the test, the main process stores the state of the site: the settings of the plugin, the rights of the roles, and the role of the user who makes the request. `Site_State` does this without calling the plugin.
+2. The test runs in a process of its own. WordPress and the plugin start from zero in that process, as a wp-admin page, a page of the site, a request to the REST API, or a request of the scheduler. `Test_Request` describes the request.
+3. After the test, the main process puts the site back, also when the test failed.
+
+A test class says what it needs by overriding the methods of `Separate_Request_TestCase`, such as `get_stored_settings()` and `get_user_role()`. Nothing that one test stores is visible to the next test.
+
+What is put back after a test: every setting that was changed for the test, with the rule by which WordPress loads it, every changed setting of the network, the roles with their rights, and the roles of the user. `Site_State` finds the settings of the plugin in the table of WordPress by the start of their name. So a setting is also removed before a test, and seen by a test, when its name is not known here and when WordPress does not load it at every start. Posts, users and comments are not prepared this way. The test tools of WordPress delete all posts whenever a process starts, so a test creates them itself, inside the test.
+
+`Plugin_Entry_Points` is the one place that reaches the plugin. It uses the hooks of WordPress and the functions that the plugin documents for other code. When the way to call the plugin changes, change it there. The checks in the tests stay as they are.
+
+## What the tests cover
+
+| Tests | What they describe |
+| --- | --- |
+| `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the settings page and the bulk actions. |
+| `Upgrade_Test` | What the first wp-admin page stores after an install or an update. |
+| `Saved_Roles_Test` | Which roles can copy posts after the Permissions tab is saved. |
+| `Copy_Settings_Test` | What a copy contains for each setting of the "What to copy" tab. |
+| `Copy_Details_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
+| `Bulk_Clone_Test` | Which of the ticked posts the bulk action "Clone" copies, and which it passes over. Also that products get no bulk actions on a site where WooCommerce is active. |
+| `Rewrite_Start_Test`, `Scheduled_Republish_Test` | What a Rewrite & Republish stores when it starts, which ticked posts the bulk action passes over, and what happens when a rewrite is scheduled and when its moment arrives, with the texts of the earlier versions of the post. |
+| `Rest_Api_Test` | What happens when the block editor publishes, schedules or saves a rewrite copy, also for a page, a private copy, an original in the trash and a user who may not edit the original. Also the request that removes the link from a copy to its original. |
+| `Rewrite_Clean_Up_Test` | When a rewrite copy is deleted, and when its original is free to be rewritten again. |
+| `Original_Reference_Test` | The box "Duplicate Post" of the classic editor, and its tick box that removes the link to the original: for which settings, which kind of save and which user. |
+| `Theme_Functions_Test` | The functions for theme authors, called from a page of the site. |
+| `Plugins_Screen_Test` | The links on the Plugins screen, and for whom and where the welcome notice is shown. |
+| `Jetpack_Fields_Test`, `Jetpack_Markdown_Test`, `WPML_Test` | How the plugin works together with Jetpack and WPML. Stand-ins from `tests/WP/Doubles/` take the place of those plugins. They are loaded before the plugins of the site finish loading. |
+
+### The start-up tests
+
+Each test class in `Start_Up/` is one situation: a kind of request, a user and stored settings. `Start_Up_TestCase` states, as PHP arrays, what the plugin is expected to set up on a wp-admin page of a logged-in administrator, after WordPress built the admin menu and ran `admin_init`. A child class overrides the methods for what differs in its situation.
+
+What the plugin attaches to hooks is stated in two arrays. The first holds the functions with a name of their own, each with its hook and its priority, because other code can detach them by that name. The second holds only the hooks and priorities at which the plugin attaches other code, such as a method of a class. The order of functions with the same priority is not checked.
+
+The second array has two limits. A hook and priority is listed once, however many parts of the plugin use it, so a part that disappears from a shared hook goes unnoticed here. The tests of the behaviour notice it. Code counts as code of the plugin when it is defined in a file of the plugin outside `vendor/`. Code that a library in `vendor/` attaches for the plugin is not listed.
+
+What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
+
+When the plugin changes on purpose, change the arrays. The failure message of the test shows what differs.
+
+## What the tests do not cover
+
+Not tested here, and checked by browser tests that live outside this repository:
+
+- What the user sees: labels, the layout of the settings page, the bulk actions in the dropdown, the ticked roles, and how the welcome notice looks.
+- Requests that end in a redirect: the links "New Draft", "Clone" and "Rewrite & Republish" in wp-admin, and a republish from the classic editor.
+
+Tested only by the older tests in `tests/WP/`. Those tests create the objects of the plugin themselves and call them directly, and not through a normal start of the plugin, so they change when the classes change:
+
+- Cases of a copy and of a republish that the tests here do not repeat, such as the single steps of a republish called with their own arguments.
+
+The older tests also create the objects that answer the REST route and the save of a post. What those objects do is tested here as well, through a normal start: see `Rest_Api_Test` and `Original_Reference_Test`.
+
+Not tested anywhere in `tests/WP/`:
+
+- Sending the settings form. The tests store the settings directly and then start a fresh request.
+- The welcome notice on a site that is part of a network. The tests only check the cases in which no notice is shown.
+- The real Jetpack and WPML. The stand-ins only do what the plugin asks of them.
+- The scripts for the block editor, the classic editor and Elementor, and the notices and links that the plugin prints on the screens of wp-admin.
+- The check for changes between a rewrite copy and its original.
+
+## How to run
+
+Run `composer test-wp-env` for a single site, and `composer test-wp-env -- --multisite` for a site that is part of a network. A test in its own process takes about a third of a second.
+
+All tests carry `@coversNothing`: they describe behaviour and are not counted as coverage of a class.

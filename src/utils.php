@@ -183,17 +183,7 @@ class Utils {
 	 * @return mixed The option.
 	 */
 	public static function get_option( $option, $key = '' ) {
-		$option = \get_option( $option );
-
-		if ( ! \is_array( $option ) || empty( $key ) ) {
-			return $option;
-		}
-
-		if ( ! \array_key_exists( $key, $option ) ) {
-			return '';
-		}
-
-		return $option[ $key ];
+		return ( new Plugin_Options() )->get_key( $option, $key );
 	}
 
 	/**

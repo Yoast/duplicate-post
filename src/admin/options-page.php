@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Admin;
 
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\Utils;
 
@@ -32,16 +33,25 @@ class Options_Page {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Options_Page constructor.
 	 *
-	 * @param Options                $options       The Options class instance.
-	 * @param Options_Form_Generator $generator     The Options_Form_Generator class instance.
-	 * @param Asset_Manager          $asset_manager The Asset_Manager class instance.
+	 * @param Options                $options        The Options class instance.
+	 * @param Options_Form_Generator $generator      The Options_Form_Generator class instance.
+	 * @param Asset_Manager          $asset_manager  The Asset_Manager class instance.
+	 * @param Plugin_Options         $plugin_options The options of the plugin.
 	 */
-	public function __construct( Options $options, Options_Form_Generator $generator, Asset_Manager $asset_manager ) {
-		$this->options       = $options;
-		$this->generator     = $generator;
-		$this->asset_manager = $asset_manager;
+	public function __construct( Options $options, Options_Form_Generator $generator, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->options        = $options;
+		$this->generator      = $generator;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -167,7 +177,7 @@ class Options_Page {
 	 * @return array The roles. Returns an empty array if there are none.
 	 */
 	protected function get_duplicate_post_roles() {
-		$roles = \get_option( 'duplicate_post_roles' );
+		$roles = $this->plugin_options->get( 'duplicate_post_roles' );
 
 		if ( empty( $roles ) ) {
 			$roles = [];
