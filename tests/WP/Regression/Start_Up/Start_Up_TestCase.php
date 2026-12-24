@@ -302,6 +302,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 				'duplicate_post_copythumbnail',
 				'duplicate_post_copytitle',
 				'duplicate_post_increase_menu_order_by',
+				'duplicate_post_preserve_date_on_scheduled_republish',
 				'duplicate_post_roles',
 				'duplicate_post_show_link',
 				'duplicate_post_show_link_in',

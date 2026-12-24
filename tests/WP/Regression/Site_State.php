@@ -97,6 +97,7 @@ final class Site_State {
 			'duplicate_post_copytemplate'                 => '1',
 			'duplicate_post_copythumbnail'                => '1',
 			'duplicate_post_copytitle'                    => '1',
+			'duplicate_post_preserve_date_on_scheduled_republish' => '0',
 			'duplicate_post_show_link'                    => [
 				'new_draft'         => '1',
 				'clone'             => '1',
