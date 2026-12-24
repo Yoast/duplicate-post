@@ -187,6 +187,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
 			[ 'settings_page_duplicatepost', 10 ],
+			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
 			[ 'wp_insert_post', \PHP_INT_MAX ],
 			[ 'wp_insert_post_data', 1 ],
 			[ 'wpseo_link_suggestions_indexables', 10 ],

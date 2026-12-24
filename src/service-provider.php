@@ -25,6 +25,7 @@ use Yoast\WP\Duplicate_Post\UI\Column;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
+use Yoast\WP\Duplicate_Post\UI\Permissions_Notice;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
@@ -111,7 +112,9 @@ class Service_Provider {
 			Post_States::class,
 			Classic_Editor::class,
 			Row_Actions::class,
+			Permissions_Notice::class,
 		],
+		Permissions_Notice::class       => [],
 		Plugin_Links::class             => [],
 		Template_Tags::class            => [ Link_Builder::class ],
 		Welcome_Notice::class           => [],

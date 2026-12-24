@@ -61,6 +61,7 @@ final class Front_End_Test extends Start_Up_TestCase {
 			[ 'rest_after_insert_page', 10 ],
 			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
+			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
 			[ 'wp_before_admin_bar_render', 10 ],
 			[ 'wp_enqueue_scripts', 10 ],
 			[ 'wp_insert_post', \PHP_INT_MAX ],

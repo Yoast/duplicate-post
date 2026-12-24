@@ -74,6 +74,10 @@ class Plugin_Upgrade {
 		}
 		else {
 			\update_option( 'duplicate_post_show_notice', 0 );
+
+			if ( \version_compare( $installed_version, '4.8' ) < 0 && $this->has_role_that_copies_without_editing() ) {
+				\update_option( 'duplicate_post_show_permissions_notice', 1 );
+			}
 		}
 
 		$defaults = $this->plugin_options->get_defaults();
@@ -113,6 +117,21 @@ class Plugin_Upgrade {
 
 		\delete_site_option( 'duplicate_post_version' );
 		\update_option( 'duplicate_post_version', $this->get_current_version() );
+	}
+
+	/**
+	 * Determines if a role is allowed to copy posts and not allowed to edit the posts of other users.
+	 *
+	 * @return bool Whether the site has such a role.
+	 */
+	private function has_role_that_copies_without_editing() {
+		foreach ( \wp_roles()->roles as $role ) {
+			if ( ! empty( $role['capabilities']['copy_posts'] ) && empty( $role['capabilities']['edit_others_posts'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
