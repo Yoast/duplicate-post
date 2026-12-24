@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
@@ -45,12 +46,21 @@ final class Classic_Editor_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
 	 */
 	protected function set_up() {
 		parent::set_up();
+
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
@@ -62,6 +72,7 @@ final class Classic_Editor_Test extends TestCase {
 				$this->link_builder,
 				$this->permissions_helper,
 				$this->asset_manager,
+				$this->plugin_options,
 			],
 		)->makePartial();
 	}
@@ -95,19 +106,17 @@ final class Classic_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks() {
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link_in', 'submitbox' )
 			->twice()
 			->andReturn( '1' );
 
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'new_draft' )
 			->twice()
 			->andReturn( '1' );
 
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'rewrite_republish' )
 			->once()
 			->andReturn( '1' );
@@ -220,7 +229,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_type = 'post';
 		$url             = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&post=201&_wpnonce=94038b7dee';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -261,7 +270,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_type = 'post';
 		$url             = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&post=123&_wpnonce=94038b7dee';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -297,7 +306,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_add_new_draft_post_button_unsuccessful_no_post() {
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -327,7 +336,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -363,7 +372,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_status = 'publish';
 		$url               = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&post=201&_wpnonce=94038b7dee';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -410,7 +419,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_status = 'publish';
 		$url               = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&post=201&_wpnonce=94038b7dee';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -451,7 +460,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_add_rewrite_and_republish_post_button_no_post() {
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -482,7 +491,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 
@@ -519,7 +528,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'draft';
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_submitbox' )
 			->andReturn( '1' );
 

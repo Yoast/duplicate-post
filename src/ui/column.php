@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -26,14 +27,23 @@ class Column {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
+	public function __construct( Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -42,7 +52,7 @@ class Column {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) \get_option( 'duplicate_post_show_original_column' ) === 1 ) {
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1 ) {
 			$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
 			if ( \count( $enabled_post_types ) ) {
 				foreach ( $enabled_post_types as $enabled_post_type ) {

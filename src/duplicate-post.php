@@ -14,13 +14,6 @@ use Yoast\WP\Duplicate_Post\Watchers\Watchers;
 class Duplicate_Post {
 
 	/**
-	 * Permissions_Helper object.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * User_Interface object.
 	 *
 	 * @var User_Interface
@@ -28,18 +21,18 @@ class Duplicate_Post {
 	protected $user_interface;
 
 	/**
-	 * Post_Duplicator object.
-	 *
-	 * @var Post_Duplicator
-	 */
-	protected $post_duplicator;
-
-	/**
 	 * Handler object.
 	 *
 	 * @var Handler
 	 */
 	protected $handler;
+
+	/**
+	 * Watchers object.
+	 *
+	 * @var Watchers
+	 */
+	protected $watchers;
 
 	/**
 	 * Post_Republisher object.
@@ -56,24 +49,37 @@ class Duplicate_Post {
 	protected $revisions_migrator;
 
 	/**
-	 * Watchers object.
+	 * Initializes the main class.
 	 *
-	 * @var Watchers
+	 * @param User_Interface     $user_interface     The User_Interface object.
+	 * @param Handler            $handler            The Handler object.
+	 * @param Watchers           $watchers           The Watchers object.
+	 * @param Post_Republisher   $post_republisher   The Post_Republisher object.
+	 * @param Revisions_Migrator $revisions_migrator The Revisions_Migrator object.
 	 */
-	protected $watchers;
+	public function __construct(
+		User_Interface $user_interface,
+		Handler $handler,
+		Watchers $watchers,
+		Post_Republisher $post_republisher,
+		Revisions_Migrator $revisions_migrator
+	) {
+		$this->user_interface     = $user_interface;
+		$this->handler            = $handler;
+		$this->watchers           = $watchers;
+		$this->post_republisher   = $post_republisher;
+		$this->revisions_migrator = $revisions_migrator;
+	}
 
 	/**
-	 * Initializes the main class.
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
 	 */
-	public function __construct() {
-		$this->permissions_helper = new Permissions_Helper();
-		$this->user_interface     = new User_Interface( $this->permissions_helper );
-		$this->post_duplicator    = new Post_Duplicator();
-		$this->handler            = new Handler( $this->post_duplicator, $this->permissions_helper );
-		$this->post_republisher   = new Post_Republisher( $this->post_duplicator, $this->permissions_helper );
-		$this->revisions_migrator = new Revisions_Migrator();
-		$this->watchers           = new Watchers( $this->permissions_helper );
-
+	public function register_hooks() {
+		$this->user_interface->register_hooks();
+		$this->handler->register_hooks();
+		$this->watchers->register_hooks();
 		$this->post_republisher->register_hooks();
 		$this->revisions_migrator->register_hooks();
 	}
