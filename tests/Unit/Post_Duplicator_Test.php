@@ -350,4 +350,48 @@ final class Post_Duplicator_Test extends TestCase {
 
 		return $data;
 	}
+
+	/**
+	 * Tests that a result that is not an error is not a refusal.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_refusal
+	 *
+	 * @return void
+	 */
+	public function test_is_refusal_for_a_copy_that_was_made() {
+		$this->assertFalse( $this->instance->is_refusal( 123 ) );
+	}
+
+	/**
+	 * Tests that only the error of a refused copy is a refusal.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_refusal
+	 *
+	 * @dataProvider provide_error_codes
+	 *
+	 * @param string $error_code The code of the error.
+	 * @param bool   $expected   Whether the error is a refusal.
+	 *
+	 * @return void
+	 */
+	public function test_is_refusal_for_an_error( $error_code, $expected ) {
+		$wp_error = Mockery::mock( 'WP_Error' );
+		$wp_error
+			->expects( 'get_error_code' )
+			->andReturn( $error_code );
+
+		$this->assertSame( $expected, $this->instance->is_refusal( $wp_error ) );
+	}
+
+	/**
+	 * Provides error codes for the is_refusal test.
+	 *
+	 * @return array<string, array<string|bool>> The error codes, each with the expected result.
+	 */
+	public static function provide_error_codes() {
+		return [
+			'The copy was refused'     => [ 'duplicate_post_refused', true ],
+			'The post was not created' => [ 'db_insert_error', false ],
+		];
+	}
 }
