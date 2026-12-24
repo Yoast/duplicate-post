@@ -26,6 +26,7 @@ use Yoast\WP\Duplicate_Post\UI\Metabox;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
+use Yoast\WP\Duplicate_Post\UI\Template_Tags;
 use Yoast\WP\Duplicate_Post\UI\User_Interface;
 use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
 use Yoast\WP\Duplicate_Post\Watchers\Bulk_Actions_Watcher;
@@ -82,6 +83,7 @@ class Service_Provider {
 			Row_Actions::class,
 		],
 		Plugin_Links::class             => [],
+		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
 		Welcome_Notice::class           => [],
 
 		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],

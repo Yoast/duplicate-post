@@ -394,4 +394,61 @@ final class Post_Duplicator_Test extends TestCase {
 			'The post was not created' => [ 'db_insert_error', false ],
 		];
 	}
+
+	/**
+	 * Tests whether a post type is enabled in the settings.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_post_type_enabled
+	 *
+	 * @dataProvider provide_enabled_post_types
+	 *
+	 * @param array<string>|string $setting   The value of the setting.
+	 * @param string               $post_type The post type to check.
+	 * @param bool                 $expected  Whether the post type is enabled.
+	 *
+	 * @return void
+	 */
+	public function test_is_post_type_enabled( $setting, $post_type, $expected ) {
+		Monkey\Functions\expect( 'get_option' )
+			->once()
+			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
+			->andReturn( $setting );
+
+		$this->assertSame( $expected, $this->instance->is_post_type_enabled( $post_type ) );
+	}
+
+	/**
+	 * Provides values of the setting for the is_post_type_enabled test.
+	 *
+	 * @return array<string, array<array<string>|string|bool>> The setting, the post type and the expected result.
+	 */
+	public static function provide_enabled_post_types() {
+		return [
+			'A post type in the list'             => [ [ 'post', 'page' ], 'page', true ],
+			'A post type that is not in the list' => [ [ 'post', 'page' ], 'product', false ],
+			'A setting stored as text'            => [ 'post', 'post', true ],
+		];
+	}
+
+	/**
+	 * Tests that a filter can change the post types that are enabled,
+	 * and that it receives a list also when the setting is stored as text.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_post_type_enabled
+	 *
+	 * @return void
+	 */
+	public function test_is_post_type_enabled_with_a_filter() {
+		Monkey\Functions\expect( 'get_option' )
+			->once()
+			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
+			->andReturn( 'post' );
+
+		Monkey\Filters\expectApplied( 'duplicate_post_enabled_post_types' )
+			->once()
+			->with( [ 'post' ] )
+			->andReturn( [ 'post', 'book' ] );
+
+		$this->assertTrue( $this->instance->is_post_type_enabled( 'book' ) );
+	}
 }

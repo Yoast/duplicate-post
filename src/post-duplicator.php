@@ -674,7 +674,7 @@ class Post_Duplicator {
 	 *
 	 * @return bool Whether the post type is enabled.
 	 */
-	private function is_post_type_enabled( $post_type ) {
+	public function is_post_type_enabled( $post_type ) {
 		$enabled_post_types = \get_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 		if ( ! \is_array( $enabled_post_types ) ) {
 			$enabled_post_types = [ $enabled_post_types ];
