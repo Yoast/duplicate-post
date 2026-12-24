@@ -23,9 +23,11 @@ use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
 use Yoast\WP\Duplicate_Post\UI\Column;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
+use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
 use Yoast\WP\Duplicate_Post\UI\User_Interface;
+use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
 use Yoast\WP\Duplicate_Post\Watchers\Bulk_Actions_Watcher;
 use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
 use Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher;
@@ -79,6 +81,8 @@ class Service_Provider {
 			Classic_Editor::class,
 			Row_Actions::class,
 		],
+		Plugin_Links::class             => [],
+		Welcome_Notice::class           => [],
 
 		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],

@@ -13,7 +13,8 @@ if ( ! is_admin() ) {
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
-use Yoast\WP\Duplicate_Post\UI\Newsletter;
+use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
+use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
 use Yoast\WP\Duplicate_Post\Utils;
 
 require_once DUPLICATE_POST_PATH . 'options.php';
@@ -106,54 +107,7 @@ function duplicate_post_migrate_show_links_in_options( $defaults ) {
  * @return void
  */
 function duplicate_post_show_update_notice() {
-	if ( ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-
-	$current_screen = get_current_screen();
-	if ( empty( $current_screen )
-		|| empty( $current_screen->base )
-		|| ( $current_screen->base !== 'dashboard' && $current_screen->base !== 'plugins' )
-	) {
-		return;
-	}
-
-	$title = sprintf(
-		/* translators: %s: Yoast Duplicate Post. */
-		esc_html__( 'You\'ve successfully installed %s!', 'duplicate-post' ),
-		'Yoast Duplicate Post',
-	);
-
-	$img_path = plugins_url( '/duplicate_post_yoast_icon-125x125.png', __FILE__ );
-
-	echo '<div id="duplicate-post-notice" class="notice is-dismissible" style="display: flex; align-items: flex-start;">
-			<img src="' . esc_url( $img_path ) . '" alt="" style="margin: 1em 1em 1em 0; width: 130px; align-self: center;"/>
-			<div style="margin: 0.5em">
-				<h1 style="font-size: 14px; color: #a4286a; font-weight: 600; margin-top: 8px;">' . $title . '</h1>' // phpcs:ignore WordPress.Security.EscapeOutput -- Reason: escaped properly above.
-				. Newsletter::newsletter_signup_form() // phpcs:ignore WordPress.Security.EscapeOutput -- Reason: escaped in newsletter.php.
-			. '</div>
-		</div>';
-
-	$dismiss_nonce = wp_create_nonce( 'duplicate_post_dismiss_notice' );
-
-	echo "<script>
-			function duplicate_post_dismiss_notice(){
-				var data = {
-				'action': 'duplicate_post_dismiss_notice',
-				'nonce': '" . esc_js( $dismiss_nonce ) . "',
-				};
-
-				jQuery.post(ajaxurl, data, function(response) {
-					jQuery('#duplicate-post-notice').hide();
-				});
-			}
-
-			jQuery(document).ready(function(){
-				jQuery('body').on('click', '.notice-dismiss', function(){
-					duplicate_post_dismiss_notice();
-				});
-			});
-			</script>";
+	Service_Provider::get_container()->get( Welcome_Notice::class )->show();
 }
 
 /**
@@ -162,15 +116,7 @@ function duplicate_post_show_update_notice() {
  * @return bool
  */
 function duplicate_post_dismiss_notice() {
-	if ( ! current_user_can( 'manage_options' ) ) {
-		return false;
-	}
-
-	if ( ! check_ajax_referer( 'duplicate_post_dismiss_notice', 'nonce', false ) ) {
-		return false;
-	}
-
-	return update_site_option( 'duplicate_post_show_notice', 0 );
+	return Service_Provider::get_container()->get( Welcome_Notice::class )->dismiss();
 }
 
 /**
@@ -298,8 +244,5 @@ function duplicate_post_create_duplicate( $post, $status = '', $parent_id = '' )
  * @return array<string>
  */
 function duplicate_post_add_plugin_links( $links, $file ) {
-	if ( plugin_basename( __DIR__ . '/duplicate-post.php' ) === $file ) {
-		$links[] = '<a href="https://yoa.st/4jr">' . esc_html__( 'Documentation', 'duplicate-post' ) . '</a>';
-	}
-	return $links;
+	return Service_Provider::get_container()->get( Plugin_Links::class )->add_documentation_link( $links, $file );
 }
