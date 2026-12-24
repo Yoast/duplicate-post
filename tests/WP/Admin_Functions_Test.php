@@ -76,15 +76,6 @@ final class Admin_Functions_Test extends TestCase {
 		// Ensure we're in admin context.
 		\set_current_screen( 'edit.php' );
 
-		// Register the hooks that are normally registered in admin_init.
-		// These are always needed for duplication to work properly.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
-		}
-
 		// Store original options.
 		foreach ( self::$options_to_reset as $option ) {
 			$this->original_options[ $option ] = \get_option( $option );
@@ -783,10 +774,6 @@ final class Admin_Functions_Test extends TestCase {
 		\update_option( 'duplicate_post_copychildren', '1' );
 		\update_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
-
 		$parent = $this->factory->post->create_and_get(
 			[
 				'post_type'   => 'page',
@@ -805,9 +792,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_parent_id = \duplicate_post_create_duplicate( $parent );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20 );
 
 		// Get children of the new parent.
 		$new_children = \get_children(
@@ -873,10 +857,6 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_copies_comments_when_enabled() {
 		\update_option( 'duplicate_post_copycomments', '1' );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
-
 		$original = $this->create_original_post();
 
 		$this->factory->comment->create(
@@ -887,9 +867,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_id = \duplicate_post_create_duplicate( $original );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40 );
 
 		$new_comments = \get_comments( [ 'post_id' => $new_id ] );
 

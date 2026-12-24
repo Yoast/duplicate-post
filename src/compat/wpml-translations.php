@@ -2,7 +2,6 @@
 
 namespace Yoast\WP\Duplicate_Post\Compat;
 
-use WP_Error;
 use WP_Post;
 use WPML_WP_Cache;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
@@ -20,6 +19,20 @@ class WPML_Translations {
 	protected $post_duplicator;
 
 	/**
+	 * Whether the translations of a post were copied during this request.
+	 *
+	 * @var bool
+	 */
+	private $has_copied = false;
+
+	/**
+	 * ID of the post whose translations are to be copied: the latest post that is not copied as the child of another copy.
+	 *
+	 * @var int|null
+	 */
+	private $selected_post_id;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator $post_duplicator The Post_Duplicator object.
@@ -29,7 +42,50 @@ class WPML_Translations {
 	}
 
 	/**
-	 * Copies the translations of a post.
+	 * Registers the hooks.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		\add_action( 'duplicate_post_pre_copy', [ $this, 'remember_selected_post' ], 10, 3 );
+		\add_action( 'duplicate_post_after_duplicated', [ $this, 'copy_translations_once' ], 10, 3 );
+		\add_action( 'shutdown', [ $this, 'copy_string_packages' ], 11 );
+	}
+
+	/**
+	 * Remembers the post that is about to be copied, unless it is copied as the child of another copy.
+	 *
+	 * @param WP_Post    $post      Original post object.
+	 * @param string     $status    Status of the new post.
+	 * @param int|string $parent_id ID of the parent of the copy, when it is copied as a child.
+	 *
+	 * @return void
+	 */
+	public function remember_selected_post( $post, $status = '', $parent_id = '' ) {
+		if ( $this->selected_post_id === null || empty( $parent_id ) ) {
+			$this->selected_post_id = $post->ID;
+		}
+	}
+
+	/**
+	 * Copies the translations of the first post that is copied during a request, and not those of its children.
+	 *
+	 * @param int     $post_id ID of the copy.
+	 * @param WP_Post $post    Original post object.
+	 * @param string  $status  Status of the new post.
+	 *
+	 * @return void
+	 */
+	public function copy_translations_once( $post_id, $post, $status = '' ) {
+		if ( $this->has_copied || $post->ID !== $this->selected_post_id ) {
+			return;
+		}
+
+		$this->copy_translations( $post_id, $post, $status );
+	}
+
+	/**
+	 * Copies the translations of a post. A translation whose copy is refused is left out.
 	 *
 	 * @global SitePress $sitepress        Instance of the Main WPML class.
 	 * @global array     $duplicated_posts Array of duplicated posts.
@@ -38,11 +94,14 @@ class WPML_Translations {
 	 * @param WP_Post $post    Original post object.
 	 * @param string  $status  Status of the new post.
 	 *
-	 * @return WP_Error|null The error of the first translation whose copy is refused, null otherwise.
+	 * @return void
 	 */
 	public function copy_translations( $post_id, $post, $status = '' ) {
 		global $sitepress;
 		global $duplicated_posts;
+
+		// The copy of a translation is a copy too, and must not start this again.
+		$this->has_copied = true;
 
 		$current_language = $sitepress->get_current_language();
 		$trid             = $sitepress->get_element_trid( $post->ID );
@@ -57,9 +116,6 @@ class WPML_Translations {
 							continue;
 						}
 						$new_post_id = $this->post_duplicator->create_duplicate_from_settings( $translation, $status );
-						if ( $this->post_duplicator->is_refusal( $new_post_id ) ) {
-							return $new_post_id;
-						}
 						if ( ! \is_wp_error( $new_post_id ) ) {
 							$sitepress->set_element_language_details(
 								$new_post_id,
@@ -76,8 +132,6 @@ class WPML_Translations {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: Renaming a global variable is a BC break.
 			$duplicated_posts[ $post->ID ] = $post_id;
 		}
-
-		return null;
 	}
 
 	/**

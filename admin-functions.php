@@ -11,6 +11,7 @@ if ( ! is_admin() ) {
 }
 
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
@@ -60,21 +61,7 @@ function duplicate_post_admin_init() {
 		add_action( 'wp_ajax_duplicate_post_dismiss_notice', 'duplicate_post_dismiss_notice' );
 	}
 
-	add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-
-	if ( (int) get_option( 'duplicate_post_copychildren' ) === 1 ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
-	}
-
-	if ( (int) get_option( 'duplicate_post_copyattachments' ) === 1 ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_attachments', 30, 2 );
-	}
-
-	if ( (int) get_option( 'duplicate_post_copycomments' ) === 1 ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
-	}
-
-	add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
+	Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 
 	add_filter( 'plugin_row_meta', 'duplicate_post_add_plugin_links', 10, 2 );
 }
@@ -122,25 +109,51 @@ function duplicate_post_dismiss_notice() {
 /**
  * Copies the taxonomies of a post to another post.
  *
- * @param int     $new_id New post ID.
- * @param WP_Post $post   The original post object.
+ * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
+ * only to notice that other code removed it. Called that way, the function does nothing.
+ *
+ * @deprecated 4.8 Use the duplicate_post_copy_options filter to change which parts of a post are copied.
+ * @codeCoverageIgnore
+ *
+ * @param int|null     $new_id New post ID.
+ * @param WP_Post|null $post   The original post object.
  *
  * @return void
  */
-function duplicate_post_copy_post_taxonomies( $new_id, $post ) {
-	Service_Provider::get_container()->get( Post_Duplicator::class )->copy_post_taxonomies_from_settings( $new_id, $post );
+function duplicate_post_copy_post_taxonomies( $new_id = null, $post = null ) {
+	if ( func_num_args() === 0 ) {
+		return;
+	}
+
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the duplicate_post_copy_options filter' );
+
+	$post_duplicator = Service_Provider::get_container()->get( Post_Duplicator::class );
+	$post_duplicator->copy_post_taxonomies( $new_id, $post, $post_duplicator->get_copy_options( $post ) );
 }
 
 /**
  * Copies the meta information of a post to another post
  *
- * @param int     $new_id The new post ID.
- * @param WP_Post $post   The original post object.
+ * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
+ * only to notice that other code removed it. Called that way, the function does nothing.
+ *
+ * @deprecated 4.8 Use the duplicate_post_copy_options filter to change which parts of a post are copied.
+ * @codeCoverageIgnore
+ *
+ * @param int|null     $new_id The new post ID.
+ * @param WP_Post|null $post   The original post object.
  *
  * @return void
  */
-function duplicate_post_copy_post_meta_info( $new_id, $post ) {
-	Service_Provider::get_container()->get( Post_Duplicator::class )->copy_post_meta_info_from_settings( $new_id, $post );
+function duplicate_post_copy_post_meta_info( $new_id = null, $post = null ) {
+	if ( func_num_args() === 0 ) {
+		return;
+	}
+
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the duplicate_post_copy_options filter' );
+
+	$post_duplicator = Service_Provider::get_container()->get( Post_Duplicator::class );
+	$post_duplicator->copy_post_meta_info_from_settings( $new_id, $post, $post_duplicator->get_copy_options( $post ) );
 }
 
 /**
@@ -177,42 +190,77 @@ function duplicate_post_wp_slash( $value ) {
 /**
  * Copies attachments, including physical files.
  *
- * @param int     $new_id The new post ID.
- * @param WP_Post $post   The original post object.
+ * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
+ * only to notice that other code removed it. Called that way, the function does nothing.
+ *
+ * @deprecated 4.8 Use the duplicate_post_copy_options filter to change which parts of a post are copied.
+ * @codeCoverageIgnore
+ *
+ * @param int|null     $new_id The new post ID.
+ * @param WP_Post|null $post   The original post object.
  *
  * @return void
  */
-function duplicate_post_copy_attachments( $new_id, $post ) {
-	Service_Provider::get_container()->get( Post_Duplicator::class )->copy_post_attachments( $new_id, $post );
+function duplicate_post_copy_attachments( $new_id = null, $post = null ) {
+	if ( func_num_args() === 0 ) {
+		return;
+	}
+
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the duplicate_post_copy_options filter' );
+
+	$post_duplicator = Service_Provider::get_container()->get( Post_Duplicator::class );
+	$post_duplicator->copy_post_attachments( $new_id, $post, $post_duplicator->get_copy_options( $post ) );
 }
 
 /**
  * Copies child posts.
  *
- * @param int     $new_id The new post ID.
- * @param WP_Post $post   The original post object.
- * @param string  $status Optional. The destination status.
+ * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
+ * only to notice that other code removed it. Called that way, the function does nothing.
+ *
+ * @deprecated 4.8 Use the duplicate_post_copy_options filter to change which parts of a post are copied.
+ * @codeCoverageIgnore
+ *
+ * @param int|null     $new_id The new post ID.
+ * @param WP_Post|null $post   The original post object.
+ * @param string       $status Optional. The destination status.
  *
  * @return void
  */
-function duplicate_post_copy_children( $new_id, $post, $status = '' ) {
-	$refusal = Service_Provider::get_container()->get( Post_Duplicator::class )->copy_post_children( $new_id, $post, $status );
-
-	if ( $refusal !== null ) {
-		wp_die( esc_html( $refusal->get_error_message() ) );
+function duplicate_post_copy_children( $new_id = null, $post = null, $status = '' ) {
+	if ( func_num_args() === 0 ) {
+		return;
 	}
+
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the duplicate_post_copy_options filter' );
+
+	$post_duplicator = Service_Provider::get_container()->get( Post_Duplicator::class );
+	$post_duplicator->copy_post_children( $new_id, $post, $status );
 }
 
 /**
  * Copies comments.
  *
- * @param int     $new_id The new post ID.
- * @param WP_Post $post   The original post object.
+ * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
+ * only to notice that other code removed it. Called that way, the function does nothing.
+ *
+ * @deprecated 4.8 Use the duplicate_post_copy_options filter to change which parts of a post are copied.
+ * @codeCoverageIgnore
+ *
+ * @param int|null     $new_id The new post ID.
+ * @param WP_Post|null $post   The original post object.
  *
  * @return void
  */
-function duplicate_post_copy_comments( $new_id, $post ) {
-	Service_Provider::get_container()->get( Post_Duplicator::class )->copy_post_comments( $new_id, $post );
+function duplicate_post_copy_comments( $new_id = null, $post = null ) {
+	if ( func_num_args() === 0 ) {
+		return;
+	}
+
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the duplicate_post_copy_options filter' );
+
+	$post_duplicator = Service_Provider::get_container()->get( Post_Duplicator::class );
+	$post_duplicator->copy_post_comments( $new_id, $post, $post_duplicator->get_copy_options( $post ) );
 }
 
 /**

@@ -451,4 +451,81 @@ final class Post_Duplicator_Test extends TestCase {
 
 		$this->assertTrue( $this->instance->is_post_type_enabled( 'book' ) );
 	}
+
+	/**
+	 * Tests that the options of a copy come from the settings, with a part for each of the five kinds of content,
+	 * and that the answer of the filter replaces the entries that it names.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_options
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_options_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_get_copy_options() {
+		$post = Mockery::mock( WP_Post::class );
+
+		$this->stub_the_settings( [ 'duplicate_post_copychildren' => '1' ] );
+
+		Monkey\Filters\expectApplied( 'duplicate_post_copy_options' )
+			->once()
+			->with( Mockery::subset( [ 'copy_comments' => false ] ), $post, 'draft', 5 )
+			->andReturn( [ 'copy_comments' => true ] );
+
+		$options = $this->instance->get_copy_options( $post, 'draft', 5 );
+
+		$this->assertSame(
+			[
+				'copy_meta'        => true,
+				'copy_taxonomies'  => true,
+				'copy_children'    => true,
+				'copy_attachments' => false,
+				'copy_comments'    => true,
+			],
+			\array_intersect_key(
+				$options,
+				\array_flip( [ 'copy_meta', 'copy_taxonomies', 'copy_children', 'copy_attachments', 'copy_comments' ] ),
+			),
+		);
+		$this->assertTrue( $options['copy_title'] );
+	}
+
+	/**
+	 * Tests that an answer of the filter that is not a list is ignored,
+	 * and that the status and the parent are empty when none is given.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_options
+	 *
+	 * @return void
+	 */
+	public function test_get_copy_options_when_the_filter_returns_no_list() {
+		$post = Mockery::mock( WP_Post::class );
+
+		$this->stub_the_settings( [ 'duplicate_post_copyattachments' => '1' ] );
+
+		Monkey\Filters\expectApplied( 'duplicate_post_copy_options' )
+			->once()
+			->with( Mockery::type( 'array' ), $post, '', '' )
+			->andReturn( false );
+
+		$options = $this->instance->get_copy_options( $post );
+
+		$this->assertTrue( $options['copy_attachments'] );
+		$this->assertTrue( $options['copy_meta'] );
+		$this->assertFalse( $options['copy_children'] );
+	}
+
+	/**
+	 * Lets every setting have its default value, apart from the given ones.
+	 *
+	 * @param array<string, string> $settings The settings that have another value, by name.
+	 *
+	 * @return void
+	 */
+	private function stub_the_settings( array $settings ) {
+		Monkey\Functions\when( 'get_option' )->alias(
+			static function ( $name, $default_value ) use ( $settings ) {
+				return ( $settings[ $name ] ?? $default_value );
+			},
+		);
+	}
 }
