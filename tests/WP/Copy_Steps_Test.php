@@ -431,6 +431,100 @@ final class Copy_Steps_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the copy of a post that the logged-in user is not allowed to edit is refused.
+	 *
+	 * @covers ::create_duplicate_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_a_post_that_the_user_cannot_edit_is_refused() {
+		\wp_set_current_user( $this->factory->user->create( [ 'role' => 'author' ] ) );
+
+		$this->assertFalse( \current_user_can( 'edit_post', $this->original->ID ) );
+
+		$posts_before = \array_sum( (array) \wp_count_posts() );
+		$result       = $this->instance->create_duplicate_from_settings( $this->original );
+
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+		$this->assertSame( 'You aren\'t allowed to duplicate this post', $result->get_error_message() );
+		$this->assertSame( $posts_before, \array_sum( (array) \wp_count_posts() ) );
+	}
+
+	/**
+	 * Tests that a post is copied when no user is logged in.
+	 *
+	 * @covers ::create_duplicate_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_a_post_is_copied_when_no_user_is_logged_in() {
+		\wp_set_current_user( 0 );
+
+		$copy_id = $this->instance->create_duplicate_from_settings( $this->original );
+
+		$this->assertIsInt( $copy_id );
+		$this->assertSame( 'The original', \get_post( $copy_id )->post_title );
+	}
+
+	/**
+	 * Tests that a child post that the logged-in user is not allowed to edit is left out, and that the other child posts are copied.
+	 *
+	 * @covers ::create_duplicate_from_settings
+	 * @covers ::copy_post_children
+	 *
+	 * @return void
+	 */
+	public function test_a_child_that_the_user_cannot_edit_is_left_out() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+
+		$author_id = $this->factory->user->create( [ 'role' => 'author' ] );
+		$own       = $this->create_child( 'A child of the user' );
+		$others    = $this->create_child( 'A child of another user' );
+
+		foreach ( [ $this->original, $own ] as $post ) {
+			\wp_update_post(
+				[
+					'ID'          => $post->ID,
+					'post_author' => $author_id,
+				],
+			);
+		}
+		\wp_set_current_user( $author_id );
+
+		$this->assertTrue( \current_user_can( 'edit_post', $this->original->ID ) );
+		$this->assertTrue( \current_user_can( 'edit_post', $own->ID ) );
+		$this->assertFalse( \current_user_can( 'edit_post', $others->ID ) );
+
+		$copy_id = $this->instance->create_duplicate_from_settings( $this->original );
+
+		$this->assertIsInt( $copy_id );
+		$this->assertSame( [ 'A child of the user' ], $this->get_titles_of_children( $copy_id ) );
+	}
+
+	/**
+	 * Tests that every child post is copied when no user is logged in.
+	 *
+	 * @covers ::copy_post_children
+	 *
+	 * @return void
+	 */
+	public function test_every_child_is_copied_when_no_user_is_logged_in() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+
+		$this->create_child( 'A child' );
+		$this->create_child( 'Another child' );
+
+		\wp_set_current_user( 0 );
+
+		$copy_id = $this->instance->create_duplicate_from_settings( $this->original );
+		$titles  = $this->get_titles_of_children( $copy_id );
+		\sort( $titles, \SORT_STRING );
+
+		$this->assertIsInt( $copy_id );
+		$this->assertSame( [ 'A child', 'Another child' ], $titles );
+	}
+
+	/**
 	 * Tests that a setting that another plugin changes right before the copy applies to that copy.
 	 *
 	 * @covers ::create_duplicate_from_settings

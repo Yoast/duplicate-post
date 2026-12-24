@@ -203,6 +203,7 @@ class Post_Duplicator {
 	 * Creates a copy of a post, accordingly to the settings of the plugin.
 	 *
 	 * The duplicate_post_copy_options filter can change which parts of the post are copied.
+	 * When a user is logged in, the copy of a post that this user cannot edit is refused.
 	 *
 	 * @param WP_Post    $post      The original post object.
 	 * @param string     $status    Optional. The intended destination status.
@@ -231,7 +232,7 @@ class Post_Duplicator {
 		 * @return bool
 		 */
 		$can_duplicate = \apply_filters( 'duplicate_post_allow', true, $post, $status, $parent_id );
-		if ( ! $can_duplicate ) {
+		if ( ! $can_duplicate || ( \is_user_logged_in() && ! \current_user_can( 'edit_post', $post->ID ) ) ) {
 			return new WP_Error(
 				self::REFUSED_ERROR_CODE,
 				\__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ),
