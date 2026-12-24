@@ -10,6 +10,7 @@ if ( ! is_admin() ) {
 	return;
 }
 
+use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Newsletter;
@@ -26,7 +27,7 @@ require_once DUPLICATE_POST_PATH . 'compat/jetpack-functions.php';
  * @return mixed
  */
 function duplicate_post_get_installed_version() {
-	return get_option( 'duplicate_post_version' );
+	return Service_Provider::get_container()->get( Plugin_Upgrade::class )->get_installed_version();
 }
 
 /**
@@ -35,7 +36,7 @@ function duplicate_post_get_installed_version() {
  * @return string
  */
 function duplicate_post_get_current_version() {
-	return DUPLICATE_POST_CURRENT_VERSION;
+	return Service_Provider::get_container()->get( Plugin_Upgrade::class )->get_current_version();
 }
 
 add_action( 'admin_init', 'duplicate_post_admin_init' );
@@ -83,103 +84,7 @@ function duplicate_post_admin_init() {
  * @return void
  */
 function duplicate_post_plugin_upgrade() {
-	$installed_version = duplicate_post_get_installed_version();
-
-	if ( duplicate_post_get_current_version() === $installed_version ) {
-		return;
-	}
-
-	if ( empty( $installed_version ) ) {
-		// Get default roles.
-		$default_roles = [
-			'editor',
-			'administrator',
-			'wpseo_manager',
-			'wpseo_editor',
-		];
-
-		foreach ( $default_roles as $name ) {
-			$role = get_role( $name );
-			if ( ! empty( $role ) ) {
-				$role->add_cap( 'copy_posts' );
-			}
-		}
-		add_option( 'duplicate_post_show_notice', 1 );
-	}
-	else {
-		update_option( 'duplicate_post_show_notice', 0 );
-	}
-
-	$show_links_in_defaults = [
-		'row'         => '1',
-		'adminbar'    => '1',
-		'submitbox'   => '1',
-		'bulkactions' => '1',
-	];
-
-	add_option( 'duplicate_post_copytitle', '1' );
-	add_option( 'duplicate_post_copydate', '0' );
-	add_option( 'duplicate_post_copystatus', '0' );
-	add_option( 'duplicate_post_copyslug', '0' );
-	add_option( 'duplicate_post_copyexcerpt', '1' );
-	add_option( 'duplicate_post_copycontent', '1' );
-	add_option( 'duplicate_post_copythumbnail', '1' );
-	add_option( 'duplicate_post_copytemplate', '1' );
-	add_option( 'duplicate_post_copyformat', '1' );
-	add_option( 'duplicate_post_copyauthor', '0' );
-	add_option( 'duplicate_post_copypassword', '0' );
-	add_option( 'duplicate_post_copyattachments', '0' );
-	add_option( 'duplicate_post_copychildren', '0' );
-	add_option( 'duplicate_post_copycomments', '0' );
-	add_option( 'duplicate_post_copymenuorder', '1' );
-	add_option( 'duplicate_post_taxonomies_blacklist', [] );
-	add_option( 'duplicate_post_blacklist', '' );
-	add_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
-	add_option( 'duplicate_post_show_original_column', '0' );
-	add_option( 'duplicate_post_show_original_in_post_states', '0' );
-	add_option( 'duplicate_post_show_original_meta_box', '0' );
-	add_option(
-		'duplicate_post_show_link',
-		[
-			'new_draft'         => '1',
-			'clone'             => '1',
-			'rewrite_republish' => '1',
-		],
-	);
-	add_option( 'duplicate_post_show_link_in', $show_links_in_defaults );
-
-	$taxonomies_blacklist = get_option( 'duplicate_post_taxonomies_blacklist', [] );
-	if ( empty( $taxonomies_blacklist ) ) {
-		$taxonomies_blacklist = [];
-	}
-	elseif ( ! is_array( $taxonomies_blacklist ) ) {
-		$taxonomies_blacklist = [ $taxonomies_blacklist ];
-	}
-	if ( in_array( 'post_format', $taxonomies_blacklist, true ) ) {
-		update_option( 'duplicate_post_copyformat', 0 );
-		$taxonomies_blacklist = array_diff( $taxonomies_blacklist, [ 'post_format' ] );
-		update_option( 'duplicate_post_taxonomies_blacklist', $taxonomies_blacklist );
-	}
-
-	$meta_blacklist = explode( ',', get_option( 'duplicate_post_blacklist' ) );
-	$meta_blacklist = array_map( 'trim', $meta_blacklist );
-	if ( in_array( '_wp_page_template', $meta_blacklist, true ) ) {
-		update_option( 'duplicate_post_copytemplate', 0 );
-		$meta_blacklist = array_diff( $meta_blacklist, [ '_wp_page_template' ] );
-	}
-	if ( in_array( '_thumbnail_id', $meta_blacklist, true ) ) {
-		update_option( 'duplicate_post_copythumbnail', 0 );
-		$meta_blacklist = array_diff( $meta_blacklist, [ '_thumbnail_id' ] );
-	}
-	update_option( 'duplicate_post_blacklist', implode( ',', $meta_blacklist ) );
-
-	if ( version_compare( $installed_version, '4.0.0' ) < 0 ) {
-		// Migrate the 'Show links in' options to the new array-based structure.
-		duplicate_post_migrate_show_links_in_options( $show_links_in_defaults );
-	}
-
-	delete_site_option( 'duplicate_post_version' );
-	update_option( 'duplicate_post_version', duplicate_post_get_current_version() );
+	Service_Provider::get_container()->get( Plugin_Upgrade::class )->upgrade();
 }
 
 /**
@@ -190,21 +95,7 @@ function duplicate_post_plugin_upgrade() {
  * @return void
  */
 function duplicate_post_migrate_show_links_in_options( $defaults ) {
-	$options_to_migrate = [
-		'duplicate_post_show_row'         => 'row',
-		'duplicate_post_show_adminbar'    => 'adminbar',
-		'duplicate_post_show_submitbox'   => 'submitbox',
-		'duplicate_post_show_bulkactions' => 'bulkactions',
-	];
-
-	$new_options = [];
-	foreach ( $options_to_migrate as $old => $new ) {
-		$new_options[ $new ] = get_option( $old, $defaults[ $new ] );
-
-		delete_option( $old );
-	}
-
-	update_option( 'duplicate_post_show_link_in', $new_options );
+	Service_Provider::get_container()->get( Plugin_Upgrade::class )->migrate_show_links_in_options( $defaults );
 }
 
 /**
@@ -314,12 +205,7 @@ function duplicate_post_copy_post_meta_info( $new_id, $post ) {
  * @return string|mixed
  */
 function duplicate_post_addslashes_deep( $value ) {
-	if ( function_exists( 'map_deep' ) ) {
-		return map_deep( $value, 'duplicate_post_addslashes_to_strings_only' );
-	}
-	else {
-		return wp_slash( $value );
-	}
+	return Utils::recursively_slash_strings( $value );
 }
 
 /**
