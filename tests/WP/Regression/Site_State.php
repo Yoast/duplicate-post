@@ -91,6 +91,7 @@ final class Site_State {
 			'duplicate_post_copyexcerpt'                  => '1',
 			'duplicate_post_copyformat'                   => '1',
 			'duplicate_post_copymenuorder'                => '1',
+			'duplicate_post_copynotes'                    => '0',
 			'duplicate_post_copypassword'                 => '0',
 			'duplicate_post_copyslug'                     => '0',
 			'duplicate_post_copystatus'                   => '0',
