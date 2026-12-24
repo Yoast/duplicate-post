@@ -3,6 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Rewrite_Copies;
@@ -36,16 +37,25 @@ class Bulk_Handler {
 	protected $rewrite_copies;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator $post_duplicator The Post_Duplicator object.
-	 * @param Post_Types      $post_types      The post types that the plugin works on.
-	 * @param Rewrite_Copies  $rewrite_copies  The relationship between a post and its Rewrite & Republish copy.
+	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies ) {
-		$this->post_duplicator = $post_duplicator;
-		$this->post_types      = $post_types;
-		$this->rewrite_copies  = $rewrite_copies;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+		$this->post_duplicator  = $post_duplicator;
+		$this->post_types       = $post_types;
+		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -106,7 +116,7 @@ class Bulk_Handler {
 				if ( empty( $post ) || ! $this->rewrite_copies->can_be_rewritten( $post ) ) {
 					continue;
 				}
-				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
+				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
 					++$skipped;
 					continue;
 				}
@@ -145,11 +155,11 @@ class Bulk_Handler {
 				if ( empty( $post ) || $this->rewrite_copies->is_copy( $post ) ) {
 					continue;
 				}
-				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {
+				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+					++$skipped;
 					continue;
 				}
-				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
-					++$skipped;
+				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {
 					continue;
 				}
 				$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
@@ -182,7 +192,10 @@ class Bulk_Handler {
 		$ancestor_id = \wp_get_post_parent_id( $post->ID );
 		while ( $ancestor_id ) {
 			$ancestor = \get_post( $ancestor_id );
-			if ( ! $ancestor instanceof WP_Post || ! $this->post_duplicator->get_copy_options( $ancestor )['copy_children'] ) {
+			if ( ! $ancestor instanceof WP_Post
+				|| ! $this->copy_permissions->can_user_copy_post( $ancestor )
+				|| ! $this->post_duplicator->get_copy_options( $ancestor )['copy_children']
+			) {
 				return false;
 			}
 			if ( \in_array( $ancestor_id, $post_ids, true ) ) {

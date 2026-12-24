@@ -58,7 +58,7 @@ class Service_Provider {
 		Copy_Permissions::class         => [],
 		Post_Duplicator::class          => [ Plugin_Options::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
@@ -116,7 +116,7 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Check_Changes_Handler::class    => [],
 		Save_Post_Handler::class        => [ Rewrite_Copies::class, Plugin_Options::class ],

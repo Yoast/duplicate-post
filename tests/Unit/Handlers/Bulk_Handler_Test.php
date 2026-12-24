@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Exception;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Types;
@@ -39,6 +40,13 @@ final class Bulk_Handler_Test extends TestCase {
 	protected $post_duplicator;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	protected $copy_permissions;
+
+	/**
 	 * The instance.
 	 *
 	 * @var Bulk_Handler|Mockery\Mock
@@ -53,11 +61,12 @@ final class Bulk_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->post_duplicator = Mockery::mock( Post_Duplicator::class );
-		$this->post_types      = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies  = Mockery::mock( Rewrite_Copies::class );
+		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
+		$this->post_types       = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->rewrite_copies );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->rewrite_copies, $this->copy_permissions );
 	}
 
 	/**
@@ -81,6 +90,11 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Permissions::class,
+			$this->getPropertyValue( $this->instance, 'copy_permissions' ),
 		);
 	}
 
@@ -115,13 +129,11 @@ final class Bulk_Handler_Test extends TestCase {
 		$post2->ID        = 2;
 		$post2->post_type = 'post';
 
-		Monkey\Functions\expect( 'get_post' )
-			->with( 1 )
-			->andReturn( $post1 );
-
-		Monkey\Functions\expect( 'get_post' )
-			->with( 2 )
-			->andReturn( $post2 );
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $post_id ) use ( $post1, $post2 ) {
+				return ( $post_id === 1 ) ? $post1 : $post2;
+			},
+		);
 
 		$this->rewrite_copies
 			->allows( 'is_copy' )
@@ -133,16 +145,26 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post2 )
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'is_post_type_hierarchical' )
-			->with( 'post' )
+		Monkey\Functions\expect( 'is_post_type_hierarchical' )->never();
+
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->withArgs(
+				static function ( $post ) use ( $post1 ) {
+					return $post === $post1;
+				},
+			)
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
-			->andReturn( false );
-
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 2 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->withArgs(
+				static function ( $post ) use ( $post2 ) {
+					return $post === $post2;
+				},
+			)
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'add_query_arg' )
@@ -171,8 +193,10 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->ID        = 1;
 		$post->post_type = 'post';
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->with( $post )
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
@@ -225,8 +249,10 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->post_type = 'post';
 		$wp_error        = Mockery::mock( 'WP_Error' );
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->with( $post )
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
@@ -284,8 +310,10 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->stubEscapeFunctions();
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->with( $post )
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
@@ -366,7 +394,7 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		Monkey\Functions\when( 'current_user_can' )->justReturn( true );
+		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
@@ -400,6 +428,112 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that a selected page that the user may not copy is counted as passed over, and that a selected page under it is copied on its own.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
+	 *
+	 * @dataProvider provide_selections_under_a_page_that_the_user_may_not_copy
+	 *
+	 * @param array<int> $selected         The IDs of the selected pages. Page 3 is under page 2, which is under page 1.
+	 * @param array<int> $expected_copies  The IDs of the pages that the bulk action copies itself.
+	 * @param string     $expected_address The address that WordPress goes to afterwards.
+	 *
+	 * @return void
+	 */
+	public function test_clone_bulk_action_handler_for_a_page_under_a_page_that_the_user_may_not_copy( $selected, $expected_copies, $expected_address ) {
+		$parent_ids = [
+			1 => 0,
+			2 => 1,
+			3 => 2,
+		];
+		$posts      = [];
+		foreach ( \array_keys( $parent_ids ) as $id ) {
+			$posts[ $id ]            = Mockery::mock( WP_Post::class );
+			$posts[ $id ]->ID        = $id;
+			$posts[ $id ]->post_type = 'page';
+		}
+
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $id ) use ( $posts ) {
+				return $posts[ $id ];
+			},
+		);
+		Monkey\Functions\when( 'wp_get_post_parent_id' )->alias(
+			static function ( $id ) use ( $parent_ids ) {
+				return $parent_ids[ $id ];
+			},
+		);
+		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
+		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
+		Monkey\Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url ) {
+				return $url . '&' . $key . '=' . $value;
+			},
+		);
+
+		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
+		$this->post_duplicator->allows( 'get_copy_options' )->andReturn( [ 'copy_children' => true ] );
+
+		// The user may copy every page but page 2.
+		$this->copy_permissions
+			->allows( 'can_user_copy_post' )
+			->andReturnUsing(
+				static function ( $post ) {
+					return ( $post->ID !== 2 );
+				},
+			);
+
+		$copied = [];
+		$this->post_duplicator
+			->allows( 'create_duplicate_from_settings' )
+			->andReturnUsing(
+				static function ( $post ) use ( &$copied ) {
+					$copied[] = $post->ID;
+
+					return ( $post->ID + 10 );
+				},
+			);
+
+		$this->assertSame(
+			$expected_address,
+			$this->instance->clone_bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_clone', $selected ),
+		);
+		$this->assertSame( $expected_copies, $copied );
+	}
+
+	/**
+	 * Provides selections of pages, in a tree where the user may not copy the page in the middle.
+	 *
+	 * @return array<string, array{0: array<int>, 1: array<int>, 2: string}>
+	 */
+	public static function provide_selections_under_a_page_that_the_user_may_not_copy() {
+		return [
+			'the parent that the user may not copy is selected too' => [
+				[ 2, 3 ],
+				[ 3 ],
+				'edit.php?&bulk_cloned=1&bulk_cloned_skipped=1',
+			],
+			'the page that the user may not copy stands between two selected pages' => [
+				[ 1, 3 ],
+				[ 1, 3 ],
+				'edit.php?&bulk_cloned=2',
+			],
+			'the page that the user may not copy is selected with its parent' => [
+				[ 1, 2 ],
+				[ 1 ],
+				'edit.php?&bulk_cloned=1&bulk_cloned_skipped=1',
+			],
+			'every page is selected' => [
+				[ 1, 2, 3 ],
+				[ 1, 3 ],
+				'edit.php?&bulk_cloned=2&bulk_cloned_skipped=1',
+			],
+		];
+	}
+
+	/**
 	 * Tests that a selected page whose parent does not exist any more is copied, and that no options are asked for that parent.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
@@ -419,7 +553,7 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 		Monkey\Functions\when( 'wp_get_post_parent_id' )->justReturn( 2 );
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		Monkey\Functions\when( 'current_user_can' )->justReturn( true );
+		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
@@ -483,13 +617,11 @@ final class Bulk_Handler_Test extends TestCase {
 		$post2->ID          = 2;
 		$post2->post_status = 'publish';
 
-		Monkey\Functions\expect( 'get_post' )
-			->with( 1 )
-			->andReturn( $post1 );
-
-		Monkey\Functions\expect( 'get_post' )
-			->with( 2 )
-			->andReturn( $post2 );
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $post_id ) use ( $post1, $post2 ) {
+				return ( $post_id === 1 ) ? $post1 : $post2;
+			},
+		);
 
 		$this->rewrite_copies
 			->allows( 'can_be_rewritten' )
@@ -501,12 +633,24 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post2 )
 			->andReturn( true );
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->withArgs(
+				static function ( $post ) use ( $post1 ) {
+					return $post === $post1;
+				},
+			)
 			->andReturn( false );
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 2 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->withArgs(
+				static function ( $post ) use ( $post2 ) {
+					return $post === $post2;
+				},
+			)
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'add_query_arg' )
@@ -535,8 +679,10 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->ID          = 1;
 		$post->post_status = 'publish';
 
-		Monkey\Functions\expect( 'current_user_can' )
-			->with( 'edit_post', 1 )
+		$this->copy_permissions
+			->expects( 'can_user_copy_post' )
+			->once()
+			->with( $post )
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
