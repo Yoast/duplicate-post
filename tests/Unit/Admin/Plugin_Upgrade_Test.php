@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Mockery;
 use WP_Role;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -84,7 +85,7 @@ final class Plugin_Upgrade_Test extends TestCase {
 			},
 		);
 
-		$this->instance = new Plugin_Upgrade();
+		$this->instance = new Plugin_Upgrade( new Plugin_Options() );
 	}
 
 	/**

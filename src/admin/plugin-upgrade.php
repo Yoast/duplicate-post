@@ -2,10 +2,28 @@
 
 namespace Yoast\WP\Duplicate_Post\Admin;
 
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+
 /**
  * Sets up the plugin when it is installed or updated.
  */
 class Plugin_Upgrade {
+
+	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	private $plugin_options;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Plugin_Options $plugin_options The options of the plugin.
+	 */
+	public function __construct( Plugin_Options $plugin_options ) {
+		$this->plugin_options = $plugin_options;
+	}
 
 	/**
 	 * Returns the version of the plugin that is stored in the database.
@@ -58,43 +76,10 @@ class Plugin_Upgrade {
 			\update_option( 'duplicate_post_show_notice', 0 );
 		}
 
-		$show_links_in_defaults = [
-			'row'         => '1',
-			'adminbar'    => '1',
-			'submitbox'   => '1',
-			'bulkactions' => '1',
-		];
-
-		\add_option( 'duplicate_post_copytitle', '1' );
-		\add_option( 'duplicate_post_copydate', '0' );
-		\add_option( 'duplicate_post_copystatus', '0' );
-		\add_option( 'duplicate_post_copyslug', '0' );
-		\add_option( 'duplicate_post_copyexcerpt', '1' );
-		\add_option( 'duplicate_post_copycontent', '1' );
-		\add_option( 'duplicate_post_copythumbnail', '1' );
-		\add_option( 'duplicate_post_copytemplate', '1' );
-		\add_option( 'duplicate_post_copyformat', '1' );
-		\add_option( 'duplicate_post_copyauthor', '0' );
-		\add_option( 'duplicate_post_copypassword', '0' );
-		\add_option( 'duplicate_post_copyattachments', '0' );
-		\add_option( 'duplicate_post_copychildren', '0' );
-		\add_option( 'duplicate_post_copycomments', '0' );
-		\add_option( 'duplicate_post_copymenuorder', '1' );
-		\add_option( 'duplicate_post_taxonomies_blacklist', [] );
-		\add_option( 'duplicate_post_blacklist', '' );
-		\add_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
-		\add_option( 'duplicate_post_show_original_column', '0' );
-		\add_option( 'duplicate_post_show_original_in_post_states', '0' );
-		\add_option( 'duplicate_post_show_original_meta_box', '0' );
-		\add_option(
-			'duplicate_post_show_link',
-			[
-				'new_draft'         => '1',
-				'clone'             => '1',
-				'rewrite_republish' => '1',
-			],
-		);
-		\add_option( 'duplicate_post_show_link_in', $show_links_in_defaults );
+		$defaults = $this->plugin_options->get_defaults();
+		foreach ( $defaults as $name => $value ) {
+			\add_option( $name, $value );
+		}
 
 		$taxonomies_blacklist = \get_option( 'duplicate_post_taxonomies_blacklist', [] );
 		if ( empty( $taxonomies_blacklist ) ) {
@@ -123,7 +108,7 @@ class Plugin_Upgrade {
 
 		if ( \version_compare( $installed_version, '4.0.0' ) < 0 ) {
 			// Migrate the 'Show links in' options to the new array-based structure.
-			$this->migrate_show_links_in_options( $show_links_in_defaults );
+			$this->migrate_show_links_in_options( $defaults['duplicate_post_show_link_in'] );
 		}
 
 		\delete_site_option( 'duplicate_post_version' );

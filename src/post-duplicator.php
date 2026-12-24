@@ -667,7 +667,7 @@ class Post_Duplicator {
 	 * @return bool Whether the post type is enabled.
 	 */
 	public function is_post_type_enabled( $post_type ) {
-		$enabled_post_types = $this->plugin_options->get( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
+		$enabled_post_types = $this->plugin_options->get( 'duplicate_post_types_enabled' );
 		if ( ! \is_array( $enabled_post_types ) ) {
 			$enabled_post_types = [ $enabled_post_types ];
 		}
@@ -684,7 +684,7 @@ class Post_Duplicator {
 	 * @return array<string, bool|int|string|array<int, string>> The options.
 	 */
 	private function get_options_from_settings() {
-		$taxonomies_excludelist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist', [] );
+		$taxonomies_excludelist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist' );
 		if ( empty( $taxonomies_excludelist ) ) {
 			$taxonomies_excludelist = [];
 		}

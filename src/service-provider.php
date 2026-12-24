@@ -137,7 +137,7 @@ class Service_Provider {
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Plugin_Upgrade::class           => [],
+		Plugin_Upgrade::class           => [ Plugin_Options::class ],
 
 		Jetpack::class                  => [],
 		WPML_Translations::class        => [ Post_Duplicator::class ],

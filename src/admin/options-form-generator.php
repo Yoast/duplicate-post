@@ -311,7 +311,7 @@ class Options_Form_Generator {
 	 * @return bool Whether or not the post type is enabled.
 	 */
 	public function is_post_type_enabled( $post_type ) {
-		$duplicate_post_types_enabled = $this->plugin_options->get( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
+		$duplicate_post_types_enabled = $this->plugin_options->get( 'duplicate_post_types_enabled' );
 		if ( ! \is_array( $duplicate_post_types_enabled ) ) {
 			$duplicate_post_types_enabled = [ $duplicate_post_types_enabled ];
 		}

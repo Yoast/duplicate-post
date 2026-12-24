@@ -33,7 +33,7 @@ class Permissions_Helper {
 	 * @return array The array of post types.
 	 */
 	public function get_enabled_post_types() {
-		$enabled_post_types = $this->plugin_options->get( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
+		$enabled_post_types = $this->plugin_options->get( 'duplicate_post_types_enabled' );
 		if ( ! \is_array( $enabled_post_types ) ) {
 			$enabled_post_types = [ $enabled_post_types ];
 		}

@@ -54,7 +54,7 @@ final class Permissions_Helper_Test extends TestCase {
 		$post_types = [ 'post', 'page', 'book', 'movie ' ];
 
 		$this->plugin_options->expects( 'get' )
-			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
+			->with( 'duplicate_post_types_enabled' )
 			->andReturn( $post_types );
 
 		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
@@ -78,7 +78,7 @@ final class Permissions_Helper_Test extends TestCase {
 		$post_types = 'post';
 
 		$this->plugin_options->expects( 'get' )
-			->with( 'duplicate_post_types_enabled', [ 'post', 'page' ] )
+			->with( 'duplicate_post_types_enabled' )
 			->andReturn( $post_types );
 
 		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
