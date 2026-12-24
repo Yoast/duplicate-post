@@ -20,8 +20,7 @@ add_action( 'admin_init', 'duplicate_post_wpml_init' );
  */
 function duplicate_post_wpml_init() {
 	if ( defined( 'ICL_SITEPRESS_VERSION' ) ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_wpml_copy_translations', 10, 3 );
-		add_action( 'shutdown', 'duplicate_wpml_string_packages', 11 );
+		Service_Provider::get_container()->get( WPML_Translations::class )->register_hooks();
 	}
 }
 
@@ -33,6 +32,9 @@ $duplicated_posts = [];
 /**
  * Copy post translations.
  *
+ * @deprecated 4.8 The plugin attaches a method of the WPML_Translations class to the action instead.
+ * @codeCoverageIgnore
+ *
  * @param int     $post_id ID of the copy.
  * @param WP_Post $post    Original post object.
  * @param string  $status  Status of the new post.
@@ -40,20 +42,21 @@ $duplicated_posts = [];
  * @return void
  */
 function duplicate_post_wpml_copy_translations( $post_id, $post, $status = '' ) {
-	remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_wpml_copy_translations', 10 );
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
 
-	$refusal = Service_Provider::get_container()->get( WPML_Translations::class )->copy_translations( $post_id, $post, $status );
-
-	if ( $refusal !== null ) {
-		wp_die( esc_html( $refusal->get_error_message() ) );
-	}
+	Service_Provider::get_container()->get( WPML_Translations::class )->copy_translations( $post_id, $post, $status );
 }
 
 /**
  * Duplicate string packages.
  *
+ * @deprecated 4.8 The plugin attaches a method of the WPML_Translations class to the action instead.
+ * @codeCoverageIgnore
+ *
  * @return void
  */
 function duplicate_wpml_string_packages() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: renaming the function would be a BC-break.
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	Service_Provider::get_container()->get( WPML_Translations::class )->copy_string_packages();
 }
