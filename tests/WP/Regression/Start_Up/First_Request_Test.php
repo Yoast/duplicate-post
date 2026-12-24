@@ -15,10 +15,26 @@ final class First_Request_Test extends Start_Up_TestCase {
 	/**
 	 * The hooks and priorities at which the plugin is expected to attach code without a function name of its own.
 	 *
+	 * The code for the bulk actions is attached only for a user who can copy posts. The roles get that right
+	 * during this request, and only the user of a network, who is a super admin, has it from the start.
+	 *
 	 * @return array<int, array{0: string, 1: int}>
 	 */
 	protected function get_expected_hooks_with_other_code() {
-		return $this->get_hooks_on_every_wp_admin_page();
+		if ( \is_multisite() ) {
+			return parent::get_expected_hooks_with_other_code();
+		}
+
+		return \array_merge(
+			$this->get_hooks_on_every_wp_admin_page(),
+			[
+				[ 'page_row_actions', 10 ],
+				[ 'post_row_actions', 10 ],
+				[ 'post_submitbox_start', 10 ],
+				[ 'wp_before_admin_bar_render', 10 ],
+				[ 'wp_enqueue_scripts', 10 ],
+			],
+		);
 	}
 
 	/**
@@ -27,7 +43,7 @@ final class First_Request_Test extends Start_Up_TestCase {
 	 * @return array<string, array<int, string>>
 	 */
 	protected function get_expected_bulk_actions() {
-		return [];
+		return ( \is_multisite() ) ? parent::get_expected_bulk_actions() : [];
 	}
 
 	/**

@@ -3,6 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Utils;
 
@@ -28,14 +29,23 @@ class Bulk_Handler {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
+	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->post_duplicator    = $post_duplicator;
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -135,7 +145,7 @@ class Bulk_Handler {
 				if ( empty( $post ) || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
 					continue;
 				}
-				if ( (int) \get_option( 'duplicate_post_copychildren' ) === 1
+				if ( (int) $this->plugin_options->get( 'duplicate_post_copychildren' ) === 1
 					&& \is_post_type_hierarchical( $post->post_type )
 					&& Utils::has_ancestors_marked( $post, $post_ids )
 				) {

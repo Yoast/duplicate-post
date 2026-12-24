@@ -49,8 +49,9 @@ class Service_Provider {
 	 * @var array<class-string, array<class-string>>
 	 */
 	private const CONSTRUCTOR_ARGUMENTS = [
-		Permissions_Helper::class       => [],
-		Post_Duplicator::class          => [],
+		Plugin_Options::class           => [],
+		Permissions_Helper::class       => [ Plugin_Options::class ],
+		Post_Duplicator::class          => [ Plugin_Options::class ],
 		Revisions_Migrator::class       => [],
 		Post_Republisher::class         => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Duplicate_Post::class           => [
@@ -63,14 +64,29 @@ class Service_Provider {
 
 		Link_Builder::class             => [],
 		Asset_Manager::class            => [],
-		Admin_Bar::class                => [ Link_Builder::class, Permissions_Helper::class, Asset_Manager::class ],
-		Block_Editor::class             => [ Link_Builder::class, Permissions_Helper::class, Asset_Manager::class ],
-		Bulk_Actions::class             => [ Permissions_Helper::class ],
-		Classic_Editor::class           => [ Link_Builder::class, Permissions_Helper::class, Asset_Manager::class ],
-		Column::class                   => [ Permissions_Helper::class, Asset_Manager::class ],
-		Metabox::class                  => [ Permissions_Helper::class ],
-		Post_States::class              => [ Permissions_Helper::class ],
-		Row_Actions::class              => [ Link_Builder::class, Permissions_Helper::class ],
+		Admin_Bar::class                => [
+			Link_Builder::class,
+			Permissions_Helper::class,
+			Asset_Manager::class,
+			Plugin_Options::class,
+		],
+		Block_Editor::class             => [
+			Link_Builder::class,
+			Permissions_Helper::class,
+			Asset_Manager::class,
+			Plugin_Options::class,
+		],
+		Bulk_Actions::class             => [ Permissions_Helper::class, Plugin_Options::class ],
+		Classic_Editor::class           => [
+			Link_Builder::class,
+			Permissions_Helper::class,
+			Asset_Manager::class,
+			Plugin_Options::class,
+		],
+		Column::class                   => [ Permissions_Helper::class, Asset_Manager::class, Plugin_Options::class ],
+		Metabox::class                  => [ Permissions_Helper::class, Plugin_Options::class ],
+		Post_States::class              => [ Permissions_Helper::class, Plugin_Options::class ],
+		Row_Actions::class              => [ Link_Builder::class, Permissions_Helper::class, Plugin_Options::class ],
 		User_Interface::class           => [
 			Asset_Manager::class,
 			Admin_Bar::class,
@@ -86,10 +102,10 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class, Permissions_Helper::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class, Plugin_Options::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Permissions_Helper::class ],
 		Check_Changes_Handler::class    => [ Permissions_Helper::class ],
-		Save_Post_Handler::class        => [ Permissions_Helper::class ],
+		Save_Post_Handler::class        => [ Permissions_Helper::class, Plugin_Options::class ],
 		Rest_API_Handler::class         => [ Permissions_Helper::class ],
 		Handler::class                  => [
 			Bulk_Handler::class,
@@ -112,11 +128,16 @@ class Service_Provider {
 			Republished_Post_Watcher::class,
 		],
 
-		Options::class                  => [],
+		Options::class                  => [ Plugin_Options::class ],
 		Options_Inputs::class           => [],
-		Options_Form_Generator::class   => [ Options_Inputs::class ],
-		Options_Page::class             => [ Options::class, Options_Form_Generator::class, Asset_Manager::class ],
-		Plugin_Upgrade::class           => [],
+		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class ],
+		Options_Page::class             => [
+			Options::class,
+			Options_Form_Generator::class,
+			Asset_Manager::class,
+			Plugin_Options::class,
+		],
+		Plugin_Upgrade::class           => [ Plugin_Options::class ],
 
 		Jetpack::class                  => [],
 		WPML_Translations::class        => [ Post_Duplicator::class ],

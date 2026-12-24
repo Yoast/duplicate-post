@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -19,12 +20,21 @@ class Metabox {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -33,7 +43,7 @@ class Metabox {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) \get_option( 'duplicate_post_show_original_meta_box' ) === 1 ) {
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_meta_box' ) === 1 ) {
 			\add_action( 'add_meta_boxes', [ $this, 'add_custom_metabox' ], 10, 2 );
 		}
 	}

@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -19,12 +20,21 @@ class Post_States {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -62,7 +72,7 @@ class Post_States {
 			return $post_states;
 		}
 
-		if ( (int) \get_option( 'duplicate_post_show_original_in_post_states' ) === 1 ) {
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_in_post_states' ) === 1 ) {
 			/* translators: %s: Original item link (to view or edit) or title. */
 			$post_states['duplicate_post_original_item'] = \sprintf( \__( 'Original: %s', 'duplicate-post' ), Utils::get_edit_or_view_link( $original_item ) );
 		}

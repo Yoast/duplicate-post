@@ -2,9 +2,9 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
-use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Column;
@@ -36,6 +36,13 @@ final class Column_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -43,10 +50,12 @@ final class Column_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
 		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
 
-		$this->instance = new Column( $this->permissions_helper, $this->asset_manager );
+		$this->instance = new Column( $this->permissions_helper, $this->asset_manager, $this->plugin_options );
 	}
 
 	/**
@@ -78,7 +87,7 @@ final class Column_Test extends TestCase {
 	public function test_register_hooks() {
 		$enabled_post_types = [ 'post', 'page' ];
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '1' );
 
