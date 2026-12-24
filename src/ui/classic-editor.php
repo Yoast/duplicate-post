@@ -4,7 +4,7 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the classic editor UI.
@@ -33,16 +33,25 @@ class Classic_Editor {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder       $link_builder       The link builder.
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
 	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
+	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder       = $link_builder;
 		$this->permissions_helper = $permissions_helper;
 		$this->asset_manager      = $asset_manager;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -53,12 +62,12 @@ class Classic_Editor {
 	public function register_hooks() {
 		\add_action( 'post_submitbox_misc_actions', [ $this, 'add_check_changes_link' ], 90 );
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
 				\add_action( 'post_submitbox_start', [ $this, 'add_new_draft_post_button' ] );
 			}
 
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
 				\add_action( 'post_submitbox_start', [ $this, 'add_rewrite_and_republish_post_button' ] );
 			}
 		}
@@ -67,9 +76,9 @@ class Classic_Editor {
 		\add_filter( 'post_updated_messages', [ $this, 'change_scheduled_notice_classic_editor' ] );
 
 		\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_classic_editor_scripts' ] );
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1
-				|| (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1
+				|| (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
 			) {
 				\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_classic_editor_styles' ] );
 			}

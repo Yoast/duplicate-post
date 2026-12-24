@@ -3,6 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post handler class for save_post action.
@@ -19,12 +20,21 @@ class Save_Post_Handler {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -33,8 +43,8 @@ class Save_Post_Handler {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) \get_option( 'duplicate_post_show_original_meta_box' ) === 1
-			|| (int) \get_option( 'duplicate_post_show_original_column' ) === 1
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_meta_box' ) === 1
+			|| (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1
 		) {
 			\add_action( 'save_post', [ $this, 'delete_on_save_post' ] );
 		}

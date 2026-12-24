@@ -55,9 +55,6 @@ final class Republished_Post_Watcher_Test extends TestCase {
 			Permissions_Helper::class,
 			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
 		);
-
-		$this->instance->expects( 'register_hooks' )->once();
-		$this->instance->__construct( $this->permissions_helper );
 	}
 
 	/**

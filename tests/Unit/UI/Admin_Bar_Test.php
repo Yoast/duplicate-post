@@ -9,6 +9,7 @@ use WP_Post;
 use WP_Query;
 use WP_Term;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
@@ -48,12 +49,21 @@ final class Admin_Bar_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
 	 */
 	protected function set_up() {
 		parent::set_up();
+
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
@@ -65,6 +75,7 @@ final class Admin_Bar_Test extends TestCase {
 				$this->link_builder,
 				$this->permissions_helper,
 				$this->asset_manager,
+				$this->plugin_options,
 			],
 		)->makePartial();
 	}
@@ -103,9 +114,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks() {
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link_in', 'adminbar' )
 			->once()
 			->andReturn( '1' );
@@ -150,14 +159,12 @@ final class Admin_Bar_Test extends TestCase {
 			->expects( 'build_rewrite_and_republish_link' )
 			->with( $post );
 
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'new_draft' )
 			->once()
 			->andReturn( '1' );
 
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'rewrite_republish' )
 			->once()
 			->andReturn( '1' );
@@ -210,14 +217,12 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'new_draft' )
 			->once()
 			->andReturn( '1' );
 
-		$utils->expects( 'get_option' )
+		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'rewrite_republish' )
 			->once()
 			->andReturn( '0' );
