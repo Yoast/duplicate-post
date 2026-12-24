@@ -73,7 +73,7 @@ final class Plugin_Options_Test extends TestCase {
 
 		$defaults = $this->instance->get_defaults();
 
-		$this->assertCount( 23, $defaults );
+		$this->assertCount( 24, $defaults );
 		foreach ( $defaults as $name => $value ) {
 			$this->assertSame( $value, $this->instance->get( $name ), 'The option ' . $name . ' does not have its value at install.' );
 		}
