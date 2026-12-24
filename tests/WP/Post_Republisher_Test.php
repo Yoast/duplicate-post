@@ -4,9 +4,11 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
 use WPDieException;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -31,13 +33,6 @@ final class Post_Republisher_Test extends TestCase {
 	private $post_duplicator;
 
 	/**
-	 * Instance of the Permissions_Helper class.
-	 *
-	 * @var Permissions_Helper
-	 */
-	private $permissions_helper;
-
-	/**
 	 * Setting up the instance of Post_Republisher.
 	 *
 	 * @return void
@@ -48,9 +43,8 @@ final class Post_Republisher_Test extends TestCase {
 		// Enable post and page for duplication.
 		\update_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 
-		$this->post_duplicator    = new Post_Duplicator();
-		$this->permissions_helper = new Permissions_Helper();
-		$this->instance           = new Post_Republisher( $this->post_duplicator, $this->permissions_helper );
+		$this->post_duplicator = new Post_Duplicator();
+		$this->instance        = new Post_Republisher( $this->post_duplicator, new Post_Types( new Plugin_Options() ), new Rewrite_Copies() );
 
 		// Remove the republish_after_post_request hook that causes redirects.
 		global $wp_filter;

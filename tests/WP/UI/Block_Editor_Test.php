@@ -4,10 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\UI;
 
 use WP_REST_Request;
 use WP_REST_Response;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
-use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -26,7 +24,7 @@ final class Block_Editor_Test extends TestCase {
 		$copy = self::factory()->post->create_and_get();
 		\update_post_meta( $copy->ID, '_dp_is_rewrite_republish_copy', 1 );
 
-		$block_editor = new Block_Editor( new Link_Builder(), new Permissions_Helper(), new Asset_Manager() );
+		$block_editor = Service_Provider::get_container()->get( Block_Editor::class );
 		$request      = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $copy->ID );
 		$request->set_param( 'context', 'edit' );
 		$response = new WP_REST_Response(
@@ -54,7 +52,7 @@ final class Block_Editor_Test extends TestCase {
 	 */
 	public function test_remove_rewrite_republish_permalink_does_not_change_normal_post() {
 		$post         = self::factory()->post->create_and_get();
-		$block_editor = new Block_Editor( new Link_Builder(), new Permissions_Helper(), new Asset_Manager() );
+		$block_editor = Service_Provider::get_container()->get( Block_Editor::class );
 		$request      = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post->ID );
 		$request->set_param( 'context', 'edit' );
 		$response = new WP_REST_Response(

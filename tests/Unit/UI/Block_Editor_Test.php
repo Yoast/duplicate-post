@@ -5,10 +5,12 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
@@ -24,11 +26,18 @@ final class Block_Editor_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper|Mockery\MockInterface
+	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the asset manager.
@@ -45,6 +54,13 @@ final class Block_Editor_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -52,16 +68,21 @@ final class Block_Editor_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
+
+		$this->link_builder   = Mockery::mock( Link_Builder::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = Mockery::mock(
 			Block_Editor::class,
 			[
 				$this->link_builder,
-				$this->permissions_helper,
+				$this->rewrite_copies,
+				$this->edit_screen,
 				$this->asset_manager,
+				$this->plugin_options,
 			],
 		)->makePartial();
 	}
@@ -80,8 +101,13 @@ final class Block_Editor_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 	}
 
@@ -198,24 +224,24 @@ final class Block_Editor_Test extends TestCase {
 	public function test_should_previously_used_keyword_assessment_run( $original, $expected ) {
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturn( $original['is_edit_post_screen'] );
 
-		$this->permissions_helper
-			->allows( 'is_new_post_screen' )
+		$this->edit_screen
+			->allows( 'is_new_post' )
 			->andReturn( $original['is_new_post_screen'] );
 
 		Monkey\Functions\when( '\get_post' )
 			->justReturn( $post );
 
-		$this->permissions_helper
-			->allows( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->allows( 'is_copy' )
 			->with( $post )
 			->andReturn( $original['is_rewrite_and_republish_copy'] );
 
-		$this->permissions_helper
-			->allows( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->allows( 'has_copy' )
 			->with( $post )
 			->andReturn( $original['has_rewrite_and_republish_copy'] );
 
@@ -319,19 +345,19 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
+		$this->edit_screen
+			->expects( 'is_new_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->twice()
 			->andReturnFalse();
@@ -344,19 +370,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
@@ -424,15 +452,15 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->twice()
 			->andReturnTrue();
@@ -445,19 +473,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
@@ -538,15 +568,15 @@ final class Block_Editor_Test extends TestCase {
 			'bulkactions' => '1',
 		];
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->twice()
 			->andReturnTrue();
@@ -559,19 +589,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
@@ -638,8 +670,8 @@ final class Block_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_enqueue_block_editor_scripts_no_post() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
@@ -668,12 +700,12 @@ final class Block_Editor_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_enqueue_block_editor_scripts_not_editor() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
+		$this->edit_screen
+			->expects( 'is_new_post' )
 			->andReturnFalse();
 
 		$this->asset_manager
@@ -705,7 +737,7 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -732,7 +764,7 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
@@ -760,17 +792,17 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnFalse();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
@@ -796,17 +828,17 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -833,17 +865,17 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
@@ -870,17 +902,17 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'has_copy' )
 			->with( $post )
 			->andReturnFalse();
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
@@ -907,8 +939,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -934,8 +966,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -966,8 +998,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -1020,8 +1052,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -1066,8 +1098,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -1095,8 +1127,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1123,8 +1155,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnFalse();

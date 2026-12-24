@@ -2,9 +2,10 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
-use Brain\Monkey;
 use Mockery;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Column;
@@ -15,11 +16,18 @@ use Yoast\WP\Duplicate_Post\UI\Column;
 final class Column_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the asset manager.
@@ -36,6 +44,13 @@ final class Column_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -43,10 +58,13 @@ final class Column_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->instance = new Column( $this->permissions_helper, $this->asset_manager );
+		$this->post_types     = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+
+		$this->instance = new Column( $this->post_types, $this->rewrite_copies, $this->asset_manager, $this->plugin_options );
 	}
 
 	/**
@@ -58,8 +76,13 @@ final class Column_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 
 		$this->assertInstanceOf(
@@ -78,12 +101,12 @@ final class Column_Test extends TestCase {
 	public function test_register_hooks() {
 		$enabled_post_types = [ 'post', 'page' ];
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '1' );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		$this->instance->register_hooks();

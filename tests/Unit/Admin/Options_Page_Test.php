@@ -7,6 +7,7 @@ use Mockery;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 
@@ -44,6 +45,13 @@ final class Options_Page_Test extends TestCase {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -54,8 +62,9 @@ final class Options_Page_Test extends TestCase {
 		$this->options        = Mockery::mock( Options::class )->makePartial();
 		$this->form_generator = Mockery::mock( Options_Form_Generator::class )->makePartial();
 		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$parameters     = [ $this->options, $this->form_generator, $this->asset_manager ];
+		$parameters     = [ $this->options, $this->form_generator, $this->asset_manager, $this->plugin_options ];
 		$this->instance = Mockery::mock( Options_Page::class, $parameters )
 			->makePartial()
 			->shouldAllowMockingProtectedMethods();
@@ -69,7 +78,7 @@ final class Options_Page_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
-		$this->instance->__construct( $this->options, $this->form_generator, $this->asset_manager );
+		$this->instance->__construct( $this->options, $this->form_generator, $this->asset_manager, $this->plugin_options );
 
 		$this->assertInstanceOf(
 			Options::class,

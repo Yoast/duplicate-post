@@ -3,6 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Admin;
 
 use WP_Taxonomy;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -18,12 +19,21 @@ class Options_Form_Generator {
 	protected $options_inputs;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Options_Form_Generator constructor.
 	 *
-	 * @param Options_Inputs $inputs The Options_Inputs instance.
+	 * @param Options_Inputs $inputs         The Options_Inputs instance.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Options_Inputs $inputs ) {
+	public function __construct( Options_Inputs $inputs, Plugin_Options $plugin_options ) {
 		$this->options_inputs = $inputs;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -150,7 +160,7 @@ class Options_Form_Generator {
 
 		\usort( $taxonomies, [ $this, 'sort_taxonomy_objects' ] );
 
-		$taxonomies_blacklist = \get_option( 'duplicate_post_taxonomies_blacklist' );
+		$taxonomies_blacklist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist' );
 
 		if ( ! \is_array( $taxonomies_blacklist ) ) {
 			$taxonomies_blacklist = [];
@@ -268,7 +278,7 @@ class Options_Form_Generator {
 		}
 
 		// Check for serialized options.
-		$saved_option = ! empty( $parent_option ) ? \get_option( $parent_option ) : \get_option( $option );
+		$saved_option = ! empty( $parent_option ) ? $this->plugin_options->get( $parent_option ) : $this->plugin_options->get( $option );
 
 		if ( ! \is_array( $saved_option ) ) {
 			return (int) $saved_option === 1;
@@ -301,7 +311,7 @@ class Options_Form_Generator {
 	 * @return bool Whether or not the post type is enabled.
 	 */
 	public function is_post_type_enabled( $post_type ) {
-		$duplicate_post_types_enabled = \get_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
+		$duplicate_post_types_enabled = $this->plugin_options->get( 'duplicate_post_types_enabled' );
 		if ( ! \is_array( $duplicate_post_types_enabled ) ) {
 			$duplicate_post_types_enabled = [ $duplicate_post_types_enabled ];
 		}

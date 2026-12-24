@@ -2,7 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 
 /**
  * Duplicate Post class to watch if the post has been republished for Rewrite & Republish.
@@ -12,21 +12,19 @@ use Yoast\WP\Duplicate_Post\Permissions_Helper;
 class Republished_Post_Watcher {
 
 	/**
-	 * Holds the permissions helper.
+	 * The edit screen of a post.
 	 *
-	 * @var Permissions_Helper
+	 * @var Edit_Screen
 	 */
-	protected $permissions_helper;
+	protected $edit_screen;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
+	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
-		$this->permissions_helper = $permissions_helper;
-
-		$this->register_hooks();
+	public function __construct( Edit_Screen $edit_screen ) {
+		$this->edit_screen = $edit_screen;
 	}
 
 	/**
@@ -74,7 +72,7 @@ class Republished_Post_Watcher {
 	 * @return void
 	 */
 	public function add_admin_notice() {
-		if ( ! $this->permissions_helper->is_classic_editor() ) {
+		if ( ! $this->edit_screen->is_classic_editor() ) {
 			return;
 		}
 
