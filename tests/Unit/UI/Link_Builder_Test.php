@@ -166,9 +166,9 @@ final class Link_Builder_Test extends TestCase {
 	 */
 	public static function provide_filter_answers() {
 		return [
-			'the filter switches the links off'                   => [ true, false, false, false ],
-			'the filter switches the links on'                    => [ false, true, false, true ],
-			'the filter cannot switch them on for a rewrite copy' => [ false, true, true, false ],
+			'the filter switches the links off'  => [ true, false, false, false ],
+			'the filter switches the links on'   => [ false, true, false, true ],
+			'a rewrite copy stays without links' => [ false, true, true, false ],
 		];
 	}
 
