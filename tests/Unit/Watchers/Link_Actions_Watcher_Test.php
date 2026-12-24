@@ -159,6 +159,10 @@ final class Link_Actions_Watcher_Test extends TestCase {
 		$_REQUEST['cloned'] = '1';
 
 		$this->permissions_helper
+			->expects( 'is_edit_post_screen' )
+			->andReturnTrue();
+
+		$this->permissions_helper
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
@@ -171,14 +175,47 @@ final class Link_Actions_Watcher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the add_clone_admin_notice function when not on the Classic editor.
+	 * Tests the add_clone_admin_notice function on a screen that is not a post edit screen, such as the post list.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher::add_clone_admin_notice
 	 *
 	 * @return void
 	 */
-	public function test_add_clone_admin_notice_not_classic() {
+	public function test_add_clone_admin_notice_not_edit_post_screen() {
+		$this->stubEscapeFunctions();
+		$this->stubTranslationFunctions();
+
 		$_REQUEST['cloned'] = '1';
+
+		$this->permissions_helper
+			->expects( 'is_edit_post_screen' )
+			->andReturnFalse();
+
+		$this->permissions_helper
+			->expects( 'is_classic_editor' )
+			->never();
+
+		$this->instance->add_clone_admin_notice();
+
+		$this->expectOutputString( '<div id="message" class="notice notice-success fade"><p>1 item copied.</p></div>' );
+
+		// Clean up after the test.
+		unset( $_REQUEST['cloned'] );
+	}
+
+	/**
+	 * Tests the add_clone_admin_notice function on the block editor.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher::add_clone_admin_notice
+	 *
+	 * @return void
+	 */
+	public function test_add_clone_admin_notice_block_editor() {
+		$_REQUEST['cloned'] = '1';
+
+		$this->permissions_helper
+			->expects( 'is_edit_post_screen' )
+			->andReturnTrue();
 
 		$this->permissions_helper
 			->expects( 'is_classic_editor' )

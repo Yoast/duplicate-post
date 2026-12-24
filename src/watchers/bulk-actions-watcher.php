@@ -8,13 +8,6 @@ namespace Yoast\WP\Duplicate_Post\Watchers;
 class Bulk_Actions_Watcher {
 
 	/**
-	 * Initializes the class.
-	 */
-	public function __construct() {
-		$this->register_hooks();
-	}
-
-	/**
 	 * Adds hooks to integrate with WordPress.
 	 *
 	 * @return void

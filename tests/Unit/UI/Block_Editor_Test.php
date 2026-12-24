@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
@@ -45,12 +46,21 @@ final class Block_Editor_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
 	 */
 	protected function set_up() {
 		parent::set_up();
+
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
 		$this->link_builder       = Mockery::mock( Link_Builder::class );
 		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
@@ -62,6 +72,7 @@ final class Block_Editor_Test extends TestCase {
 				$this->link_builder,
 				$this->permissions_helper,
 				$this->asset_manager,
+				$this->plugin_options,
 			],
 		)->makePartial();
 	}
@@ -311,19 +322,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
@@ -412,19 +425,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
@@ -526,19 +541,21 @@ final class Block_Editor_Test extends TestCase {
 			->expects( 'get_rewrite_republish_permalink' )
 			->andReturn( $rewrite_and_republish_link );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link' )
 			->andReturn( $show_links );
 
-		$utils
-			->expects( 'get_option' )
+		$this->plugin_options
+			->expects( 'get' )
+			->with( 'duplicate_post_show_link_in' )
 			->andReturn( $show_links_in );
 
 		$this->instance
 			->expects( 'get_original_post_edit_url' )
 			->andReturn( $original_edit_url );
 
-		Monkey\Functions\expect( '\get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 

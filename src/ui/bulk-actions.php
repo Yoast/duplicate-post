@@ -3,7 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the bulk actions menu.
@@ -18,12 +18,21 @@ class Bulk_Actions {
 	protected $permissions_helper;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Permissions_Helper $permissions_helper The permissions helper.
+	 * @param Plugin_Options     $plugin_options     The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
+	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
 		$this->permissions_helper = $permissions_helper;
+		$this->plugin_options     = $plugin_options;
 	}
 
 	/**
@@ -32,7 +41,7 @@ class Bulk_Actions {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'bulkactions' ) === 0 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'bulkactions' ) === 0 ) {
 			return;
 		}
 
@@ -65,12 +74,12 @@ class Bulk_Actions {
 	public function register_bulk_action( $bulk_actions ) {
 		$is_draft_or_trash = isset( $_REQUEST['post_status'] ) && \in_array( $_REQUEST['post_status'], [ 'draft', 'trash' ], true );
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link', 'clone' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'clone' ) === 1 ) {
 			$bulk_actions['duplicate_post_bulk_clone'] = \esc_html__( 'Clone', 'duplicate-post' );
 		}
 
 		if ( ! $is_draft_or_trash
-			&& (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
+			&& (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
 		) {
 			$bulk_actions['duplicate_post_bulk_rewrite_republish'] = \esc_html__( 'Rewrite & Republish', 'duplicate-post' );
 		}

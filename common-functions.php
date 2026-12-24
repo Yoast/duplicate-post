@@ -6,8 +6,9 @@
  * @since   2.0
  */
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\UI\Link_Builder;
+use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Service_Provider;
+use Yoast\WP\Duplicate_Post\UI\Template_Tags;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -17,14 +18,7 @@ use Yoast\WP\Duplicate_Post\Utils;
  * @return bool
  */
 function duplicate_post_is_post_type_enabled( $post_type ) {
-	$duplicate_post_types_enabled = get_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
-	if ( ! is_array( $duplicate_post_types_enabled ) ) {
-		$duplicate_post_types_enabled = [ $duplicate_post_types_enabled ];
-	}
-
-	/** This filter is documented in src/permissions-helper.php */
-	$duplicate_post_types_enabled = apply_filters( 'duplicate_post_enabled_post_types', $duplicate_post_types_enabled );
-	return in_array( $post_type, $duplicate_post_types_enabled, true );
+	return Service_Provider::get_container()->get( Post_Duplicator::class )->is_post_type_enabled( $post_type );
 }
 
 /**
@@ -36,24 +30,7 @@ function duplicate_post_is_post_type_enabled( $post_type ) {
  * @return string
  */
 function duplicate_post_get_clone_post_link( $id = 0, $context = 'display', $draft = true ) {
-	$post = get_post( $id );
-	if ( ! $post ) {
-		return '';
-	}
-
-	$link_builder       = new Link_Builder();
-	$permissions_helper = new Permissions_Helper();
-
-	if ( ! $permissions_helper->should_links_be_displayed( $post ) ) {
-		return '';
-	}
-
-	if ( $draft ) {
-		return $link_builder->build_new_draft_link( $post, $context );
-	}
-	else {
-		return $link_builder->build_clone_link( $post, $context );
-	}
+	return Service_Provider::get_container()->get( Template_Tags::class )->get_clone_post_link( $id, $context, $draft );
 }
 
 /**
@@ -67,28 +44,7 @@ function duplicate_post_get_clone_post_link( $id = 0, $context = 'display', $dra
  * @return void
  */
 function duplicate_post_clone_post_link( $link = null, $before = '', $after = '', $id = 0 ) {
-	$post = get_post( $id );
-	if ( ! $post ) {
-		return;
-	}
-
-	$url = duplicate_post_get_clone_post_link( $post->ID );
-	if ( ! $url ) {
-		return;
-	}
-
-	$link ??= __( 'Copy to a new draft', 'duplicate-post' );
-	$link   = '<a class="post-clone-link" href="' . esc_url( $url ) . '">' . esc_html( $link ) . '</a>';
-
-	/**
-	 * Filter on the clone link HTML.
-	 *
-	 * @param string $link The full HTML tag of the link.
-	 * @param int    $ID   The ID of the post.
-	 *
-	 * @return string
-	 */
-	echo $before . apply_filters( 'duplicate_post_clone_post_link', $link, $post->ID ) . $after; // phpcs:ignore WordPress.Security.EscapeOutput
+	Service_Provider::get_container()->get( Template_Tags::class )->clone_post_link( $link, $before, $after, $id );
 }
 
 /**
