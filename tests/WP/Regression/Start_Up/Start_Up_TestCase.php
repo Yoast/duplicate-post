@@ -168,6 +168,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'before_delete_post', 10 ],
 			[ 'display_post_states', 10 ],
 			[ 'duplicate_post_after_rewriting', 10 ],
+			[ 'duplicate_post_copy_options', 1 ],
 			[ 'elementor/editor/after_enqueue_styles', 10 ],
 			[ 'elementor/editor/before_enqueue_scripts', 9 ],
 			[ 'enqueue_block_editor_assets', 10 ],

@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Handlers;
 
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -20,13 +20,6 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @var Save_Post_Handler
 	 */
 	private $instance;
-
-	/**
-	 * Instance of the Permissions_Helper class.
-	 *
-	 * @var Permissions_Helper
-	 */
-	private $permissions_helper;
 
 	/**
 	 * Administrator user ID.
@@ -50,8 +43,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	public function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = new Permissions_Helper();
-		$this->instance           = new Save_Post_Handler( $this->permissions_helper, new Plugin_Options() );
+		$this->instance = new Save_Post_Handler( new Rewrite_Copies(), new Plugin_Options() );
 
 		// Create test users.
 		$this->admin_user_id      = $this->factory->user->create( [ 'role' => 'administrator' ] );

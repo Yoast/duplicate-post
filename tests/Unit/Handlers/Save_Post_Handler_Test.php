@@ -6,8 +6,8 @@ use Brain\Monkey\Functions;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -18,11 +18,11 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Save_Post_Handler_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The instance.
@@ -48,9 +48,9 @@ final class Save_Post_Handler_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
 
-		$this->instance = new Save_Post_Handler( $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Save_Post_Handler( $this->rewrite_copies, $this->plugin_options );
 	}
 
 	/**
@@ -73,8 +73,8 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 	}
 
@@ -193,7 +193,7 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( null );
 
-		$this->permissions_helper->shouldNotReceive( 'is_rewrite_and_republish_copy' );
+		$this->rewrite_copies->shouldNotReceive( 'is_copy' );
 		Functions\expect( 'delete_post_meta' )->never();
 
 		$this->instance->delete_on_save_post( 123 );
@@ -218,8 +218,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->shouldReceive( 'is_copy' )
 			->with( $post )
 			->andReturn( true );
 
@@ -247,8 +247,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->shouldReceive( 'is_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -279,8 +279,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->shouldReceive( 'is_copy' )
 			->with( $post )
 			->andReturn( false );
 

@@ -156,6 +156,103 @@ final class WPML_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the translation of a page is copied along when its child pages are copied along too, and that each
+	 * copied child is under the copy of its own parent.
+	 *
+	 * @dataProvider provide_the_setting_for_child_pages
+	 *
+	 * @param array<string, mixed> $settings The settings that were changed before the request.
+	 *
+	 * @return void
+	 */
+	public function test_translation_of_a_page_with_a_child_is_copied_along( array $settings ) {
+		$this->assertSame( $settings['duplicate_post_copychildren'], \get_option( 'duplicate_post_copychildren' ) );
+
+		$wpml          = $this->get_wpml();
+		$english       = $this->create_post( 'The English text', 'page' );
+		$italian       = $this->create_post( 'The Italian text', 'page' );
+		$english_child = $this->create_post( 'The English child', 'page', $english->ID );
+		$italian_child = $this->create_post( 'The Italian child', 'page', $italian->ID );
+		$wpml->make_translation_of( $italian->ID, $english->ID, 'it' );
+		$wpml->make_translation_of( $italian_child->ID, $english_child->ID, 'it' );
+
+		$posts_before    = \array_keys( $wpml->posts );
+		$english_copy_id = $this->copy_post( $english );
+
+		$parents  = [];
+		$copy_ids = [];
+		foreach ( \array_diff( \array_keys( $wpml->posts ), $posts_before ) as $copy_id ) {
+			$copy                          = \get_post( $copy_id );
+			$parents[ $copy->post_title ]  = ( $copy->post_parent === 0 ) ? '' : \get_post( $copy->post_parent )->post_title;
+			$copy_ids[ $copy->post_title ] = $copy_id;
+		}
+
+		\ksort( $parents, \SORT_STRING );
+
+		$this->assertSame(
+			[
+				'The English child' => 'The English text',
+				'The English text'  => '',
+				'The Italian child' => 'The Italian text',
+				'The Italian text'  => '',
+			],
+			$parents,
+		);
+		$this->assertSame( $english_copy_id, $copy_ids['The English text'] );
+		$this->assertSame( $english_copy_id, \get_post( $copy_ids['The English child'] )->post_parent );
+		$this->assertSame( $copy_ids['The Italian text'], \get_post( $copy_ids['The Italian child'] )->post_parent );
+		$this->assertSame(
+			[
+				'group'           => $wpml->get_element_trid( $english_copy_id ),
+				'language'        => 'it',
+				'type'            => 'post_page',
+				'source_language' => 'en',
+			],
+			$wpml->posts[ $copy_ids['The Italian text'] ],
+		);
+	}
+
+	/**
+	 * Provides the setting that copies the child pages along.
+	 *
+	 * @return array<string, array{0: array<string, mixed>}>
+	 */
+	public static function provide_the_setting_for_child_pages() {
+		return [
+			'"Children" is ticked' => [ [ 'duplicate_post_copychildren' => '1' ] ],
+		];
+	}
+
+	/**
+	 * Tests that the translations are copied along for the first post that is copied during a request, and not for a later one.
+	 *
+	 * @return void
+	 */
+	public function test_translations_are_copied_along_for_the_first_copy_of_a_request_only() {
+		$wpml          = $this->get_wpml();
+		$english       = $this->create_post( 'The English text', 'post' );
+		$italian       = $this->create_post( 'The Italian text', 'post' );
+		$other_english = $this->create_post( 'The other English text', 'post' );
+		$other_italian = $this->create_post( 'The other Italian text', 'post' );
+		$wpml->make_translation_of( $italian->ID, $english->ID, 'it' );
+		$wpml->make_translation_of( $other_italian->ID, $other_english->ID, 'it' );
+
+		$posts_before = \array_keys( $wpml->posts );
+
+		$this->copy_post( $english );
+		$this->copy_post( $other_english );
+
+		$titles = [];
+		foreach ( \array_diff( \array_keys( $wpml->posts ), $posts_before ) as $copy_id ) {
+			$titles[] = \get_post( $copy_id )->post_title;
+		}
+
+		\sort( $titles, \SORT_STRING );
+
+		$this->assertSame( [ 'The English text', 'The Italian text', 'The other English text' ], $titles );
+	}
+
+	/**
 	 * Tests that only the post itself is copied when there is no translation to copy along.
 	 *
 	 * For a post that WPML does not know, the texts of a page builder are not asked for at the end of the request.
@@ -317,14 +414,16 @@ final class WPML_Test extends Separate_Request_TestCase {
 	 *
 	 * @param string $title     The title.
 	 * @param string $post_type The post type.
+	 * @param int    $parent_id The parent, for a child page.
 	 *
 	 * @return WP_Post
 	 */
-	private function create_post( $title, $post_type ) {
+	private function create_post( $title, $post_type, $parent_id = 0 ) {
 		$post = self::factory()->post->create_and_get(
 			[
-				'post_title' => $title,
-				'post_type'  => $post_type,
+				'post_title'  => $title,
+				'post_type'   => $post_type,
+				'post_parent' => $parent_id,
 			],
 		);
 

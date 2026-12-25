@@ -3,7 +3,6 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -14,13 +13,6 @@ use Yoast\WP\Duplicate_Post\Utils;
  * @since 4.0
  */
 class Check_Changes_Handler {
-
-	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
 
 	/**
 	 * Holds the current post object.
@@ -35,15 +27,6 @@ class Check_Changes_Handler {
 	 * @var WP_Post
 	 */
 	private $original;
-
-	/**
-	 * Initializes the class.
-	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
-	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
-		$this->permissions_helper = $permissions_helper;
-	}
 
 	/**
 	 * Adds hooks to integrate with WordPress.
