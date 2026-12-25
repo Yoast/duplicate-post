@@ -6,6 +6,8 @@ namespace Yoast\WP\Duplicate_Post;
  * Duplicate Post class to migrate revisions from the Rewrite & Republish copy to the original post.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Revisions_Migrator {
 

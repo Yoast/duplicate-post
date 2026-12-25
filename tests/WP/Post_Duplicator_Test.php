@@ -34,10 +34,10 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests whether the admin page is generated correctly.
 	 *
 	 * @covers ::create_duplicate
-	 * @covers ::get_default_options
-	 * @covers ::generate_copy_title
-	 * @covers ::generate_copy_status
-	 * @covers ::generate_copy_author
+	 * @covers ::get_default_copy_options
+	 * @covers ::get_copy_title
+	 * @covers ::get_copy_status
+	 * @covers ::get_copy_author
 	 * @covers ::set_modified
 	 *
 	 * @return void

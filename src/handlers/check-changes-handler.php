@@ -11,6 +11,8 @@ use Yoast\WP\Duplicate_Post\Utils;
  * Represents the handler for checking the changes between a copy and the original post.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Check_Changes_Handler {
 

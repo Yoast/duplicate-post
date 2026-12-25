@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\Plugin_Options;
  * Options class.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options {
 
@@ -33,7 +35,7 @@ class Options {
 	 * @return void
 	 */
 	public function register_settings() {
-		foreach ( \array_keys( $this->get_options() ) as $option ) {
+		foreach ( \array_keys( $this->get_all_options() ) as $option ) {
 			\register_setting( 'duplicate_post_group', $option );
 		}
 	}
@@ -49,7 +51,7 @@ class Options {
 	 * @return array The options for the specified tab.
 	 */
 	public function get_options_for_tab( $tab, $fieldset = '' ) {
-		$options = $this->get_options();
+		$options = $this->get_all_options();
 
 		$options = \array_filter(
 			$options,
@@ -83,7 +85,7 @@ class Options {
 	 * @return array The option. Empty array if it does not exist.
 	 */
 	public function get_option( $name ) {
-		$options = $this->get_options();
+		$options = $this->get_all_options();
 
 		return \array_key_exists( $name, $options ) ? [ $name => $options[ $name ] ] : [];
 	}
@@ -91,11 +93,9 @@ class Options {
 	/**
 	 * Gets the list of registered options.
 	 *
-	 * @codeCoverageIgnore
-	 *
-	 * @return array The options.
+	 * @return array<string, array<string, string|int|array<string|array<string, string|int>>>> The options.
 	 */
-	public function get_options() {
+	private function get_all_options() {
 		return [
 			'duplicate_post_copytitle'                    => [
 				'tab'      => 'what-to-copy',
@@ -237,15 +237,15 @@ class Options {
 			],
 			'duplicate_post_taxonomies_blacklist'         => [
 				'tab'      => 'what-to-copy',
-				'callback' => 'generate_taxonomy_exclusion_list',
+				'callback' => 'list_taxonomies_to_exclude',
 			],
 			'duplicate_post_roles'                        => [
 				'tab'      => 'permissions',
-				'callback' => 'generate_roles_permission_list',
+				'callback' => 'list_roles',
 			],
 			'duplicate_post_types_enabled'                => [
 				'tab'      => 'permissions',
-				'callback' => 'generate_post_types_list',
+				'callback' => 'list_post_types',
 			],
 			'duplicate_post_show_original_meta_box'       => [
 				'tab'         => 'display',
@@ -328,5 +328,21 @@ class Options {
 				],
 			],
 		];
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Gets the list of registered options.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return array<string, array<string, string|int|array<string|array<string, string|int>>>> The options.
+	 */
+	public function get_options() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_all_options();
 	}
 }

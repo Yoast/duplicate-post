@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 
 /**
  * Duplicate Post class to watch if the current post has a Rewrite & Republish copy.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Copied_Post_Watcher {
 
@@ -53,7 +55,7 @@ class Copied_Post_Watcher {
 	 *
 	 * @return string The translated text for the notice.
 	 */
-	public function get_notice_text( $post ) {
+	private function build_notice_text( $post ) {
 		$copy = $this->rewrite_copies->get_copy( $post );
 
 		if ( $copy && $copy->post_status === 'trash' ) {
@@ -122,7 +124,7 @@ class Copied_Post_Watcher {
 
 		if ( $this->rewrite_copies->has_copy( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
-				. \wp_kses( $this->get_notice_text( $post ), [ 'a' => [ 'href' => [] ] ] )
+				. \wp_kses( $this->build_notice_text( $post ), [ 'a' => [ 'href' => [] ] ] )
 				. '</p></div>';
 		}
 	}
@@ -142,7 +144,7 @@ class Copied_Post_Watcher {
 		if ( $this->rewrite_copies->has_copy( $post ) ) {
 
 			$notice = [
-				'text'          => $this->get_notice_text( $post ),
+				'text'          => $this->build_notice_text( $post ),
 				'status'        => 'warning',
 				'isDismissible' => true,
 				'isHTML'        => true,
@@ -154,5 +156,23 @@ class Copied_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The current post object.
+	 *
+	 * @return string The translated text for the notice.
+	 */
+	public function get_notice_text( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text( $post );
 	}
 }

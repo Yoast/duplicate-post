@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 /**
  * Adds the links of the plugin to its entry in the Plugins list.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Plugin_Links {
 

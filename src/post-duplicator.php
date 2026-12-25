@@ -9,6 +9,8 @@ use WP_Post;
  * Duplicate Post class to create copies.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Post_Duplicator {
 
@@ -40,7 +42,7 @@ class Post_Duplicator {
 	 *
 	 * @return array<string, bool|int|string|array|null> The default options values.
 	 */
-	public function get_default_options() {
+	private function get_default_copy_options() {
 		return [
 			'copy_title'             => true,
 			'copy_date'              => false,
@@ -76,17 +78,17 @@ class Post_Duplicator {
 	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
 	 */
 	public function create_duplicate( WP_Post $post, array $options = [] ) {
-		$defaults = $this->get_default_options();
+		$defaults = $this->get_default_copy_options();
 		$options  = \wp_parse_args( $options, $defaults );
 
 		$title           = '';
 		$new_post_status = $post->post_status;
 		if ( $post->post_type !== 'attachment' ) {
-			$title           = $this->generate_copy_title( $post, $options );
-			$new_post_status = $this->generate_copy_status( $post, $options );
+			$title           = $this->get_copy_title( $post, $options );
+			$new_post_status = $this->get_copy_status( $post, $options );
 		}
 
-		$new_post_author_id = $this->generate_copy_author( $post, $options );
+		$new_post_author_id = $this->get_copy_author( $post, $options );
 
 		$menu_order = 0;
 		if ( $options['copy_menu_order'] ) {
@@ -182,7 +184,7 @@ class Post_Duplicator {
 			'copy_menu_order' => true,
 			'use_filters'     => false,
 		];
-		$defaults = $this->get_default_options();
+		$defaults = $this->get_default_copy_options();
 		$options  = \wp_parse_args( $options, $defaults );
 
 		$new_post_id = $this->create_duplicate( $post, $options );
@@ -674,12 +676,12 @@ class Post_Duplicator {
 	/**
 	 * Generates and returns the title for the copy.
 	 *
-	 * @param WP_Post $post    The original post object.
-	 * @param array   $options The options array.
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
 	 *
 	 * @return string The calculated title for the copy.
 	 */
-	public function generate_copy_title( WP_Post $post, array $options ) {
+	private function get_copy_title( WP_Post $post, array $options ) {
 		$prefix = \sanitize_text_field( $options['title_prefix'] );
 		$suffix = \sanitize_text_field( $options['title_suffix'] );
 
@@ -689,12 +691,12 @@ class Post_Duplicator {
 	/**
 	 * Generates and returns the status for the copy.
 	 *
-	 * @param WP_Post $post    The original post object.
-	 * @param array   $options The options array.
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
 	 *
 	 * @return string The calculated status for the copy.
 	 */
-	public function generate_copy_status( WP_Post $post, array $options ) {
+	private function get_copy_status( WP_Post $post, array $options ) {
 		$new_post_status = 'draft';
 
 		if ( $options['copy_status'] ) {
@@ -707,12 +709,12 @@ class Post_Duplicator {
 	/**
 	 * Generates and returns the author ID for the copy.
 	 *
-	 * @param WP_Post $post    The original post object.
-	 * @param array   $options The options array.
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
 	 *
 	 * @return int|string The calculated author ID for the copy.
 	 */
-	public function generate_copy_author( WP_Post $post, array $options ) {
+	private function get_copy_author( WP_Post $post, array $options ) {
 		$new_post_author = \wp_get_current_user();
 
 		return $this->get_copy_author_id( $post, $new_post_author->ID, $options['copy_author'] );
@@ -1009,5 +1011,72 @@ class Post_Duplicator {
 				\add_post_meta( $new_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
 			}
 		}
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Returns an array with the default option values.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return array<string, bool|int|string|array|null> The default options values.
+	 */
+	public function get_default_options() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_default_copy_options();
+	}
+
+	/**
+	 * Generates and returns the title for the copy.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
+	 *
+	 * @return string The calculated title for the copy.
+	 */
+	public function generate_copy_title( WP_Post $post, array $options ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_copy_title( $post, $options );
+	}
+
+	/**
+	 * Generates and returns the status for the copy.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
+	 *
+	 * @return string The calculated status for the copy.
+	 */
+	public function generate_copy_status( WP_Post $post, array $options ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_copy_status( $post, $options );
+	}
+
+	/**
+	 * Generates and returns the author ID for the copy.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post                                   $post    The original post object.
+	 * @param array<string, bool|int|string|array|null> $options The options array.
+	 *
+	 * @return int|string The calculated author ID for the copy.
+	 */
+	public function generate_copy_author( WP_Post $post, array $options ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_copy_author( $post, $options );
 	}
 }

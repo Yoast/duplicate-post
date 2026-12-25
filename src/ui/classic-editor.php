@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to manage the classic editor UI.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Classic_Editor {
 
@@ -239,11 +241,11 @@ class Classic_Editor {
 		}
 
 		if ( $text === 'Publish'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 				return \__( 'Republish', 'duplicate-post' );
 		}
 		elseif ( $text === 'Publish on: %s'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 			/* translators: %s: Date on which the post is to be republished. */
 			return \__( 'Republish on: %s', 'duplicate-post' );
 		}
@@ -267,7 +269,7 @@ class Classic_Editor {
 		}
 
 		if ( $text === 'Schedule'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 			return \__( 'Schedule republish', 'duplicate-post' );
 		}
 
@@ -283,7 +285,7 @@ class Classic_Editor {
 	 */
 	public function change_scheduled_notice_classic_editor( $messages ) {
 		$post = \get_post();
-		if ( ! $this->should_change_rewrite_republish_copy( $post ) ) {
+		if ( ! $this->is_editing_rewrite_copy( $post ) ) {
 			return $messages;
 		}
 
@@ -327,7 +329,7 @@ class Classic_Editor {
 	 *
 	 * @return bool True if the Rewrite & Republish copies should be used.
 	 */
-	public function should_change_rewrite_republish_copy( $post ) {
+	private function is_editing_rewrite_copy( $post ) {
 		global $pagenow;
 		if ( ! \in_array( $pagenow, [ 'post.php', 'post-new.php' ], true ) ) {
 			return false;
@@ -375,5 +377,23 @@ class Classic_Editor {
 		}
 
 		return $html;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Determines if the Rewrite & Republish copies for the post should be used.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The current post object.
+	 *
+	 * @return bool True if the Rewrite & Republish copies should be used.
+	 */
+	public function should_change_rewrite_republish_copy( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_editing_rewrite_copy( $post );
 	}
 }
