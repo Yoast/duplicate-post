@@ -63,7 +63,7 @@ function duplicate_post_admin_init() {
 
 	Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 
-	add_filter( 'plugin_row_meta', 'duplicate_post_add_plugin_links', 10, 2 );
+	Service_Provider::get_container()->get( Plugin_Links::class )->register_hooks();
 }
 
 /**

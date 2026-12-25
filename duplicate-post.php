@@ -78,8 +78,6 @@ function __duplicate_post_main() {
 }
 // phpcs:enable
 
-add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'duplicate_post_plugin_actions', 10 );
-
 /**
  * Adds 'Settings' link to plugin entry in the Plugins list.
  *

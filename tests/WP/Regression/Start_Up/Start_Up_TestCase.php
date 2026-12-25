@@ -124,8 +124,6 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'duplicate_post_after_duplicated', 10, 'duplicate_post_copy_post_meta_info' ],
 			[ 'duplicate_post_after_duplicated', 50, 'duplicate_post_copy_post_taxonomies' ],
 			[ 'duplicate_post_excludelist_filter', 10, 'duplicate_post_jetpack_add_to_excludelist' ],
-			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10, 'duplicate_post_plugin_actions' ],
-			[ 'plugin_row_meta', 10, 'duplicate_post_add_plugin_links' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
 
@@ -180,6 +178,8 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
+			[ 'plugin_row_meta', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
 			[ 'post_updated_messages', 10 ],
 			[ 'removable_query_args', 10 ],
