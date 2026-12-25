@@ -120,14 +120,28 @@ class Plugin_Upgrade {
 	}
 
 	/**
-	 * Determines if a role is allowed to copy posts and not allowed to edit the posts of other users.
+	 * Determines if a role is allowed to copy posts and not allowed to edit the posts of other users,
+	 * for at least one of the post types that the plugin works on.
 	 *
 	 * @return bool Whether the site has such a role.
 	 */
 	private function has_role_that_copies_without_editing() {
+		$capabilities = [];
+		foreach ( (array) $this->plugin_options->get( 'duplicate_post_types_enabled' ) as $post_type ) {
+			$post_type_object = \get_post_type_object( $post_type );
+			if ( $post_type_object !== null ) {
+				$capabilities[] = $post_type_object->cap->edit_others_posts;
+			}
+		}
+
 		foreach ( \wp_roles()->roles as $role ) {
-			if ( ! empty( $role['capabilities']['copy_posts'] ) && empty( $role['capabilities']['edit_others_posts'] ) ) {
-				return true;
+			if ( empty( $role['capabilities']['copy_posts'] ) ) {
+				continue;
+			}
+			foreach ( $capabilities as $capability ) {
+				if ( empty( $role['capabilities'][ $capability ] ) ) {
+					return true;
+				}
 			}
 		}
 

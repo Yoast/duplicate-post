@@ -61,6 +61,18 @@ final class Plugin_Upgrade_Test extends TestCase {
 			},
 		);
 
+		Monkey\Functions\when( 'get_post_type_object' )->alias(
+			static function ( $post_type ) {
+				$capabilities = [
+					'post' => 'edit_others_posts',
+					'page' => 'edit_others_pages',
+					'book' => 'edit_others_books',
+				];
+
+				return isset( $capabilities[ $post_type ] ) ? (object) [ 'cap' => (object) [ 'edit_others_posts' => $capabilities[ $post_type ] ] ] : null;
+			},
+		);
+
 		Monkey\Functions\when( 'get_option' )->alias(
 			function ( $name, $default_value = false ) {
 				return ( $this->options[ $name ] ?? $default_value );
@@ -300,15 +312,19 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 *
 	 * @dataProvider provide_updates_for_the_permissions_notice
 	 *
-	 * @param string|null               $installed_version The version in the database. Null on a new install.
-	 * @param array<string, bool>|array $author_rights     The capabilities of the role Author.
-	 * @param bool                      $expected          Whether the update asks for the notice.
+	 * @param string|null               $installed_version  The version in the database. Null on a new install.
+	 * @param array<string, bool>|array $author_rights      The capabilities of the role Author.
+	 * @param bool                      $expected           Whether the update asks for the notice.
+	 * @param array<int, string>|null   $enabled_post_types The post types that the plugin works on. Null for the setting at install.
 	 *
 	 * @return void
 	 */
-	public function test_upgrade_asks_for_the_permissions_notice( $installed_version, $author_rights, $expected ) {
+	public function test_upgrade_asks_for_the_permissions_notice( $installed_version, $author_rights, $expected, $enabled_post_types = null ) {
 		if ( $installed_version !== null ) {
 			$this->options['duplicate_post_version'] = $installed_version;
+		}
+		if ( $enabled_post_types !== null ) {
+			$this->options['duplicate_post_types_enabled'] = $enabled_post_types;
 		}
 
 		$this->roles = [
@@ -317,6 +333,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 				'capabilities' => [
 					'copy_posts'        => true,
 					'edit_others_posts' => true,
+					'edit_others_pages' => true,
+					'edit_others_books' => true,
 				],
 			],
 			'author' => [
@@ -348,17 +366,61 @@ final class Plugin_Upgrade_Test extends TestCase {
 				[
 					'copy_posts'        => true,
 					'edit_others_posts' => false,
+					'edit_others_pages' => true,
 				],
 				true,
 			],
 			'an Author is not allowed to copy'          => [ '4.7', [ 'edit_posts' => true ], false ],
-			'an Author is allowed to edit all posts'    => [
+			'an Author is allowed to edit all posts and pages' => [
+				'4.7',
+				[
+					'copy_posts'        => true,
+					'edit_others_posts' => true,
+					'edit_others_pages' => true,
+				],
+				false,
+			],
+			'an Author is allowed to edit all posts and not all pages' => [
+				'4.7',
+				[
+					'copy_posts'        => true,
+					'edit_others_posts' => true,
+				],
+				true,
+			],
+			'an Author is not allowed to edit all pages, and the plugin does not work on pages' => [
 				'4.7',
 				[
 					'copy_posts'        => true,
 					'edit_others_posts' => true,
 				],
 				false,
+				[ 'post' ],
+			],
+			'an Author is not allowed to edit all posts of a custom type' => [
+				'4.7',
+				[
+					'copy_posts'        => true,
+					'edit_others_posts' => true,
+					'edit_others_pages' => true,
+				],
+				true,
+				[ 'post', 'book' ],
+			],
+			'a post type that does not exist comes before one that the Author is not allowed to edit' => [
+				'4.7',
+				[ 'copy_posts' => true ],
+				true,
+				[ 'gone', 'post' ],
+			],
+			'the plugin works on a post type that does not exist' => [
+				'4.7',
+				[
+					'copy_posts'        => true,
+					'edit_others_posts' => true,
+				],
+				false,
+				[ 'post', 'gone' ],
 			],
 			'the site had the change before the update' => [ '4.8', [ 'copy_posts' => true ], false ],
 			'a new install'                             => [ null, [ 'copy_posts' => true ], false ],
