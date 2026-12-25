@@ -3,7 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -551,7 +553,7 @@ final class Copy_Steps_Test extends TestCase {
 	 */
 	private function attach_the_deprecated_functions() {
 		\set_current_screen( 'edit.php' );
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 	}
 
 	/**
