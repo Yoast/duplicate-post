@@ -45,7 +45,7 @@ class Check_Changes_Handler {
 	 * @return void
 	 */
 	public function check_changes_action_handler() {
-		global $wp_version;
+		global $title, $wp_version;
 
 		if ( ! ( isset( $_GET['post'] ) || isset( $_POST['post'] )
 			|| ( isset( $_REQUEST['action'] ) && $_REQUEST['action'] === 'duplicate_post_check_changes' ) ) ) {
@@ -85,6 +85,13 @@ class Check_Changes_Handler {
 			return;
 		}
 		$post_edit_link = \get_edit_post_link( $this->post->ID );
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The WordPress header expects $title to be set.
+		$title = \sprintf(
+			/* translators: %s: original item link (to view or edit) or title. */
+			\__( 'Compare changes of duplicated post with the original (&#8220;%s&#8221;)', 'duplicate-post' ),
+			\_draft_or_post_title( $this->original ),
+		);
 
 		$this->require_wordpress_header();
 		?>

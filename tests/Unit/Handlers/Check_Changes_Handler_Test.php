@@ -93,7 +93,18 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->with( $original )
 			->andReturn( $original_link );
 
-		$this->instance->expects( 'require_wordpress_header' );
+		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
+			->with( $original )
+			->andReturn( 'Unchanged Title' );
+
+		$title_at_header = null;
+		$this->instance->expects( 'require_wordpress_header' )
+			->andReturnUsing(
+				static function () use ( &$title_at_header ) {
+					$title_at_header = ( $GLOBALS['title'] ?? null );
+				},
+			);
 
 		Monkey\Functions\expect( '\get_post' )
 			->with( $post, \ARRAY_A );
@@ -129,8 +140,14 @@ final class Check_Changes_Handler_Test extends TestCase {
 		);
 		$this->instance->check_changes_action_handler();
 
+		$this->assertSame(
+			'Compare changes of duplicated post with the original (&#8220;Unchanged Title&#8221;)',
+			$title_at_header,
+			'The title of the screen is not set before the WordPress header is loaded.',
+		);
+
 		// Clean up after the test.
-		unset( $_GET['post'], $_REQUEST['action'], $GLOBALS['wp_version'] );
+		unset( $_GET['post'], $_REQUEST['action'], $GLOBALS['wp_version'], $GLOBALS['title'] );
 	}
 
 	/**
