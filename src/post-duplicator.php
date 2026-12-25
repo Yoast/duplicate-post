@@ -196,6 +196,7 @@ class Post_Duplicator {
 			'copy_content'    => true,
 			'copy_excerpt'    => true,
 			'copy_author'     => true,
+			'copy_password'   => true,
 			'copy_menu_order' => true,
 			'use_filters'     => false,
 		];
