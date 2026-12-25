@@ -157,7 +157,7 @@ class Service_Provider {
 
 		Options::class                  => [ Plugin_Options::class ],
 		Options_Inputs::class           => [],
-		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class ],
+		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class, Post_Types::class ],
 		Options_Page::class             => [
 			Options::class,
 			Options_Form_Generator::class,

@@ -4,7 +4,7 @@ namespace Yoast\WP\Duplicate_Post\Admin;
 
 use WP_Taxonomy;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Class Options_Form_Generator.
@@ -28,14 +28,23 @@ class Options_Form_Generator {
 	protected $plugin_options;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
+
+	/**
 	 * Options_Form_Generator constructor.
 	 *
 	 * @param Options_Inputs $inputs         The Options_Inputs instance.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
 	 */
-	public function __construct( Options_Inputs $inputs, Plugin_Options $plugin_options ) {
+	public function __construct( Options_Inputs $inputs, Plugin_Options $plugin_options, Post_Types $post_types ) {
 		$this->options_inputs = $inputs;
 		$this->plugin_options = $plugin_options;
+		$this->post_types     = $post_types;
 	}
 
 	/**
@@ -211,7 +220,7 @@ class Options_Form_Generator {
 
 		$output = '';
 
-		foreach ( Utils::get_roles() as $name => $display_name ) {
+		foreach ( \wp_roles()->get_names() as $name => $display_name ) {
 			$role = \get_role( $name );
 
 			if ( \count( \array_intersect_key( $role->capabilities, $edit_capabilities ) ) > 0 ) {
@@ -329,7 +338,7 @@ class Options_Form_Generator {
 			'wp_block',
 		];
 
-		if ( Utils::is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
+		if ( $this->post_types->is_woocommerce_active() ) {
 			$hidden_post_types[] = 'product';
 		}
 
