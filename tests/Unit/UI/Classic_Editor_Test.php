@@ -75,16 +75,84 @@ final class Classic_Editor_Test extends TestCase {
 		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
 		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
 
-		$this->instance = Mockery::mock(
-			Classic_Editor::class,
-			[
-				$this->link_builder,
-				$this->rewrite_copies,
-				$this->edit_screen,
-				$this->asset_manager,
-				$this->plugin_options,
-			],
-		)->makePartial();
+		$this->instance = new Classic_Editor(
+			$this->link_builder,
+			$this->rewrite_copies,
+			$this->edit_screen,
+			$this->asset_manager,
+			$this->plugin_options,
+		);
+	}
+
+	/**
+	 * Removes the global that the tests set.
+	 *
+	 * @return void
+	 */
+	protected function tear_down() {
+		unset( $GLOBALS['pagenow'] );
+
+		parent::tear_down();
+	}
+
+	/**
+	 * Stubs the post that is edited.
+	 *
+	 * Without changes it is a Rewrite & Republish copy on the edit screen.
+	 *
+	 * @param array<string, bool|string> $changes What is different from that.
+	 *
+	 * @return void
+	 */
+	private function stub_edited_post( array $changes = [] ) {
+		$state = ( $changes + [
+			'pagenow'  => 'post.php',
+			'has_post' => true,
+			'is_copy'  => true,
+		] );
+
+		$GLOBALS['pagenow'] = $state['pagenow'];
+
+		$post = null;
+		if ( $state['has_post'] ) {
+			$post            = Mockery::mock( WP_Post::class );
+			$post->post_type = 'post';
+		}
+
+		Monkey\Functions\when( '\get_post' )
+			->justReturn( $post );
+
+		$this->rewrite_copies
+			->allows( 'is_copy' )
+			->with( $post )
+			->andReturn( $state['is_copy'] );
+	}
+
+	/**
+	 * Provides the two screens of the editor.
+	 *
+	 * @return array<string, array<string>>
+	 */
+	public static function provide_editor_screens() {
+		return [
+			'the edit screen'     => [ 'post.php' ],
+			'the new post screen' => [ 'post-new.php' ],
+		];
+	}
+
+	/**
+	 * Provides the cases in which the texts of the editor stay as they are.
+	 *
+	 * Each case differs in one point from a Rewrite & Republish copy on the edit screen.
+	 *
+	 * @return array<string, array<array<string, bool|string>>>
+	 */
+	public static function provide_posts_with_unchanged_texts() {
+		return [
+			'another screen'                             => [ [ 'pagenow' => 'edit.php' ] ],
+			'no post'                                    => [ [ 'has_post' => false ] ],
+			'a post that is no Rewrite & Republish copy' => [ [ 'is_copy' => false ] ],
+		];
 	}
 
 	/**
@@ -563,282 +631,142 @@ final class Classic_Editor_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should be changed in the case of the date label.
+	 * Tests that the texts of the publish button are changed for a Rewrite & Republish copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 *
+	 * @dataProvider provide_editor_screens
+	 *
+	 * @param string $pagenow The screen.
 	 *
 	 * @return void
 	 */
-	public function test_should_change_republish_strings_date_label() {
+	public function test_change_republish_strings( $pagenow ) {
 		$this->stubTranslationFunctions();
+		$this->stub_edited_post( [ 'pagenow' => $pagenow ] );
 
-		$text   = 'Publish on: %s';
-		$domain = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->once()
-			->andReturn( $post );
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->once()
-			->andReturnTrue();
-
-		$this->assertSame( 'Republish on: %s', $this->instance->change_republish_strings_classic_editor( '', $text, $domain ) );
+		$this->assertSame( 'Republish', $this->instance->change_republish_strings_classic_editor( 'Publish', 'Publish', 'default' ) );
+		$this->assertSame( 'Republish on: %s', $this->instance->change_republish_strings_classic_editor( 'Publish on: %s', 'Publish on: %s', 'default' ) );
 	}
 
 	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should be changed.
+	 * Tests that the texts of the publish button stay as they are for another post and on another screen.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 *
+	 * @dataProvider provide_posts_with_unchanged_texts
+	 *
+	 * @param array<string, bool|string> $changes What is different from a Rewrite & Republish copy on the edit screen.
 	 *
 	 * @return void
 	 */
-	public function test_should_change_republish_strings() {
+	public function test_change_republish_strings_keeps_the_texts( $changes ) {
 		$this->stubTranslationFunctions();
+		$this->stub_edited_post( $changes );
 
-		$text   = 'Publish';
-		$domain = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->once()
-			->andReturn( $post );
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->once()
-			->andReturnTrue();
-
-		$this->assertSame( 'Republish', $this->instance->change_republish_strings_classic_editor( '', $text, $domain ) );
+		$this->assertSame( 'Publish', $this->instance->change_republish_strings_classic_editor( 'Publish', 'Publish', 'default' ) );
+		$this->assertSame( 'Publish on: %s', $this->instance->change_republish_strings_classic_editor( 'Publish on: %s', 'Publish on: %s', 'default' ) );
 	}
 
 	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed.
+	 * Tests that only the two texts of the publish button, from WordPress itself, are changed.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
 	 *
 	 * @return void
 	 */
-	public function test_should_not_change_republish_strings() {
-		$text        = 'Publish';
-		$translation = 'Publish';
-		$domain      = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->once()
-			->andReturn( $post );
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->once()
-			->andReturnFalse();
-
-		$this->assertSame( 'Publish', $this->instance->change_republish_strings_classic_editor( $translation, $text, $domain ) );
-	}
-
-	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed,
-	 * because the copy is not 'Publish'.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_republish_strings_other_text() {
-		$text        = 'Test';
-		$translation = 'Test';
-		$domain      = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->never();
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( 'Test', $this->instance->change_republish_strings_classic_editor( $translation, $text, $domain ) );
-	}
-
-	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed,
-	 * because the domain is not 'default'.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_republish_strings_other_domain() {
-		$text        = 'Publish';
-		$translation = 'Publish';
-		$domain      = 'other';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->never();
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( 'Publish', $this->instance->change_republish_strings_classic_editor( $translation, $text, $domain ) );
-	}
-
-	/**
-	 * Tests the change_schedule_strings_classic_editor function when the copy should be changed.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
-	 *
-	 * @return void
-	 */
-	public function test_should_change_schedule_strings() {
+	public function test_change_republish_strings_keeps_other_texts() {
 		$this->stubTranslationFunctions();
+		$this->stub_edited_post();
 
-		$text    = 'Schedule';
-		$context = 'post action/button label';
-		$domain  = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->once()
-			->andReturn( $post );
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->once()
-			->andReturnTrue();
-
-		$this->assertSame( 'Schedule republish', $this->instance->change_schedule_strings_classic_editor( '', $text, $context, $domain ) );
+		$this->assertSame( 'Test', $this->instance->change_republish_strings_classic_editor( 'Test', 'Test', 'default' ) );
+		$this->assertSame( 'Publish', $this->instance->change_republish_strings_classic_editor( 'Publish', 'Publish', 'other' ) );
 	}
 
 	/**
-	 * Tests the change_schedule_strings_classic_editor function when the copy should not be changed.
+	 * Tests that the text of the schedule button is changed for a Rewrite & Republish copy.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 *
+	 * @dataProvider provide_editor_screens
+	 *
+	 * @param string $pagenow The screen.
+	 *
+	 * @return void
+	 */
+	public function test_change_schedule_strings( $pagenow ) {
+		$this->stubTranslationFunctions();
+		$this->stub_edited_post( [ 'pagenow' => $pagenow ] );
+
+		$this->assertSame( 'Schedule republish', $this->instance->change_schedule_strings_classic_editor( 'Schedule', 'Schedule', 'post action/button label', 'default' ) );
+	}
+
+	/**
+	 * Tests that the text of the schedule button stays as it is for another post and on another screen.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 *
+	 * @dataProvider provide_posts_with_unchanged_texts
+	 *
+	 * @param array<string, bool|string> $changes What is different from a Rewrite & Republish copy on the edit screen.
+	 *
+	 * @return void
+	 */
+	public function test_change_schedule_strings_keeps_the_text( $changes ) {
+		$this->stubTranslationFunctions();
+		$this->stub_edited_post( $changes );
+
+		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( 'Schedule', 'Schedule', 'post action/button label', 'default' ) );
+	}
+
+	/**
+	 * Tests that only the text of the schedule button, from WordPress itself, is changed.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
 	 *
 	 * @return void
 	 */
-	public function test_should_not_change_schedule_strings() {
-		$text        = 'Schedule';
-		$translation = 'Schedule';
-		$context     = 'post action/button label';
-		$domain      = 'default';
+	public function test_change_schedule_strings_keeps_other_texts() {
+		$this->stubTranslationFunctions();
+		$this->stub_edited_post();
 
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->once()
-			->andReturn( $post );
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->once()
-			->andReturnFalse();
-
-		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( $translation, $text, $context, $domain ) );
+		$this->assertSame( 'Test', $this->instance->change_schedule_strings_classic_editor( 'Test', 'Test', 'post action/button label', 'default' ) );
+		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( 'Schedule', 'Schedule', 'post action/button label', 'other' ) );
+		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( 'Schedule', 'Schedule', 'other', 'default' ) );
 	}
 
 	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed,
-	 * because the copy is not 'Schedule'.
+	 * Tests that the notices stay as they are for another post and on another screen.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
 	 *
-	 * @return void
-	 */
-	public function test_should_not_change_schedule_strings_other_text() {
-		$text        = 'Test';
-		$translation = 'Test';
-		$context     = 'post action/button label';
-		$domain      = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->never();
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( 'Test', $this->instance->change_schedule_strings_classic_editor( $translation, $text, $context, $domain ) );
-	}
-
-	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed,
-	 * because the domain is not 'default'.
+	 * @dataProvider provide_posts_with_unchanged_texts
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
+	 * @param array<string, bool|string> $changes What is different from a Rewrite & Republish copy on the edit screen.
 	 *
 	 * @return void
 	 */
-	public function test_should_not_change_schedule_strings_other_domain() {
-		$text        = 'Schedule';
-		$translation = 'Schedule';
-		$context     = 'post action/button label';
-		$domain      = 'other';
+	public function test_change_scheduled_notice_keeps_the_notices( $changes ) {
+		$this->stub_edited_post( $changes );
 
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
+		$messages = [
+			'post' => [ 9 => 'Post scheduled.' ],
+			'page' => [ 9 => 'Page scheduled.' ],
+		];
 
-		Monkey\Functions\expect( '\get_post' )
-			->never();
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( $translation, $text, $context, $domain ) );
-	}
-
-	/**
-	 * Tests the change_republish_strings_classic_editor function when the copy should not be changed,
-	 * because the context is not 'default'.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_schedule_strings_other_context() {
-		$text        = 'Schedule';
-		$translation = 'Schedule';
-		$context     = 'other context';
-		$domain      = 'default';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		Monkey\Functions\expect( '\get_post' )
-			->never();
-
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( 'Schedule', $this->instance->change_schedule_strings_classic_editor( $translation, $text, $context, $domain ) );
+		$this->assertSame( $messages, $this->instance->change_scheduled_notice_classic_editor( $messages ) );
 	}
 
 	/**
 	 * Tests the change_scheduled_notice_classic_editor function when the copy should be changed for a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
 	 *
 	 * @return void
 	 */
@@ -919,7 +847,9 @@ final class Classic_Editor_Test extends TestCase {
 			->once()
 			->andReturn( $post );
 
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
+		$GLOBALS['pagenow'] = 'post.php';
+
+		$this->rewrite_copies->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -956,6 +886,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests the change_scheduled_notice_classic_editor function when the copy should be changed for a page.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
 	 *
 	 * @return void
 	 */
@@ -1036,7 +967,9 @@ final class Classic_Editor_Test extends TestCase {
 			->once()
 			->andReturn( $post );
 
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
+		$GLOBALS['pagenow'] = 'post.php';
+
+		$this->rewrite_copies->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1073,6 +1006,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that change_scheduled_notice_classic_editor escapes a malicious post title (CVE-2026-53740).
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
 	 *
 	 * @return void
 	 */
@@ -1105,7 +1039,9 @@ final class Classic_Editor_Test extends TestCase {
 			->once()
 			->andReturn( $post );
 
-		$this->instance->expects( 'should_change_rewrite_republish_copy' )
+		$GLOBALS['pagenow'] = 'post.php';
+
+		$this->rewrite_copies->expects( 'is_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1141,121 +1077,6 @@ final class Classic_Editor_Test extends TestCase {
 
 		$this->assertStringContainsString( $expected_link, $result['post'][9] );
 		$this->assertStringNotContainsString( '<script>', $result['post'][9] );
-	}
-
-	/**
-	 * Tests the should_change_rewrite_republish_copy function when it should return true for a post.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
-	 *
-	 * @return void
-	 */
-	public function test_should_change_rewrite_republish_copy_post() {
-		global $pagenow;
-		$pagenow = 'post.php';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		$this->rewrite_copies->expects( 'is_copy' )
-			->once()
-			->with( $post )
-			->andReturnTrue();
-
-		$this->assertTrue( $this->instance->should_change_rewrite_republish_copy( $post ) );
-
-		// Clean up after the test.
-		unset( $GLOBALS['pagenow'] );
-	}
-
-	/**
-	 * Tests the should_change_rewrite_republish_copy function when it should return true for a new post.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
-	 *
-	 * @return void
-	 */
-	public function test_should_change_rewrite_republish_copy_new_post() {
-		global $pagenow;
-		$pagenow = 'post-new.php';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		$this->rewrite_copies->expects( 'is_copy' )
-			->once()
-			->with( $post )
-			->andReturnTrue();
-
-		$this->assertTrue( $this->instance->should_change_rewrite_republish_copy( $post ) );
-
-		// Clean up after the test.
-		unset( $GLOBALS['pagenow'] );
-	}
-
-	/**
-	 * Tests the should_change_rewrite_republish_copy function when it should return false,
-	 * because the current page is not a post edit screen.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_rewrite_republish_copy_not_post_edit_screen() {
-		global $pagenow;
-		$pagenow = 'xx.php';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		$this->assertFalse( $this->instance->should_change_rewrite_republish_copy( $post ) );
-
-		// Clean up after the test.
-		unset( $GLOBALS['pagenow'] );
-	}
-
-	/**
-	 * Tests the should_change_rewrite_republish_copy function when it should return false,
-	 * because the current post is null.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_rewrite_republish_copy_post_is_null() {
-		global $pagenow;
-		$pagenow = 'post.php';
-
-		$this->assertFalse( $this->instance->should_change_rewrite_republish_copy( null ) );
-
-		// Clean up after the test.
-		unset( $GLOBALS['pagenow'] );
-	}
-
-	/**
-	 * Tests the should_change_rewrite_republish_copy function when it should return false,
-	 * because the current post is not a Rewrite & Republish post.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
-	 *
-	 * @return void
-	 */
-	public function test_should_not_change_rewrite_republish_copy_not_republish_copy() {
-		global $pagenow;
-		$pagenow = 'post.php';
-
-		$post            = Mockery::mock( WP_Post::class );
-		$post->post_type = 'post';
-
-		$this->rewrite_copies->expects( 'is_copy' )
-			->once()
-			->with( $post )
-			->andReturnFalse();
-
-		$this->assertFalse( $this->instance->should_change_rewrite_republish_copy( $post ) );
-
-		// Clean up after the test.
-		unset( $GLOBALS['pagenow'] );
 	}
 
 	/**

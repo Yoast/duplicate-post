@@ -32,6 +32,7 @@ final class Service_Provider_Test extends TestCase {
 	/**
 	 * Tests that the container can create an object of every class in src/.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::get_container
 	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::register
 	 *
 	 * @dataProvider provide_classes_of_the_plugin
@@ -41,11 +42,7 @@ final class Service_Provider_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_sets_a_working_recipe_for_the_class( $class_name ) {
-		$container = new Container();
-		Service_Provider::register( $container );
-
-		$this->assertTrue( $container->has( $class_name ) );
-		$this->assertInstanceOf( $class_name, $container->get( $class_name ) );
+		$this->assertInstanceOf( $class_name, Service_Provider::get_container()->get( $class_name ) );
 	}
 
 	/**
@@ -77,13 +74,13 @@ final class Service_Provider_Test extends TestCase {
 	/**
 	 * Tests that the classes of the plugin share one object of a class they all need.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::get_container
 	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::register
 	 *
 	 * @return void
 	 */
 	public function test_register_makes_the_classes_share_their_objects() {
-		$container = new Container();
-		Service_Provider::register( $container );
+		$container = Service_Provider::get_container();
 
 		$rewrite_copies = $container->get( Rewrite_Copies::class );
 
@@ -101,6 +98,7 @@ final class Service_Provider_Test extends TestCase {
 	 * Tests that the plugin has one container, which knows the classes of the plugin.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::get_container
+	 * @covers \Yoast\WP\Duplicate_Post\Service_Provider::register
 	 *
 	 * @return void
 	 */
@@ -109,6 +107,6 @@ final class Service_Provider_Test extends TestCase {
 
 		$this->assertInstanceOf( Container::class, $container );
 		$this->assertSame( $container, Service_Provider::get_container() );
-		$this->assertTrue( $container->has( Duplicate_Post::class ) );
+		$this->assertInstanceOf( Duplicate_Post::class, $container->get( Duplicate_Post::class ) );
 	}
 }

@@ -99,23 +99,26 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler returns early when action is not clone.
+	 * Tests that both bulk actions return early for another action.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
 	 *
 	 * @return void
 	 */
-	public function test_clone_bulk_action_handler_returns_early_for_wrong_action() {
+	public function test_bulk_action_handler_returns_early_for_another_action() {
 		$redirect_to = 'http://example.com/wp-admin/edit.php';
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
 
 		$this->assertSame( $redirect_to, $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler skips posts user cannot edit.
+	 * Tests that the bulk clone skips posts user cannot edit.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 *
 	 * @return void
@@ -174,15 +177,16 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
 
 		$this->assertStringContainsString( 'bulk_cloned=0', $result );
 		$this->assertStringContainsString( 'bulk_cloned_skipped=2', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler processes posts user can edit.
+	 * Tests that the bulk clone processes posts user can edit.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 *
 	 * @return void
@@ -230,14 +234,15 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'bulk_cloned', 1, $redirect_to )
 			->andReturn( $redirect_to . '?bulk_cloned=1' );
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
 
 		$this->assertSame( $redirect_to . '?bulk_cloned=1', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler does not increment counter when duplication returns WP_Error.
+	 * Tests that the bulk clone does not increment counter when duplication returns WP_Error.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 *
 	 * @return void
@@ -289,14 +294,15 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
 
 		$this->assertStringContainsString( 'bulk_cloned=0', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler stops at the first copy that is refused, with the message of the refusal.
+	 * Tests that the bulk clone stops at the first copy that is refused, with the message of the refusal.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 *
 	 * @return void
@@ -352,12 +358,13 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( 'wp_die called.' );
 
-		$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
+		$this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
 	}
 
 	/**
 	 * Tests that a selected page is left to a selected ancestor only when every page between them copies its children.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
@@ -423,13 +430,14 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->assertSame(
 			( 1 + $expected_copies ),
-			$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 3 ] ),
+			$this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 3 ] ),
 		);
 	}
 
 	/**
 	 * Tests that a selected page that the user may not copy is counted as passed over, and that a selected page under it is copied on its own.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
@@ -498,7 +506,7 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->assertSame(
 			$expected_address,
-			$this->instance->clone_bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_clone', $selected ),
+			$this->instance->bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_clone', $selected ),
 		);
 		$this->assertSame( $expected_copies, $copied );
 	}
@@ -536,6 +544,7 @@ final class Bulk_Handler_Test extends TestCase {
 	/**
 	 * Tests that a selected page whose parent does not exist any more is copied, and that no options are asked for that parent.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
@@ -570,7 +579,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( $post )
 			->andReturn( 13 );
 
-		$this->assertSame( 1, $this->instance->clone_bulk_action_handler( 'http://example.com/wp-admin/edit.php', 'duplicate_post_bulk_clone', [ 3 ] ) );
+		$this->assertSame( 1, $this->instance->bulk_action_handler( 'http://example.com/wp-admin/edit.php', 'duplicate_post_bulk_clone', [ 3 ] ) );
 	}
 
 	/**
@@ -587,23 +596,9 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that rewrite_bulk_action_handler returns early when action is not rewrite.
+	 * Tests that the bulk rewrite skips posts user cannot edit.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
-	 *
-	 * @return void
-	 */
-	public function test_rewrite_bulk_action_handler_returns_early_for_wrong_action() {
-		$redirect_to = 'http://example.com/wp-admin/edit.php';
-
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
-
-		$this->assertSame( $redirect_to, $result );
-	}
-
-	/**
-	 * Tests that rewrite_bulk_action_handler skips posts user cannot edit.
-	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
 	 *
 	 * @return void
@@ -660,15 +655,16 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1, 2 ] );
 
 		$this->assertStringContainsString( 'bulk_rewriting=0', $result );
 		$this->assertStringContainsString( 'bulk_rewriting_skipped=2', $result );
 	}
 
 	/**
-	 * Tests that rewrite_bulk_action_handler processes posts user can edit.
+	 * Tests that the bulk rewrite processes posts user can edit.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
 	 *
 	 * @return void
@@ -707,7 +703,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'bulk_rewriting', 1, $redirect_to )
 			->andReturn( $redirect_to . '?bulk_rewriting=1' );
 
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1 ] );
 
 		$this->assertSame( $redirect_to . '?bulk_rewriting=1', $result );
 	}

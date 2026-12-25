@@ -56,10 +56,7 @@ final class Link_Builder_Test extends TestCase {
 		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = Mockery::mock(
-			Link_Builder::class,
-			[ $this->post_types, $this->rewrite_copies, $this->copy_permissions ],
-		)->makePartial();
+		$this->instance = new Link_Builder( $this->post_types, $this->rewrite_copies, $this->copy_permissions );
 	}
 
 	/**
@@ -175,176 +172,102 @@ final class Link_Builder_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the build_rewrite_and_republish_link function.
+	 * Tests that each link method builds the address of its action.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_rewrite_and_republish_link
-	 *
-	 * @return void
-	 */
-	public function test_build_rewrite_and_republish_link() {
-		$post    = Mockery::mock( WP_Post::class );
-		$context = 'display';
-		$url     = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&amp;post=123';
-
-		$this->instance
-			->expects( 'build_link' )
-			->with( $post, $context, 'duplicate_post_rewrite' )
-			->andReturn( $url );
-
-		$this->assertSame(
-			$url,
-			$this->instance->build_rewrite_and_republish_link( $post, $context ),
-		);
-	}
-
-	/**
-	 * Tests the build_clone_link function.
-	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_clone_link
-	 *
-	 * @return void
-	 */
-	public function test_build_clone_link() {
-		$post    = Mockery::mock( WP_Post::class );
-		$context = 'display';
-		$url     = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&amp;post=123';
-
-		$this->instance
-			->expects( 'build_link' )
-			->with( $post, $context, 'duplicate_post_clone' )
-			->andReturn( $url );
-
-		$this->assertSame(
-			$url,
-			$this->instance->build_clone_link( $post, $context ),
-		);
-	}
-
-	/**
-	 * Tests the build_new_draft_link function.
-	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_new_draft_link
-	 *
-	 * @return void
-	 */
-	public function test_build_new_draft_link() {
-		$post    = Mockery::mock( WP_Post::class );
-		$context = 'display';
-		$url     = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&amp;post=123';
-
-		$this->instance
-			->expects( 'build_link' )
-			->with( $post, $context, 'duplicate_post_new_draft' )
-			->andReturn( $url );
-
-		$this->assertSame(
-			$url,
-			$this->instance->build_new_draft_link( $post, $context ),
-		);
-	}
-
-	/**
-	 * Tests the build_check_link function.
-	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_check_link
-	 *
-	 * @return void
-	 */
-	public function test_build_check_link() {
-		$post    = Mockery::mock( WP_Post::class );
-		$context = 'display';
-		$url     = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_check_changes&amp;post=123';
-
-		$this->instance
-			->expects( 'build_link' )
-			->with( $post, $context, 'duplicate_post_check_changes' )
-			->andReturn( $url );
-
-		$this->assertSame(
-			$url,
-			$this->instance->build_check_link( $post, $context ),
-		);
-	}
-
-	/**
-	 * Tests the build_link function.
-	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_link
 	 *
+	 * @dataProvider provide_links
+	 *
+	 * @param string      $method       The link method.
+	 * @param string      $action_name  The action that the link starts.
+	 * @param string|null $context      The context in which the link is used. Null to call the method without it.
+	 * @param string      $expected_url The address before the filter and the nonce.
+	 *
 	 * @return void
 	 */
-	public function test_build_link() {
-		$post        = Mockery::mock( WP_Post::class );
-		$post->ID    = 123;
-		$context     = 'display';
-		$action_name = 'duplicate_post_clone';
+	public function test_build_links( $method, $action_name, $context, $expected_url ) {
+		$post     = Mockery::mock( WP_Post::class );
+		$post->ID = 123;
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->with( $post )
 			->andReturn( $post );
 
 		Monkey\Functions\expect( '\admin_url' )
+			->once()
 			->andReturnUsing(
-				static function ( $query_string ) {
-					return 'http://basic.wordpress.test/wp-admin/' . $query_string;
+				static function ( $path ) {
+					return 'http://basic.wordpress.test/wp-admin/' . $path;
 				},
 			);
 
-		Monkey\Functions\expect( '\wp_nonce_url' )
-			->andReturnFirstArg();
+		Monkey\Filters\expectApplied( 'duplicate_post_get_clone_post_link' )
+			->once()
+			->with( $expected_url, 123, ( $context ?? 'display' ), $action_name )
+			->andReturn( 'http://basic.wordpress.test/filtered' );
 
-		$this->assertSame(
-			'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&amp;post=123',
-			$this->instance->build_link( $post, $context, $action_name ),
-		);
-		$this->assertTrue( Monkey\Filters\applied( 'duplicate_post_get_clone_post_link' ) > 0 );
+		Monkey\Functions\expect( '\wp_nonce_url' )
+			->once()
+			->with( 'http://basic.wordpress.test/filtered', $action_name . '_123' )
+			->andReturn( 'http://basic.wordpress.test/filtered?_wpnonce=abc' );
+
+		$link = ( $context === null ) ? $this->instance->$method( $post ) : $this->instance->$method( $post, $context );
+
+		$this->assertSame( 'http://basic.wordpress.test/filtered?_wpnonce=abc', $link );
 	}
 
 	/**
-	 * Tests the build_link function when context is not 'display'.
+	 * Provides each link method with each context.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_link
-	 *
-	 * @return void
+	 * @return array<string, array<string, string|null>>
 	 */
-	public function test_build_link_not_display() {
-		$post        = Mockery::mock( WP_Post::class );
-		$post->ID    = 123;
-		$context     = '';
-		$action_name = 'duplicate_post_clone';
+	public static function provide_links() {
+		$links = [];
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
+		foreach ( self::provide_link_methods() as $name => $method ) {
+			$url = 'http://basic.wordpress.test/wp-admin/admin.php?action=' . $method['action_name'];
 
-		Monkey\Functions\expect( '\admin_url' )
-			->andReturnUsing(
-				static function ( $query_string ) {
-					return 'http://basic.wordpress.test/wp-admin/' . $query_string;
-				},
-			);
+			$links[ $name . ', to display' ]          = ( $method + [
+				'context'      => 'display',
+				'expected_url' => $url . '&amp;post=123',
+			] );
+			$links[ $name . ', without a context' ]   = ( $method + [
+				'context'      => null,
+				'expected_url' => $url . '&amp;post=123',
+			] );
+			$links[ $name . ', not for the display' ] = ( $method + [
+				'context'      => 'raw',
+				'expected_url' => $url . '&post=123',
+			] );
+		}
 
-		Monkey\Functions\expect( '\wp_nonce_url' )
-			->andReturnFirstArg();
-
-		$this->assertSame(
-			'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&post=123',
-			$this->instance->build_link( $post, $context, $action_name ),
-		);
-		$this->assertTrue( Monkey\Filters\applied( 'duplicate_post_get_clone_post_link' ) > 0 );
+		return $links;
 	}
 
 	/**
-	 * Tests the build_link function with no valid post.
+	 * Tests that each link method returns an empty text when there is no post.
 	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_rewrite_and_republish_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_clone_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_new_draft_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_check_link
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_link
+	 *
+	 * @dataProvider provide_link_methods
+	 *
+	 * @param string $method The link method.
 	 *
 	 * @return void
 	 */
-	public function test_build_link_no_post() {
-		$post        = null;
-		$context     = 'display';
-		$action_name = 'duplicate_post_clone';
-
+	public function test_build_links_without_a_post( $method ) {
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->with( 123 )
 			->andReturnNull();
 
 		Monkey\Functions\expect( '\admin_url' )
@@ -353,10 +276,33 @@ final class Link_Builder_Test extends TestCase {
 		Monkey\Functions\expect( '\wp_nonce_url' )
 			->never();
 
-		$this->assertSame(
-			'',
-			$this->instance->build_link( $post, $context, $action_name ),
-		);
-		$this->assertTrue( Monkey\Filters\applied( 'duplicate_post_get_clone_post_link' ) === 0 );
+		$this->assertSame( '', $this->instance->$method( 123 ) );
+		$this->assertSame( 0, Monkey\Filters\applied( 'duplicate_post_get_clone_post_link' ) );
+	}
+
+	/**
+	 * Provides the link methods with the action that each link starts.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	public static function provide_link_methods() {
+		return [
+			'the Rewrite & Republish link' => [
+				'method'      => 'build_rewrite_and_republish_link',
+				'action_name' => 'duplicate_post_rewrite',
+			],
+			'the Clone link' => [
+				'method'      => 'build_clone_link',
+				'action_name' => 'duplicate_post_clone',
+			],
+			'the New Draft link' => [
+				'method'      => 'build_new_draft_link',
+				'action_name' => 'duplicate_post_new_draft',
+			],
+			'the Check Changes link' => [
+				'method'      => 'build_check_link',
+				'action_name' => 'duplicate_post_check_changes',
+			],
+		];
 	}
 }

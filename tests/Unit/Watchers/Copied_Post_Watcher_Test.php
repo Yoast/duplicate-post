@@ -47,10 +47,111 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
 		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
 
-		$this->instance = Mockery::mock(
-			Copied_Post_Watcher::class,
-		)->makePartial();
-		$this->instance->__construct( $this->rewrite_copies, $this->edit_screen );
+		$this->instance = new Copied_Post_Watcher( $this->rewrite_copies, $this->edit_screen );
+	}
+
+	/**
+	 * Gives the post a Rewrite & Republish copy, and stubs what the text of the notice is built from.
+	 *
+	 * @param WP_Post|Mockery\MockInterface $post            The post.
+	 * @param string|null                   $copy_status     The status of the copy, null when the copy does not exist any more.
+	 * @param string|null                   $edit_link       The link to edit the copy, null when the user cannot edit it.
+	 * @param int                           $edit_link_calls How many times the link to edit the copy is asked for.
+	 *
+	 * @return void
+	 */
+	private function stub_copy( $post, $copy_status, $edit_link, $edit_link_calls ) {
+		$this->stubTranslationFunctions();
+		$this->stubEscapeFunctions();
+
+		$post->post_type = 'post';
+
+		$copy = null;
+		if ( $copy_status !== null ) {
+			$copy              = Mockery::mock( WP_Post::class );
+			$copy->ID          = 456;
+			$copy->post_status = $copy_status;
+		}
+
+		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->andReturn( $post );
+
+		$this->rewrite_copies
+			->expects( 'has_copy' )
+			->with( $post )
+			->andReturnTrue();
+
+		$this->rewrite_copies
+			->expects( 'get_copy' )
+			->with( $post )
+			->andReturn( $copy );
+
+		Monkey\Functions\expect( '\get_edit_post_link' )
+			->times( $edit_link_calls )
+			->with( 456, 'raw' )
+			->andReturn( $edit_link );
+
+		Monkey\Functions\when( '\admin_url' )
+			->justReturn( 'http://example.com/wp-admin/edit.php' );
+
+		Monkey\Functions\when( '\add_query_arg' )->alias(
+			static function ( $args, $url ) {
+				return $url . '?post_status=' . $args['post_status'] . '&post_type=' . $args['post_type'];
+			},
+		);
+
+		Monkey\Functions\when( '\get_option' )->alias(
+			static function ( $name ) {
+				return ( $name === 'date_format' ) ? 'Y/m/d' : 'g:i a';
+			},
+		);
+
+		Monkey\Functions\when( '\get_the_time' )->alias(
+			static function ( $format ) {
+				return ( $format === 'Y/m/d' ) ? '2020/12/02' : '10:30 am';
+			},
+		);
+	}
+
+	/**
+	 * Provides the states of a copy with the text of the notice for each.
+	 *
+	 * @return array<string, array<string, string|int|null>>
+	 */
+	public static function provide_copies() {
+		return [
+			'a copy that is not scheduled' => [
+				'copy_status'     => 'dp-rewrite-republish',
+				'edit_link'       => 'http://example.com/edit?post=456',
+				'edit_link_calls' => 1,
+				'expected_text'   => 'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished. <a href="http://example.com/edit?post=456">Edit the duplicate.</a>',
+			],
+			'a copy that the user cannot edit' => [
+				'copy_status'     => 'dp-rewrite-republish',
+				'edit_link'       => null,
+				'edit_link_calls' => 1,
+				'expected_text'   => 'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
+			],
+			'a scheduled copy' => [
+				'copy_status'     => 'future',
+				'edit_link'       => 'http://example.com/edit?post=456',
+				'edit_link_calls' => 1,
+				'expected_text'   => 'A duplicate of this post was made, which is scheduled to replace this post on 2020/12/02 at 10:30 am. <a href="http://example.com/edit?post=456">Edit the duplicate.</a>',
+			],
+			'a copy that does not exist any more' => [
+				'copy_status'     => null,
+				'edit_link'       => null,
+				'edit_link_calls' => 0,
+				'expected_text'   => 'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
+			],
+			'a copy in the trash' => [
+				'copy_status'     => 'trash',
+				'edit_link'       => null,
+				'edit_link_calls' => 0,
+				'expected_text'   => 'You can only make one Rewrite & Republish duplicate at a time, and a duplicate of this post already exists in the trash. Permanently delete it if you want to make a new duplicate. <a href="http://example.com/wp-admin/edit.php?post_status=trash&post_type=post">View trash.</a>',
+			],
+		];
 	}
 
 	/**
@@ -87,207 +188,37 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the get_notice_text function when the copy is not scheduled.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text_not_scheduled() {
-		$this->stubTranslationFunctions();
-		$this->stubEscapeFunctions();
-
-		$post = Mockery::mock( WP_Post::class );
-		$copy = Mockery::mock( WP_Post::class );
-
-		$copy->ID          = 456;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		$this->rewrite_copies
-			->expects( 'get_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\when( '\get_edit_post_link' )
-			->justReturn( 'http://example.com/edit?post=456' );
-
-		$this->assertSame(
-			'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished. <a href="http://example.com/edit?post=456">Edit the duplicate.</a>',
-			$this->instance->get_notice_text( $post ),
-		);
-	}
-
-	/**
-	 * Tests that no link is appended when the current user cannot edit the copy.
-	 *
-	 * `get_edit_post_link()` returns `null` (not an empty string) when the user
-	 * lacks the `edit_post` capability for the copy, so the message should not
-	 * gain a broken link with an empty `href`.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text_not_scheduled_without_edit_link() {
-		$this->stubTranslationFunctions();
-		$this->stubEscapeFunctions();
-
-		$post = Mockery::mock( WP_Post::class );
-		$copy = Mockery::mock( WP_Post::class );
-
-		$copy->ID          = 456;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		$this->rewrite_copies
-			->expects( 'get_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\when( '\get_edit_post_link' )
-			->justReturn( null );
-
-		$this->assertSame(
-			'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
-			$this->instance->get_notice_text( $post ),
-		);
-	}
-
-	/**
-	 * Tests the get_notice_text function when the copy is scheduled.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text_scheduled() {
-		$this->stubTranslationFunctions();
-		$this->stubEscapeFunctions();
-
-		$post = Mockery::mock( WP_Post::class );
-		$copy = Mockery::mock( WP_Post::class );
-
-		$copy->ID          = 789;
-		$copy->post_status = 'future';
-
-		$this->rewrite_copies
-			->expects( 'get_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\when( '\get_edit_post_link' )
-			->justReturn( 'http://example.com/edit?post=789' );
-
-		Monkey\Functions\expect( '\get_option' )
-			->twice()
-			->andReturnValues( [ 'Y/m/d', 'g:i a' ] );
-
-		Monkey\Functions\expect( '\get_the_time' )
-			->twice()
-			->andReturnValues( [ '2020/12/02', '10:30 am' ] );
-
-		$this->assertSame(
-			'A duplicate of this post was made, which is scheduled to replace this post on 2020/12/02 at 10:30 am. <a href="http://example.com/edit?post=789">Edit the duplicate.</a>',
-			$this->instance->get_notice_text( $post ),
-		);
-	}
-
-	/**
-	 * Tests the get_notice_text function when the stored copy does not exist any more.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text_copy_is_gone() {
-		$this->stubTranslationFunctions();
-		$this->stubEscapeFunctions();
-
-		$post = Mockery::mock( WP_Post::class );
-
-		$this->rewrite_copies
-			->expects( 'get_copy' )
-			->with( $post )
-			->andReturn( null );
-
-		Monkey\Functions\expect( '\get_edit_post_link' )->never();
-
-		$this->assertSame(
-			'A duplicate of this post was made. Please note that any changes you make to this post will be replaced when the duplicated version is republished.',
-			$this->instance->get_notice_text( $post ),
-		);
-	}
-
-	/**
-	 * Tests the get_notice_text function when the copy is in the trash.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text_copy_in_the_trash() {
-		$this->stubTranslationFunctions();
-		$this->stubEscapeFunctions();
-
-		$post = Mockery::mock( WP_Post::class );
-
-		$post->post_type = 'post';
-
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 456;
-		$copy->post_status = 'trash';
-
-		$this->rewrite_copies
-			->expects( 'get_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\when( '\admin_url' )
-			->justReturn( 'http://example.com/wp-admin/edit.php' );
-
-		Monkey\Functions\when( '\add_query_arg' )
-			->justReturn( 'http://example.com/wp-admin/edit.php?post_status=trash&post_type=post' );
-
-		$this->assertSame(
-			'You can only make one Rewrite & Republish duplicate at a time, and a duplicate of this post already exists in the trash. Permanently delete it if you want to make a new duplicate. <a href="http://example.com/wp-admin/edit.php?post_status=trash&post_type=post">View trash.</a>',
-			$this->instance->get_notice_text( $post ),
-		);
-	}
-
-	/**
 	 * Tests the add_admin_notice function on the Classic Editor.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::add_admin_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
+	 *
+	 * @dataProvider provide_copies
+	 *
+	 * @param string|null $copy_status     The status of the copy, null when the copy does not exist any more.
+	 * @param string|null $edit_link       The link to edit the copy, null when the user cannot edit it.
+	 * @param int         $edit_link_calls How many times the link to edit the copy is asked for.
+	 * @param string      $expected_text   The text of the notice.
 	 *
 	 * @return void
 	 */
-	public function test_add_admin_notice_classic() {
-		$this->stubEscapeFunctions();
-
+	public function test_add_admin_notice_classic( $copy_status, $edit_link, $edit_link_calls, $expected_text ) {
 		$post = Mockery::mock( WP_Post::class );
 
 		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->rewrite_copies
-			->expects( 'has_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_notice_text' )
-			->andReturn( 'notice' );
+		$this->stub_copy( $post, $copy_status, $edit_link, $edit_link_calls );
 
 		Monkey\Functions\expect( '\wp_kses' )
-			->with( 'notice', [ 'a' => [ 'href' => [] ] ] )
-			->andReturn( 'notice' );
+			->once()
+			->with( $expected_text, [ 'a' => [ 'href' => [] ] ] )
+			->andReturn( 'the text with only the allowed tags' );
 
 		$this->instance->add_admin_notice();
 
-		$this->expectOutputString( '<div id="message" class="notice notice-warning is-dismissible fade"><p>notice</p></div>' );
+		$this->expectOutputString( '<div id="message" class="notice notice-warning is-dismissible fade"><p>the text with only the allowed tags</p></div>' );
 	}
 
 	/**
@@ -338,40 +269,39 @@ final class Copied_Post_Watcher_Test extends TestCase {
 	 * Tests the add_block_editor_notice function.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::add_block_editor_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::get_notice_text
+	 *
+	 * @dataProvider provide_copies
+	 *
+	 * @param string|null $copy_status     The status of the copy, null when the copy does not exist any more.
+	 * @param string|null $edit_link       The link to edit the copy, null when the user cannot edit it.
+	 * @param int         $edit_link_calls How many times the link to edit the copy is asked for.
+	 * @param string      $expected_text   The text of the notice.
 	 *
 	 * @return void
 	 */
-	public function test_add_block_editor_notice() {
+	public function test_add_block_editor_notice( $copy_status, $edit_link, $edit_link_calls, $expected_text ) {
 		$post = Mockery::mock( WP_Post::class );
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->rewrite_copies
-			->expects( 'has_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_notice_text' )
-			->with( $post )
-			->andReturn( 'notice' );
+		$this->stub_copy( $post, $copy_status, $edit_link, $edit_link_calls );
 
 		$notice = [
-			'text'          => 'notice',
+			'text'          => $expected_text,
 			'status'        => 'warning',
 			'isDismissible' => true,
 			'isHTML'        => true,
 		];
 
 		Monkey\Functions\expect( '\wp_json_encode' )
+			->once()
 			->with( $notice )
-			->andReturn( '{"text":"notice","status":"warning","isDismissible":true,"isHTML":true}' );
+			->andReturn( '{"the":"notice"}' );
 
 		Monkey\Functions\expect( '\wp_add_inline_script' )
+			->once()
 			->with(
 				'duplicate_post_edit_script',
-				'duplicatePostNotices.has_rewrite_and_republish_notice = {"text":"notice","status":"warning","isDismissible":true,"isHTML":true};',
+				'duplicatePostNotices.has_rewrite_and_republish_notice = {"the":"notice"};',
 				'before',
 			);
 
@@ -396,8 +326,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 			->with( $post )
 			->andReturnFalse();
 
-		$this->instance
-			->expects( 'get_notice_text' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->never();
 
 		Monkey\Functions\expect( '\wp_json_encode' )
