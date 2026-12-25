@@ -2,12 +2,30 @@
 
 namespace Yoast\WP\Duplicate_Post\Admin;
 
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+
 /**
  * Options class.
  *
  * @since 4.0
  */
 class Options {
+
+	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	private $plugin_options;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Plugin_Options|null $plugin_options The options of the plugin.
+	 */
+	public function __construct( ?Plugin_Options $plugin_options = null ) {
+		$this->plugin_options = ( $plugin_options ?? new Plugin_Options() );
+	}
 
 	/**
 	 * Registers the settings.
@@ -190,28 +208,28 @@ class Options {
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Title prefix', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_title_prefix' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_title_prefix' ),
 				'description' => [ \__( 'Prefix to be added before the title, e.g. "Copy of" (blank for no prefix)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_title_suffix'                 => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Title suffix', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_title_suffix' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_title_suffix' ),
 				'description' => [ \__( 'Suffix to be added after the title, e.g. "(dup)" (blank for no suffix)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_increase_menu_order_by'       => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'number',
 				'label'       => \__( 'Increase menu order by', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_increase_menu_order_by' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),
 				'description' => [ \__( 'Add this number to the original menu order (blank or zero to retain the value)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_blacklist'                    => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Do not copy these fields', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_blacklist' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_blacklist' ),
 				'description' => [
 					\__( 'Comma-separated list of meta fields that must not be copied.', 'duplicate-post' ),
 					\__( 'You can use * to match zero or more alphanumeric characters or underscores: e.g. field*', 'duplicate-post' ),

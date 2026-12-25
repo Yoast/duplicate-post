@@ -4,7 +4,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\Handlers;
 
 use WP_REST_Request;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -20,13 +20,6 @@ final class Rest_API_Handler_Test extends TestCase {
 	 * @var Rest_API_Handler
 	 */
 	private $instance;
-
-	/**
-	 * Instance of the Permissions_Helper class.
-	 *
-	 * @var Permissions_Helper
-	 */
-	private $permissions_helper;
 
 	/**
 	 * Administrator user ID.
@@ -50,8 +43,7 @@ final class Rest_API_Handler_Test extends TestCase {
 	public function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = new Permissions_Helper();
-		$this->instance           = new Rest_API_Handler( $this->permissions_helper );
+		$this->instance = new Rest_API_Handler( new Rewrite_Copies() );
 
 		// Suppress the "doing it wrong" notice for registering routes outside of rest_api_init.
 		$this->setExpectedIncorrectUsage( 'register_rest_route' );

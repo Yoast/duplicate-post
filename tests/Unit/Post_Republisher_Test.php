@@ -6,9 +6,11 @@ use Brain\Monkey;
 use Exception;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Test the Post_Republisher class.
@@ -30,11 +32,25 @@ final class Post_Republisher_Test extends TestCase {
 	protected $post_duplicator;
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper|Mockery\Mock
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	protected $copy_permissions;
 
 	/**
 	 * Sets the instance.
@@ -44,12 +60,14 @@ final class Post_Republisher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
+		$this->post_types       = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
 		$this->instance = Mockery::mock(
 			Post_Republisher::class,
-			[ $this->post_duplicator, $this->permissions_helper ],
+			[ $this->post_duplicator, $this->post_types, $this->rewrite_copies, $this->copy_permissions ],
 		)->makePartial();
 	}
 
@@ -78,8 +96,18 @@ final class Post_Republisher_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Permissions::class,
+			$this->getPropertyValue( $this->instance, 'copy_permissions' ),
 		);
 	}
 
@@ -93,8 +121,8 @@ final class Post_Republisher_Test extends TestCase {
 	public function test_register_hooks() {
 		$enabled_post_types = [ 'post', 'page' ];
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		Monkey\Functions\expect( 'get_option' )
@@ -217,8 +245,8 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $post->ID )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturn( $input['is_copy'] );
 
@@ -258,6 +286,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish_request returns early when the post is not a Rewrite & Republish copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 *
 	 * @return void
 	 */
@@ -266,12 +295,11 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'dp-rewrite-republish';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnFalse();
 
-		$this->permissions_helper->expects( 'is_copy_allowed_to_be_republished' )->never();
 		$this->instance->expects( 'republish' )->never();
 
 		$this->instance->republish_request( $copy );
@@ -281,6 +309,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish_request returns early when the copy is neither being republished nor scheduled.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 *
 	 * @return void
 	 */
@@ -289,15 +318,10 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'draft';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
 
 		$this->instance->expects( 'republish' )->never();
 
@@ -308,6 +332,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish_request republishes the copy when the user is allowed to edit the original.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
@@ -321,13 +346,8 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'dp-rewrite-republish';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnTrue();
 
@@ -337,8 +357,51 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
+			->andReturnTrue();
+
+		$this->instance->expects( 'republish' )->with( $copy, $original )->once();
+		$this->instance->expects( 'is_classic_editor_post_request' )->andReturnFalse();
+
+		$this->instance->republish_request( $copy );
+	}
+
+	/**
+	 * Tests that republish_request republishes a copy with the status private.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_republish_request_republishes_a_private_copy() {
+		$original     = Mockery::mock( WP_Post::class );
+		$original->ID = 1;
+
+		$copy              = Mockery::mock( WP_Post::class );
+		$copy->ID          = 123;
+		$copy->post_status = 'private';
+
+		$this->rewrite_copies
+			->expects( 'is_copy' )
+			->with( $copy )
+			->andReturnTrue();
+
+		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
+		$utils
+			->expects( 'get_original' )
+			->with( $copy->ID )
+			->andReturn( $original );
+
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnTrue();
 
 		$this->instance->expects( 'republish' )->with( $copy, $original )->once();
@@ -353,6 +416,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * The scheduled copy is republished later by cron, not at scheduling time.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
@@ -366,15 +430,10 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'future';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
 
 		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$utils
@@ -382,8 +441,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnTrue();
 
 		$this->instance->expects( 'republish' )->never();
@@ -395,6 +456,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish_request reverts the copy to draft and stops when the user may not republish.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::revert_unauthorized_copy
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -412,13 +474,8 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'dp-rewrite-republish';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnTrue();
 
@@ -428,8 +485,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnFalse();
 
 		Monkey\Functions\expect( '\wp_update_post' )
@@ -457,6 +516,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish_request reverts a scheduled copy to draft and stops when the user may not republish.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::revert_unauthorized_copy
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -474,15 +534,10 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'future';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
 
 		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$utils
@@ -490,8 +545,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnFalse();
 
 		Monkey\Functions\expect( '\wp_update_post' )
@@ -533,8 +590,8 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'future';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->once()
 			->andReturnTrue();
@@ -567,8 +624,8 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'publish';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->once()
 			->andReturnFalse();
@@ -593,8 +650,8 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->ID          = 123;
 		$copy->post_status = 'publish';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $copy )
 			->once()
 			->andReturnTrue();
@@ -650,14 +707,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->once()
 			->with( $original )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->once()
 			->with( $original )
 			->andReturn( $orphaned_copy );
@@ -702,14 +759,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->once()
 			->with( $original )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->once()
 			->with( $original )
 			->andReturn( $copy );
@@ -749,14 +806,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->once()
 			->with( $original )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->once()
 			->with( $original )
 			->andReturnNull();
@@ -784,8 +841,8 @@ final class Post_Republisher_Test extends TestCase {
 			->never();
 
 		// Verify that is_rewrite_and_republish_copy is never called.
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->never();
 
 		// Verify that delete_copy is never called.

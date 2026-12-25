@@ -13,6 +13,28 @@ use Yoast\WPTestUtils\BrainMonkey\YoastTestCase;
 abstract class TestCase extends YoastTestCase {
 
 	/**
+	 * Stubs the translation functions so that a text of the plugin comes back with a mark before it.
+	 * Each function has its own mark. A text that is asked for with another text domain comes back unchanged.
+	 *
+	 * @return void
+	 */
+	protected function stub_translations_of_the_plugin() {
+		$marks = [
+			'__'         => 'translated: ',
+			'esc_html__' => 'translated and escaped: ',
+			'esc_attr__' => 'translated and escaped for an attribute: ',
+		];
+
+		foreach ( $marks as $function_name => $mark ) {
+			Functions\when( $function_name )->alias(
+				static function ( $text, $domain = 'default' ) use ( $mark ) {
+					return ( $domain === 'duplicate-post' ) ? $mark . $text : $text;
+				},
+			);
+		}
+	}
+
+	/**
 	 * Mock various roles as WP_Role objects and stub the get_roles() function.
 	 *
 	 * @return void
