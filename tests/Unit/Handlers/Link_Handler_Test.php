@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey;
 use Exception;
 use Mockery;
+use RuntimeException;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
@@ -141,5 +142,103 @@ final class Link_Handler_Test extends TestCase {
 			'Clone'               => [ 'clone_link_action_handler', 'duplicate_post_clone_123' ],
 			'Rewrite & Republish' => [ 'rewrite_link_action_handler', 'duplicate_post_rewrite_123' ],
 		];
+	}
+
+	/**
+	 * Tests that the clone handler redirects to a relative post list URL.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Link_Handler::clone_link_action_handler
+	 *
+	 * @return void
+	 */
+	public function test_clone_link_action_handler_uses_relative_redirect_url() {
+		$this->post->post_type = 'post';
+
+		$this->copy_permissions->expects( 'can_user_copy' )->andReturnTrue();
+		$this->copy_permissions->expects( 'can_user_copy_post' )->with( $this->post )->andReturnTrue();
+		$this->rewrite_copies->expects( 'is_copy' )->with( $this->post )->andReturnFalse();
+		$this->post_duplicator->expects( 'create_duplicate_from_settings' )->with( $this->post )->andReturn( 456 );
+		$this->post_duplicator->expects( 'is_refusal' )->with( 456 )->andReturnFalse();
+
+		Monkey\Functions\expect( '\\check_admin_referer' )
+			->with( 'duplicate_post_clone_123' );
+		Monkey\Functions\expect( '\\is_wp_error' )
+			->with( 456 )
+			->andReturn( false );
+		Monkey\Functions\expect( '\\wp_get_referer' )
+			->andReturn( 'https://admin.example.test/wp-admin/edit.php' );
+		Monkey\Functions\expect( '\\remove_query_arg' )
+			->with( [ 'trashed', 'untrashed', 'deleted', 'cloned', 'ids' ], 'https://admin.example.test/wp-admin/edit.php' )
+			->andReturn( 'https://admin.example.test/wp-admin/edit.php' );
+		Monkey\Functions\expect( '\\wp_make_link_relative' )
+			->with( 'https://admin.example.test/wp-admin/edit.php' )
+			->andReturn( '/wp-admin/edit.php' );
+		Monkey\Functions\expect( '\\add_query_arg' )
+			->with(
+				[
+					'cloned' => 1,
+					'ids'    => 123,
+				],
+				'/wp-admin/edit.php',
+			)
+			->andReturn( '/wp-admin/edit.php?cloned=1&ids=123' );
+		Monkey\Functions\expect( '\\wp_safe_redirect' )
+			->with( '/wp-admin/edit.php?cloned=1&ids=123' )
+			->andThrow( new RuntimeException() );
+
+		$this->expectException( RuntimeException::class );
+		$this->instance->clone_link_action_handler();
+	}
+
+	/**
+	 * Tests that the clone handler redirects to a relative post list URL when the referer is rejected.
+	 *
+	 * This covers installs where the WordPress Address and the Site Address are on different
+	 * hosts: wp_get_referer() returns false and the admin_url() fallback must stay usable.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Link_Handler::clone_link_action_handler
+	 *
+	 * @return void
+	 */
+	public function test_clone_link_action_handler_falls_back_to_relative_post_list_url() {
+		$this->post->post_type = 'post';
+
+		$this->copy_permissions->expects( 'can_user_copy' )->andReturnTrue();
+		$this->copy_permissions->expects( 'can_user_copy_post' )->with( $this->post )->andReturnTrue();
+		$this->rewrite_copies->expects( 'is_copy' )->with( $this->post )->andReturnFalse();
+		$this->post_duplicator->expects( 'create_duplicate_from_settings' )->with( $this->post )->andReturn( 456 );
+		$this->post_duplicator->expects( 'is_refusal' )->with( 456 )->andReturnFalse();
+
+		Monkey\Functions\expect( '\\check_admin_referer' )
+			->with( 'duplicate_post_clone_123' );
+		Monkey\Functions\expect( '\\is_wp_error' )
+			->with( 456 )
+			->andReturn( false );
+		Monkey\Functions\expect( '\\wp_get_referer' )
+			->andReturn( false );
+		Monkey\Functions\expect( '\\admin_url' )
+			->with( 'edit.php' )
+			->andReturn( 'https://admin.example.test/wp-admin/edit.php' );
+		Monkey\Functions\expect( '\\add_query_arg' )
+			->with( 'post_type', 'post', 'https://admin.example.test/wp-admin/edit.php' )
+			->andReturn( 'https://admin.example.test/wp-admin/edit.php?post_type=post' );
+		Monkey\Functions\expect( '\\wp_make_link_relative' )
+			->with( 'https://admin.example.test/wp-admin/edit.php?post_type=post' )
+			->andReturn( '/wp-admin/edit.php?post_type=post' );
+		Monkey\Functions\expect( '\\add_query_arg' )
+			->with(
+				[
+					'cloned' => 1,
+					'ids'    => 123,
+				],
+				'/wp-admin/edit.php?post_type=post',
+			)
+			->andReturn( '/wp-admin/edit.php?post_type=post&cloned=1&ids=123' );
+		Monkey\Functions\expect( '\\wp_safe_redirect' )
+			->with( '/wp-admin/edit.php?post_type=post&cloned=1&ids=123' )
+			->andThrow( new RuntimeException() );
+
+		$this->expectException( RuntimeException::class );
+		$this->instance->clone_link_action_handler();
 	}
 }
