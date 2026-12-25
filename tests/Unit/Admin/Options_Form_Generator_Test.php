@@ -6,11 +6,13 @@ use Brain\Monkey;
 use Mockery;
 use stdClass;
 use WP_Post_Type;
+use WP_Roles;
 use WP_Taxonomy;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -40,6 +42,13 @@ final class Options_Form_Generator_Test extends TestCase {
 	protected $plugin_options;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	protected $post_types;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -52,7 +61,8 @@ final class Options_Form_Generator_Test extends TestCase {
 
 		$this->options_inputs = new Options_Inputs();
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
-		$this->instance       = new Options_Form_Generator( $this->options_inputs, $this->plugin_options );
+		$this->post_types     = Mockery::mock( Post_Types::class );
+		$this->instance       = new Options_Form_Generator( $this->options_inputs, $this->plugin_options, $this->post_types );
 
 		Monkey\Functions\stubs(
 			[
@@ -119,6 +129,7 @@ final class Options_Form_Generator_Test extends TestCase {
 	public function test_constructor() {
 		$this->assertSame( $this->options_inputs, $this->getPropertyValue( $this->instance, 'options_inputs' ) );
 		$this->assertSame( $this->plugin_options, $this->getPropertyValue( $this->instance, 'plugin_options' ) );
+		$this->assertSame( $this->post_types, $this->getPropertyValue( $this->instance, 'post_types' ) );
 	}
 
 	/**
@@ -461,17 +472,15 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::list_roles
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_generate_options_input_for_the_roles() {
 		$this->stub_wp_roles();
 
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_roles' )
+		$wp_roles = Mockery::mock( WP_Roles::class );
+		$wp_roles
+			->expects( 'get_names' )
 			->once()
 			->andReturn(
 				[
@@ -480,6 +489,7 @@ final class Options_Form_Generator_Test extends TestCase {
 					'subscriber'    => 'Subscriber',
 				],
 			);
+		Monkey\Functions\when( '\wp_roles' )->justReturn( $wp_roles );
 
 		$this->assertSame(
 			'<input type="checkbox" name="duplicate_post_roles[]" id="duplicate-post-editor" value="editor"  checked=\'checked\' /><label for="duplicate-post-editor">Editor</label><br /><input type="checkbox" name="duplicate_post_roles[]" id="duplicate-post-administrator" value="administrator"  /><label for="duplicate-post-administrator">Administrator</label><br />',
@@ -499,13 +509,13 @@ final class Options_Form_Generator_Test extends TestCase {
 	 *
 	 * @dataProvider provide_sites_with_post_types
 	 *
-	 * @param array<string>        $active_plugins   The active plugins.
-	 * @param array<string>|string $enabled          The saved list of enabled post types.
-	 * @param string               $expected_product The expected checkbox for the product post type.
+	 * @param bool                 $is_woocommerce_active Whether WooCommerce is active.
+	 * @param array<string>|string $enabled               The saved list of enabled post types.
+	 * @param string               $expected_product      The expected checkbox for the product post type.
 	 *
 	 * @return void
 	 */
-	public function test_generate_options_input_for_the_post_types( $active_plugins, $enabled, $expected_product ) {
+	public function test_generate_options_input_for_the_post_types( $is_woocommerce_active, $enabled, $expected_product ) {
 		Monkey\Functions\when( '\get_post_types' )->justReturn(
 			[
 				self::get_post_type( 'Books', 'Custom Type' ),
@@ -516,12 +526,10 @@ final class Options_Form_Generator_Test extends TestCase {
 			],
 		);
 
-		Monkey\Functions\when( '\get_option' )->alias(
-			static function ( $name ) use ( $active_plugins ) {
-				return ( $name === 'active_plugins' ) ? $active_plugins : false;
-			},
-		);
-		Monkey\Functions\when( '\is_multisite' )->justReturn( false );
+		$this->post_types
+			->expects( 'is_woocommerce_active' )
+			->once()
+			->andReturn( $is_woocommerce_active );
 
 		$this->plugin_options
 			->allows( 'get' )
@@ -539,24 +547,24 @@ final class Options_Form_Generator_Test extends TestCase {
 	/**
 	 * Provides sites with their active plugins and their saved list of enabled post types.
 	 *
-	 * @return array<string, array<array<string>|string>>
+	 * @return array<string, array<array<string>|string|bool>>
 	 */
 	public static function provide_sites_with_post_types() {
 		return [
 			'a site with WooCommerce' => [
-				'active_plugins'   => [ 'woocommerce/woocommerce.php' ],
-				'enabled'          => [ 'Books', 'product' ],
-				'expected_product' => '',
+				'is_woocommerce_active' => true,
+				'enabled'               => [ 'Books', 'product' ],
+				'expected_product'      => '',
 			],
 			'a site without WooCommerce' => [
-				'active_plugins'   => [],
-				'enabled'          => [ 'Books', 'product' ],
-				'expected_product' => '<input type="checkbox" name="duplicate_post_types_enabled[]" id="duplicate-post-product" value="product"  checked=\'checked\' /><label for="duplicate-post-product">Products</label><br />',
+				'is_woocommerce_active' => false,
+				'enabled'               => [ 'Books', 'product' ],
+				'expected_product'      => '<input type="checkbox" name="duplicate_post_types_enabled[]" id="duplicate-post-product" value="product"  checked=\'checked\' /><label for="duplicate-post-product">Products</label><br />',
 			],
 			'a saved value that is no list' => [
-				'active_plugins'   => [],
-				'enabled'          => 'Books',
-				'expected_product' => '<input type="checkbox" name="duplicate_post_types_enabled[]" id="duplicate-post-product" value="product"  /><label for="duplicate-post-product">Products</label><br />',
+				'is_woocommerce_active' => false,
+				'enabled'               => 'Books',
+				'expected_product'      => '<input type="checkbox" name="duplicate_post_types_enabled[]" id="duplicate-post-product" value="product"  /><label for="duplicate-post-product">Products</label><br />',
 			],
 		];
 	}

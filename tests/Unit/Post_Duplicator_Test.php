@@ -592,4 +592,242 @@ final class Post_Duplicator_Test extends TestCase {
 			},
 		);
 	}
+
+	/**
+	 * Tests that a copied custom field gets slashes in its texts only, so that WordPress stores the value unchanged.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_values
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::slash_strings
+	 *
+	 * @dataProvider provide_values_to_slash
+	 *
+	 * @param string|int|float|bool|array<string|int, string|int|array<string|int>> $stored   The value of the field.
+	 * @param string|int|float|bool|array<string|int, string|int|array<string|int>> $expected The value that is handed to WordPress.
+	 *
+	 * @return void
+	 */
+	public function test_copy_post_meta_info_slashes_texts_only( $stored, $expected ) {
+		$post     = Mockery::mock( WP_Post::class );
+		$post->ID = 123;
+
+		$this->stub_map_deep();
+
+		Monkey\Functions\when( '\maybe_unserialize' )->returnArg();
+		Monkey\Functions\expect( '\get_post_custom_keys' )
+			->once()
+			->with( 123 )
+			->andReturn( [ 'field' ] );
+		Monkey\Functions\expect( '\get_post_custom_values' )
+			->once()
+			->with( 'field', 123 )
+			->andReturn( [ $stored ] );
+		Monkey\Functions\expect( '\delete_post_meta' )
+			->once()
+			->with( 999, 'field' );
+		Monkey\Functions\expect( '\add_post_meta' )
+			->once()
+			->with( 999, 'field', $expected );
+
+		$this->instance->copy_post_meta_info(
+			999,
+			$post,
+			[
+				'meta_excludelist' => [],
+				'use_filters'      => false,
+				'copy_thumbnail'   => true,
+				'copy_template'    => true,
+			],
+		);
+	}
+
+	/**
+	 * Tests that a custom field of a copied comment gets slashes in its texts only.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_comments
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::slash_strings
+	 *
+	 * @dataProvider provide_values_to_slash
+	 *
+	 * @param string|int|float|bool|array<string|int, string|int|array<string|int>> $stored   The value of the field.
+	 * @param string|int|float|bool|array<string|int, string|int|array<string|int>> $expected The value that is handed to WordPress.
+	 *
+	 * @return void
+	 */
+	public function test_copy_post_comments_slashes_texts_only( $stored, $expected ) {
+		$post     = Mockery::mock( WP_Post::class );
+		$post->ID = 123;
+
+		$comment = (object) [
+			'comment_ID'           => '5',
+			'comment_type'         => 'comment',
+			'comment_parent'       => '0',
+			'comment_author'       => 'A reader',
+			'comment_author_email' => 'reader@example.org',
+			'comment_author_url'   => '',
+			'comment_content'      => 'A comment.',
+			'user_id'              => '0',
+			'comment_author_IP'    => '127.0.0.1',
+			'comment_agent'        => '',
+			'comment_karma'        => '0',
+			'comment_approved'     => '1',
+			'comment_date'         => '2020-12-01 10:00:00',
+		];
+
+		$this->stub_map_deep();
+
+		Monkey\Functions\expect( '\get_comments' )
+			->once()
+			->with(
+				[
+					'post_id' => 123,
+					'order'   => 'ASC',
+					'orderby' => 'comment_date_gmt',
+				],
+			)
+			->andReturn( [ $comment ] );
+		Monkey\Functions\expect( '\wp_insert_comment' )
+			->once()
+			->with( Mockery::subset( [ 'comment_post_ID' => 999 ] ) )
+			->andReturn( 77 );
+		Monkey\Functions\expect( '\get_comment_meta' )
+			->once()
+			->with( 77 )
+			->andReturn( [ 'field' => [ $stored ] ] );
+		Monkey\Functions\expect( '\add_comment_meta' )
+			->once()
+			->with( 77, 'field', [ $expected ] );
+
+		$this->instance->copy_post_comments( 999, $post, [ 'copy_date' => false ] );
+	}
+
+	/**
+	 * Provides values of a custom field, and the same values with slashes in their texts.
+	 *
+	 * @return array<string, array<int, string|int|float|bool|array<string|int, string|int|array<string|int>>>>
+	 */
+	public static function provide_values_to_slash() {
+		return [
+			'a text with a single quote' => [ "O'Reilly", "O\'Reilly" ],
+			'a text with double quotes'  => [ 'A string with "quotes"', 'A string with \"quotes\"' ],
+			'a text with a backslash'    => [ 'C:\\Windows', 'C:\\\\Windows' ],
+			'a text with a NUL byte'     => [ "A string with NUL \0 in the middle", 'A string with NUL \\0 in the middle' ],
+			'a whole number'             => [ 1000, 1000 ],
+			'a number with decimals'     => [ 999.99, 999.99 ],
+			'a boolean'                  => [ true, true ],
+			'a list of texts'            => [ [ 'must', 'remain', 'array' ], [ 'must', 'remain', 'array' ] ],
+			'a list in a list'           => [
+				[
+					'name'  => "O'Reilly",
+					'count' => 5,
+					'more'  => [ 7, 'C:\\Windows' ],
+				],
+				[
+					'name'  => "O\'Reilly",
+					'count' => 5,
+					'more'  => [ 7, 'C:\\\\Windows' ],
+				],
+			],
+		];
+	}
+
+	/**
+	 * Tests that the fields that the plugin and the editor keep for one post are never copied.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_values
+	 *
+	 * @dataProvider provide_lists_of_excluded_fields
+	 *
+	 * @param array<string>|string $meta_excludelist The list of excluded fields in the copy options.
+	 * @param array<string>        $expected         The names of the copied fields.
+	 *
+	 * @return void
+	 */
+	public function test_copy_post_meta_info_leaves_out_the_internal_fields( $meta_excludelist, $expected ) {
+		$post     = Mockery::mock( WP_Post::class );
+		$post->ID = 123;
+
+		$this->stub_map_deep();
+
+		Monkey\Functions\when( '\maybe_unserialize' )->returnArg();
+		Monkey\Functions\when( '\get_post_custom_values' )->justReturn( [ 'a value' ] );
+		Monkey\Functions\when( '\delete_post_meta' )->justReturn( true );
+		Monkey\Functions\expect( '\get_post_custom_keys' )
+			->once()
+			->with( 123 )
+			->andReturn(
+				[
+					'_edit_lock',
+					'_edit_last',
+					'_dp_original',
+					'_dp_is_rewrite_republish_copy',
+					'_dp_has_rewrite_republish_copy',
+					'_dp_has_been_republished',
+					'_dp_creation_date_gmt',
+					'_wp_page_template',
+					'_thumbnail_id',
+					'a_field',
+					'another_field',
+				],
+			);
+
+		$copied = [];
+		Monkey\Functions\when( '\add_post_meta' )->alias(
+			static function ( $post_id, $meta_key ) use ( &$copied ) {
+				if ( $post_id === 999 ) {
+					$copied[] = $meta_key;
+				}
+			},
+		);
+
+		$this->instance->copy_post_meta_info(
+			999,
+			$post,
+			[
+				'meta_excludelist' => $meta_excludelist,
+				'use_filters'      => false,
+				'copy_thumbnail'   => true,
+				'copy_template'    => true,
+			],
+		);
+
+		$this->assertSame( $expected, $copied );
+	}
+
+	/**
+	 * Provides lists of excluded fields from the copy options, and the names of the fields that are copied.
+	 *
+	 * @return array<string, array<int, array<string>|string>>
+	 */
+	public static function provide_lists_of_excluded_fields() {
+		return [
+			'an empty list'           => [ [], [ '_wp_page_template', '_thumbnail_id', 'a_field', 'another_field' ] ],
+			'a value that is no list' => [ '', [ '_wp_page_template', '_thumbnail_id', 'a_field', 'another_field' ] ],
+			'a list with one field'   => [ [ 'a_field' ], [ '_wp_page_template', '_thumbnail_id', 'another_field' ] ],
+		];
+	}
+
+	/**
+	 * Replaces map_deep() of WordPress, which applies a function to every value in a list, also in the lists inside it.
+	 *
+	 * @return void
+	 */
+	private function stub_map_deep() {
+		$map_deep = static function ( $value, $callback ) use ( &$map_deep ) {
+			if ( ! \is_array( $value ) ) {
+				return $callback( $value );
+			}
+
+			foreach ( $value as $key => $item ) {
+				$value[ $key ] = $map_deep( $item, $callback );
+			}
+
+			return $value;
+		};
+
+		Monkey\Functions\when( '\map_deep' )->alias( $map_deep );
+	}
 }

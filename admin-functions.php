@@ -16,7 +16,6 @@ use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
-use Yoast\WP\Duplicate_Post\Utils;
 
 require_once DUPLICATE_POST_PATH . 'compat/wpml-functions.php';
 require_once DUPLICATE_POST_PATH . 'compat/jetpack-functions.php';
@@ -187,7 +186,7 @@ function duplicate_post_copy_post_meta_info( $new_id = null, $post = null ) {
  * @return string|mixed
  */
 function duplicate_post_addslashes_deep( $value ) {
-	return Utils::recursively_slash_strings( $value );
+	return map_deep( $value, 'duplicate_post_addslashes_to_strings_only' );
 }
 
 /**
@@ -197,7 +196,7 @@ function duplicate_post_addslashes_deep( $value ) {
  * @return string|mixed
  */
 function duplicate_post_addslashes_to_strings_only( $value ) {
-	return Utils::addslashes_to_strings_only( $value );
+	return is_string( $value ) ? addslashes( $value ) : $value;
 }
 
 /**

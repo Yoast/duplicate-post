@@ -22,6 +22,21 @@ class Post_Duplicator {
 	private const REFUSED_ERROR_CODE = 'duplicate_post_refused';
 
 	/**
+	 * The names of the meta fields that belong to one post and are never copied to another post.
+	 *
+	 * @var array<string>
+	 */
+	private const INTERNAL_META_NAMES = [
+		'_edit_lock',
+		'_edit_last',
+		'_dp_original',
+		'_dp_is_rewrite_republish_copy',
+		'_dp_has_rewrite_republish_copy',
+		'_dp_has_been_republished',
+		'_dp_creation_date_gmt',
+	];
+
+	/**
 	 * The options of the plugin.
 	 *
 	 * @var Plugin_Options
@@ -477,7 +492,7 @@ class Post_Duplicator {
 		if ( ! \is_array( $meta_excludelist ) ) {
 			$meta_excludelist = [];
 		}
-		$meta_excludelist = \array_merge( $meta_excludelist, Utils::get_default_filtered_meta_names() );
+		$meta_excludelist = \array_merge( $meta_excludelist, self::INTERNAL_META_NAMES );
 		if ( ! $options['copy_template'] ) {
 			$meta_excludelist[] = '_wp_page_template';
 		}
@@ -667,7 +682,7 @@ class Post_Duplicator {
 			$new_comment_id = \wp_insert_comment( $commentdata );
 			$commentmeta    = \get_comment_meta( $new_comment_id );
 			foreach ( $commentmeta as $meta_key => $meta_value ) {
-				\add_comment_meta( $new_comment_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
+				\add_comment_meta( $new_comment_id, $meta_key, $this->slash_strings( $meta_value ) );
 			}
 			$old_id_to_new[ $comment->comment_ID ] = $new_comment_id;
 		}
@@ -1008,9 +1023,27 @@ class Post_Duplicator {
 
 			foreach ( $meta_values as $meta_value ) {
 				$meta_value = \maybe_unserialize( $meta_value );
-				\add_post_meta( $new_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
+				\add_post_meta( $new_id, $meta_key, $this->slash_strings( $meta_value ) );
 			}
 		}
+	}
+
+	/**
+	 * Adds slashes to the strings in a value, also to the strings in a nested array or object.
+	 *
+	 * WordPress removes slashes from a meta value before it stores the value.
+	 *
+	 * @param array<string|int, string|int|float|bool|object|array<string|int>|null>|object|string|int|float|bool|null $value The value.
+	 *
+	 * @return array<string|int, string|int|float|bool|object|array<string|int>|null>|object|string|int|float|bool|null The value with slashes in its strings.
+	 */
+	private function slash_strings( $value ) {
+		return \map_deep(
+			$value,
+			static function ( $item ) {
+				return \is_string( $item ) ? \addslashes( $item ) : $item;
+			},
+		);
 	}
 
 	/* ********************* DEPRECATED METHODS ********************* */

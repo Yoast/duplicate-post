@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to manage the row actions.
@@ -21,11 +21,11 @@ class Row_Actions {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The options of the plugin.
@@ -38,12 +38,12 @@ class Row_Actions {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Plugin_Options $plugin_options ) {
 		$this->link_builder   = $link_builder;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -139,7 +139,7 @@ class Row_Actions {
 	public function add_rewrite_and_republish_action_link( $actions, $post ) {
 		if (
 			! $post instanceof WP_Post
-			|| ! $this->rewrite_copies->can_be_rewritten( $post )
+			|| ! $this->copy_links->can_be_rewritten( $post )
 			|| ! $this->link_builder->should_links_be_displayed( $post )
 			|| ! \is_array( $actions )
 		) {

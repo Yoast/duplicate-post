@@ -7,11 +7,11 @@ use Exception;
 use Mockery;
 use RuntimeException;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Test the Post_Republisher class.
@@ -40,11 +40,11 @@ final class Post_Republisher_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -63,13 +63,13 @@ final class Post_Republisher_Test extends TestCase {
 
 		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
 		$this->post_types       = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
 		$this->instance = new Post_Republisher(
 			$this->post_duplicator,
 			$this->post_types,
-			$this->rewrite_copies,
+			$this->copy_links,
 			$this->copy_permissions,
 		);
 	}
@@ -104,8 +104,8 @@ final class Post_Republisher_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -190,16 +190,19 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->post_name   = 'the-copy';
 		$copy->post_status = $state['copy_status'];
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $copy )
 			->andReturn( $state['is_copy'] );
 
-		Monkey\Functions\when( '\get_post_meta' )->alias(
-			static function ( $post_id, $key ) use ( $state ) {
-				return ( $state['has_original'] && $post_id === 123 && $key === '_dp_original' ) ? '1' : '';
-			},
-		);
+		$this->copy_links
+			->allows( 'get_original' )
+			->with( 123 )
+			->andReturn( ( $state['has_original'] ) ? $original : null );
+		$this->copy_links
+			->allows( 'get_original_id' )
+			->with( 123 )
+			->andReturn( ( $state['has_original'] ) ? 1 : 0 );
 
 		Monkey\Functions\when( '\get_post' )->alias(
 			static function ( $post_or_id ) use ( $copy, $original ) {
@@ -249,15 +252,7 @@ final class Post_Republisher_Test extends TestCase {
 				1,
 				$copy,
 				[
-					'meta_excludelist' => [
-						'_edit_lock',
-						'_edit_last',
-						'_dp_original',
-						'_dp_is_rewrite_republish_copy',
-						'_dp_has_rewrite_republish_copy',
-						'_dp_has_been_republished',
-						'_dp_creation_date_gmt',
-					],
+					'meta_excludelist' => [],
 					'use_filters'      => false,
 					'copy_thumbnail'   => true,
 					'copy_template'    => true,
@@ -549,8 +544,8 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $post->ID )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( $input['is_copy'] );
 
@@ -679,8 +674,8 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_republish_request_without_a_post() {
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->never();
 
 		$this->expect_no_republish();
@@ -843,14 +838,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $original );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $original )
 			->andReturnFalse();
 
-		$this->rewrite_copies
-			->expects( 'get_copy' )
+		$this->copy_links
+			->expects( 'get_rewrite_copy' )
 			->once()
 			->with( $original )
 			->andReturn( $copy );
@@ -899,14 +894,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $copy );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $copy )
 			->andReturnTrue();
 
-		$this->rewrite_copies
-			->expects( 'get_copy' )
+		$this->copy_links
+			->expects( 'get_rewrite_copy' )
 			->never();
 
 		$this->expect_no_deleted_copy();
@@ -925,8 +920,8 @@ final class Post_Republisher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->never();
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->never();
 
 		$this->expect_no_deleted_copy();

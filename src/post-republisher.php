@@ -28,11 +28,11 @@ class Post_Republisher {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -46,13 +46,13 @@ class Post_Republisher {
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
 	 * @param Post_Types       $post_types       The post types that the plugin works on.
-	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
 		$this->post_duplicator  = $post_duplicator;
 		$this->post_types       = $post_types;
-		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_links       = $copy_links;
 		$this->copy_permissions = $copy_permissions;
 	}
 
@@ -129,7 +129,7 @@ class Post_Republisher {
 
 		$post = \get_post( $postarr['ID'] );
 
-		if ( ! $post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return $data;
 		}
 
@@ -148,7 +148,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	private function handle_republish_request( $post ) {
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
@@ -160,7 +160,7 @@ class Post_Republisher {
 			return;
 		}
 
-		$original_post = Utils::get_original( $post->ID );
+		$original_post = $this->copy_links->get_original( $post->ID );
 
 		if ( ! $original_post ) {
 			return;
@@ -226,11 +226,11 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_scheduled_post( $copy ) {
-		if ( ! $copy instanceof WP_Post || ! $this->rewrite_copies->is_copy( $copy ) ) {
+		if ( ! $copy instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $copy ) ) {
 			return;
 		}
 
-		$original_post = Utils::get_original( $copy->ID );
+		$original_post = $this->copy_links->get_original( $copy->ID );
 
 		// If the original post was permanently deleted, we don't want to republish, so trash instead.
 		if ( ! $original_post ) {
@@ -261,12 +261,12 @@ class Post_Republisher {
 		$post_id = \intval( \wp_unslash( $_GET['post'] ) );
 		$post    = \get_post( $post_id );
 
-		if ( ! $post || $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post || $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
 		// Check if this post has an orphaned R&R copy.
-		$copy = $this->rewrite_copies->get_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( ! $copy ) {
 			return;
@@ -444,7 +444,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	protected function republish_post_taxonomies( $post ) {
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		$copy_taxonomies_options = [
 			'taxonomies_excludelist' => [],
@@ -462,10 +462,10 @@ class Post_Republisher {
 	 * @return void
 	 */
 	protected function republish_post_meta( $post ) {
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		$copy_meta_options = [
-			'meta_excludelist' => Utils::get_default_filtered_meta_names(),
+			'meta_excludelist' => [],
 			'use_filters'      => false,
 			'copy_thumbnail'   => true,
 			'copy_template'    => true,
@@ -544,11 +544,11 @@ class Post_Republisher {
 	public function clean_up_when_copy_manually_deleted( $post_id ) {
 		$post = \get_post( $post_id );
 
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post_id );
+		$original_post_id = $this->copy_links->get_original_id( $post_id );
 		\delete_post_meta( $original_post_id, '_dp_has_rewrite_republish_copy' );
 	}
 

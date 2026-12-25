@@ -6,7 +6,7 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 
 /**
  * Duplicate Post handler class for REST API endpoints.
@@ -25,19 +25,19 @@ class Rest_API_Handler {
 	public const REST_NAMESPACE = 'duplicate-post/v1';
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links $copy_links The links between a post and its copies.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies ) {
-		$this->rewrite_copies = $rewrite_copies;
+	public function __construct( Copy_Links $copy_links ) {
+		$this->copy_links = $copy_links;
 	}
 
 	/**
@@ -104,7 +104,7 @@ class Rest_API_Handler {
 			);
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			return new WP_Error(
 				'rest_forbidden',
 				\__( 'Cannot remove original reference from a Rewrite & Republish copy.', 'duplicate-post' ),
