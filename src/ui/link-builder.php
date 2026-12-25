@@ -76,7 +76,7 @@ class Link_Builder {
 	 * @return string The URL for the link.
 	 */
 	public function build_rewrite_and_republish_link( $post, $context = 'display' ) {
-		return $this->build_link( $post, $context, 'duplicate_post_rewrite' );
+		return $this->build_action_link( $post, $context, 'duplicate_post_rewrite' );
 	}
 
 	/**
@@ -88,7 +88,7 @@ class Link_Builder {
 	 * @return string The URL for the link.
 	 */
 	public function build_clone_link( $post, $context = 'display' ) {
-		return $this->build_link( $post, $context, 'duplicate_post_clone' );
+		return $this->build_action_link( $post, $context, 'duplicate_post_clone' );
 	}
 
 	/**
@@ -100,7 +100,7 @@ class Link_Builder {
 	 * @return string The URL for the link.
 	 */
 	public function build_new_draft_link( $post, $context = 'display' ) {
-		return $this->build_link( $post, $context, 'duplicate_post_new_draft' );
+		return $this->build_action_link( $post, $context, 'duplicate_post_new_draft' );
 	}
 
 	/**
@@ -112,7 +112,7 @@ class Link_Builder {
 	 * @return string The URL for the link.
 	 */
 	public function build_check_link( $post, $context = 'display' ) {
-		return $this->build_link( $post, $context, 'duplicate_post_check_changes' );
+		return $this->build_action_link( $post, $context, 'duplicate_post_check_changes' );
 	}
 
 	/**
@@ -124,7 +124,7 @@ class Link_Builder {
 	 *
 	 * @return string The URL for the link.
 	 */
-	public function build_link( $post, $context, $action_name ) {
+	private function build_action_link( $post, $context, $action_name ) {
 		$post = \get_post( $post );
 		if ( ! $post instanceof WP_Post ) {
 			return '';
@@ -151,5 +151,25 @@ class Link_Builder {
 			\apply_filters( 'duplicate_post_get_clone_post_link', \admin_url( 'admin.php' . $action ), $post->ID, $context, $action_name ),
 			$action_name . '_' . $post->ID,
 		);
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Builds URL for duplication action.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param int|WP_Post $post        The post object or ID.
+	 * @param string      $context     The context in which the URL will be used.
+	 * @param string      $action_name The action for the URL.
+	 *
+	 * @return string The URL for the link.
+	 */
+	public function build_link( $post, $context, $action_name ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_action_link( $post, $context, $action_name );
 	}
 }

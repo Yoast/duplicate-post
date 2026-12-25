@@ -634,7 +634,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that the texts of the publish button are changed for a Rewrite & Republish copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @dataProvider provide_editor_screens
 	 *
@@ -654,7 +654,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that the texts of the publish button stay as they are for another post and on another screen.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_republish_strings_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @dataProvider provide_posts_with_unchanged_texts
 	 *
@@ -689,7 +689,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that the text of the schedule button is changed for a Rewrite & Republish copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @dataProvider provide_editor_screens
 	 *
@@ -708,7 +708,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that the text of the schedule button stays as it is for another post and on another screen.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_schedule_strings_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @dataProvider provide_posts_with_unchanged_texts
 	 *
@@ -743,7 +743,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that the notices stay as they are for another post and on another screen.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @dataProvider provide_posts_with_unchanged_texts
 	 *
@@ -766,7 +766,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests the change_scheduled_notice_classic_editor function when the copy should be changed for a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @return void
 	 */
@@ -886,7 +886,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests the change_scheduled_notice_classic_editor function when the copy should be changed for a page.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @return void
 	 */
@@ -1006,7 +1006,7 @@ final class Classic_Editor_Test extends TestCase {
 	 * Tests that change_scheduled_notice_classic_editor escapes a malicious post title (CVE-2026-53740).
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::change_scheduled_notice_classic_editor
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::should_change_rewrite_republish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Classic_Editor::is_editing_rewrite_copy
 	 *
 	 * @return void
 	 */

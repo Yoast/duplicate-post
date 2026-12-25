@@ -178,7 +178,7 @@ final class Link_Builder_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_clone_link
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_new_draft_link
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_check_link
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_action_link
 	 *
 	 * @dataProvider provide_links
 	 *
@@ -256,7 +256,7 @@ final class Link_Builder_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_clone_link
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_new_draft_link
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_check_link
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::build_action_link
 	 *
 	 * @dataProvider provide_link_methods
 	 *

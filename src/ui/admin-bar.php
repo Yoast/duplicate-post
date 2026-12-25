@@ -90,7 +90,7 @@ class Admin_Bar {
 			return;
 		}
 
-		$post = $this->get_current_post();
+		$post = $this->find_current_post();
 
 		if ( ! $post ) {
 			return;
@@ -160,7 +160,7 @@ class Admin_Bar {
 			return;
 		}
 
-		$post = $this->get_current_post();
+		$post = $this->find_current_post();
 
 		if ( ! $post ) {
 			return;
@@ -176,7 +176,7 @@ class Admin_Bar {
 	 *
 	 * @return false|WP_Post The Post object, false if we are not on a post.
 	 */
-	public function get_current_post() {
+	private function find_current_post() {
 		global $wp_the_query;
 
 		if ( \is_admin() ) {
@@ -219,5 +219,23 @@ class Admin_Bar {
 		}
 
 		return $post_type_object->public && $post_type_object->show_in_admin_bar;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Returns the current post object (both if it's displayed or being edited).
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @global \WP_Query $wp_the_query
+	 *
+	 * @return false|WP_Post The Post object, false if we are not on a post.
+	 */
+	public function get_current_post() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->find_current_post();
 	}
 }

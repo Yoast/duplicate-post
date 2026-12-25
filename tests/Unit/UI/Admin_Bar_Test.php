@@ -271,7 +271,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * Tests which entries the admin bar gets for each combination of the settings.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::find_current_post
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
 	 *
 	 * @dataProvider provide_link_settings
@@ -376,7 +376,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * Tests that the admin bar gets its entries on each request that has a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::find_current_post
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
 	 *
 	 * @dataProvider provide_requests_with_a_post
@@ -403,7 +403,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * Tests that the admin bar gets no entry on a request without a post that the links are for.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::find_current_post
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
 	 *
 	 * @dataProvider provide_requests_without_a_post
@@ -451,7 +451,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * Tests that the styles are loaded on each request that has a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::enqueue_styles
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::find_current_post
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
 	 *
 	 * @dataProvider provide_requests_with_a_post
@@ -477,7 +477,7 @@ final class Admin_Bar_Test extends TestCase {
 	 * Tests that the styles are not loaded on a request without a post that the links are for.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::enqueue_styles
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::get_current_post
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::find_current_post
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::post_type_has_admin_bar
 	 *
 	 * @dataProvider provide_requests_without_a_post

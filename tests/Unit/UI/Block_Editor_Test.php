@@ -406,10 +406,10 @@ final class Block_Editor_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::generate_js_object
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_changes_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
 	 *
 	 * @dataProvider provide_post_states
 	 *
@@ -612,10 +612,10 @@ final class Block_Editor_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_elementor_script
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::generate_js_object
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_permalink
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_changes_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
 	 *
 	 * @return void
 	 */
