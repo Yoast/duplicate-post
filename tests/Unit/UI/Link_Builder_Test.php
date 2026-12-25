@@ -5,9 +5,9 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
@@ -33,9 +33,9 @@ final class Link_Builder_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -53,10 +53,10 @@ final class Link_Builder_Test extends TestCase {
 		parent::set_up();
 
 		$this->post_types       = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = new Link_Builder( $this->post_types, $this->rewrite_copies, $this->copy_permissions );
+		$this->instance = new Link_Builder( $this->post_types, $this->copy_links, $this->copy_permissions );
 	}
 
 	/**
@@ -68,7 +68,7 @@ final class Link_Builder_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertSame( $this->post_types, $this->getPropertyValue( $this->instance, 'post_types' ) );
-		$this->assertSame( $this->rewrite_copies, $this->getPropertyValue( $this->instance, 'rewrite_copies' ) );
+		$this->assertSame( $this->copy_links, $this->getPropertyValue( $this->instance, 'copy_links' ) );
 		$this->assertSame( $this->copy_permissions, $this->getPropertyValue( $this->instance, 'copy_permissions' ) );
 	}
 
@@ -106,8 +106,8 @@ final class Link_Builder_Test extends TestCase {
 				->andReturn( $is_type_enabled );
 		}
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( $is_copy );
 
@@ -148,7 +148,7 @@ final class Link_Builder_Test extends TestCase {
 
 		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturn( $can_user_copy );
 		$this->post_types->allows( 'is_enabled' )->andReturn( true );
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( $is_copy );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( $is_copy );
 
 		Monkey\Filters\expectApplied( 'duplicate_post_show_link' )
 			->once()

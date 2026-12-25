@@ -5,8 +5,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
@@ -54,9 +54,9 @@ final class Block_Editor_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -96,14 +96,14 @@ final class Block_Editor_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder   = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
-		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+		$this->link_builder  = Mockery::mock( Link_Builder::class );
+		$this->copy_links    = Mockery::mock( Copy_Links::class );
+		$this->edit_screen   = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = new Block_Editor(
 			$this->link_builder,
-			$this->rewrite_copies,
+			$this->copy_links,
 			$this->edit_screen,
 			$this->asset_manager,
 			$this->plugin_options,
@@ -157,8 +157,8 @@ final class Block_Editor_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies->allows( 'is_copy' )->with( $post )->andReturn( $state['is_copy'] );
-		$this->rewrite_copies->allows( 'has_copy' )->with( $post )->andReturn( $state['has_copy'] );
+		$this->copy_links->allows( 'is_rewrite_copy' )->with( $post )->andReturn( $state['is_copy'] );
+		$this->copy_links->allows( 'has_rewrite_copy' )->with( $post )->andReturn( $state['has_copy'] );
 
 		$this->link_builder->allows( 'should_links_be_displayed' )->with( $post )->andReturn( $state['show_links'] );
 		$this->link_builder->allows( 'build_new_draft_link' )->with( $post )->andReturn( 'http://fakeu.rl/new_draft' );
@@ -222,8 +222,8 @@ final class Block_Editor_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -323,13 +323,13 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\when( '\get_post' )
 			->justReturn( $post );
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( $original['is_rewrite_and_republish_copy'] );
 
-		$this->rewrite_copies
-			->allows( 'has_copy' )
+		$this->copy_links
+			->allows( 'has_rewrite_copy' )
 			->with( $post )
 			->andReturn( $original['has_rewrite_and_republish_copy'] );
 
@@ -672,8 +672,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -700,8 +700,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnFalse();

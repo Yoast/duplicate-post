@@ -4,8 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 
@@ -17,9 +17,9 @@ final class Post_States_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The instance.
@@ -45,9 +45,9 @@ final class Post_States_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
 
-		$this->instance = new Post_States( $this->rewrite_copies, $this->plugin_options );
+		$this->instance = new Post_States( $this->copy_links, $this->plugin_options );
 	}
 
 	/**
@@ -59,8 +59,8 @@ final class Post_States_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 	}
 
@@ -104,8 +104,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturn( $original );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -142,8 +142,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnNull();
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->never();
 
 		$this->plugin_options->expects( 'get' )
@@ -188,8 +188,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturn( $original );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -230,8 +230,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnNull();
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->never();
 
 		$utils->expects( 'get_edit_or_view_link' )

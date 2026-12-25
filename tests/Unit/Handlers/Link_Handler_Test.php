@@ -6,10 +6,10 @@ use Brain\Monkey;
 use Exception;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Handlers\Link_Handler;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -27,9 +27,9 @@ final class Link_Handler_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -64,10 +64,10 @@ final class Link_Handler_Test extends TestCase {
 		$this->stubTranslationFunctions();
 
 		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
-		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = new Link_Handler( $this->post_duplicator, $this->rewrite_copies, $this->copy_permissions );
+		$this->instance = new Link_Handler( $this->post_duplicator, $this->copy_links, $this->copy_permissions );
 
 		$this->post     = Mockery::mock( WP_Post::class );
 		$this->post->ID = 123;

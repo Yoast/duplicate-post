@@ -3,9 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post link builder.
@@ -24,9 +24,9 @@ class Link_Builder {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -39,12 +39,12 @@ class Link_Builder {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types       $post_types       The post types that the plugin works on.
-	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The relationship between a post and its Rewrite & Republish copy.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
 		$this->post_types       = $post_types;
-		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_links       = $copy_links;
 		$this->copy_permissions = $copy_permissions;
 	}
 
@@ -66,7 +66,7 @@ class Link_Builder {
 		 */
 		$display_links = \apply_filters( 'duplicate_post_show_link', $this->copy_permissions->can_user_copy_post( $post ) && $this->post_types->is_enabled( $post->post_type ), $post );
 
-		return ! $this->rewrite_copies->is_copy( $post ) && $display_links;
+		return ! $this->copy_links->is_rewrite_copy( $post ) && $display_links;
 	}
 
 	/**

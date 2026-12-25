@@ -30,9 +30,9 @@ class Post_Republisher {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -46,13 +46,13 @@ class Post_Republisher {
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
 	 * @param Post_Types       $post_types       The post types that the plugin works on.
-	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The relationship between a post and its Rewrite & Republish copy.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
 		$this->post_duplicator  = $post_duplicator;
 		$this->post_types       = $post_types;
-		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_links       = $copy_links;
 		$this->copy_permissions = $copy_permissions;
 	}
 
@@ -129,7 +129,7 @@ class Post_Republisher {
 
 		$post = \get_post( $postarr['ID'] );
 
-		if ( ! $post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return $data;
 		}
 
@@ -148,7 +148,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	private function handle_republish_request( $post ) {
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
@@ -226,7 +226,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_scheduled_post( $copy ) {
-		if ( ! $copy instanceof WP_Post || ! $this->rewrite_copies->is_copy( $copy ) ) {
+		if ( ! $copy instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $copy ) ) {
 			return;
 		}
 
@@ -261,12 +261,12 @@ class Post_Republisher {
 		$post_id = \intval( \wp_unslash( $_GET['post'] ) );
 		$post    = \get_post( $post_id );
 
-		if ( ! $post || $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post || $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
 		// Check if this post has an orphaned R&R copy.
-		$copy = $this->rewrite_copies->get_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( ! $copy ) {
 			return;
@@ -544,7 +544,7 @@ class Post_Republisher {
 	public function clean_up_when_copy_manually_deleted( $post_id ) {
 		$post = \get_post( $post_id );
 
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 

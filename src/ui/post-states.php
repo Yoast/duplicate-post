@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -17,9 +17,9 @@ class Post_States {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The options of the plugin.
@@ -31,11 +31,11 @@ class Post_States {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
-		$this->rewrite_copies = $rewrite_copies;
+	public function __construct( Copy_Links $copy_links, Plugin_Options $plugin_options ) {
+		$this->copy_links     = $copy_links;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -68,7 +68,7 @@ class Post_States {
 			return $post_states;
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			/* translators: %s: Original item link (to view or edit) or title. */
 			$post_states['duplicate_post_original_item'] = \sprintf( \esc_html__( 'Rewrite & Republish of %s', 'duplicate-post' ), Utils::get_edit_or_view_link( $original_item ) );
 			return $post_states;

@@ -3,9 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -25,9 +25,9 @@ class Metabox {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The options of the plugin.
@@ -40,12 +40,12 @@ class Metabox {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types     $post_types     The post types that the plugin works on.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Plugin_Options $plugin_options ) {
 		$this->post_types     = $post_types;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -104,7 +104,7 @@ class Metabox {
 	 */
 	public function custom_metabox_html( $post, $metabox ) {
 		$original_item = $metabox['args']['original'];
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			?>
 		<p>
 			<input type="checkbox"

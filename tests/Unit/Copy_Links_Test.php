@@ -5,17 +5,17 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 
 /**
- * Test the Rewrite_Copies class.
+ * Test the Copy_Links class.
  */
-final class Rewrite_Copies_Test extends TestCase {
+final class Copy_Links_Test extends TestCase {
 
 	/**
 	 * The instance.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
 	protected $instance;
 
@@ -34,16 +34,16 @@ final class Rewrite_Copies_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->instance = new Rewrite_Copies();
+		$this->instance = new Copy_Links();
 
 		$this->post     = Mockery::mock( WP_Post::class );
 		$this->post->ID = 123;
 	}
 
 	/**
-	 * Tests the is_copy function.
+	 * Tests the is_rewrite_copy function.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::is_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
 	 *
 	 * @dataProvider provide_stored_copy_marks
 	 *
@@ -52,13 +52,13 @@ final class Rewrite_Copies_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_is_copy( $stored, $expected ) {
+	public function test_is_rewrite_copy( $stored, $expected ) {
 		Functions\expect( 'get_post_meta' )
 			->once()
 			->with( 123, '_dp_is_rewrite_republish_copy', true )
 			->andReturn( $stored );
 
-		$this->assertSame( $expected, $this->instance->is_copy( $this->post ) );
+		$this->assertSame( $expected, $this->instance->is_rewrite_copy( $this->post ) );
 	}
 
 	/**
@@ -77,14 +77,14 @@ final class Rewrite_Copies_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that get_copy returns the post that the stored ID points to.
+	 * Tests that get_rewrite_copy returns the post that the stored ID points to.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy_id
 	 *
 	 * @return void
 	 */
-	public function test_get_copy() {
+	public function test_get_rewrite_copy() {
 		$copy = Mockery::mock( WP_Post::class );
 
 		Functions\expect( 'get_post_meta' )
@@ -97,18 +97,18 @@ final class Rewrite_Copies_Test extends TestCase {
 			->with( '124' )
 			->andReturn( $copy );
 
-		$this->assertSame( $copy, $this->instance->get_copy( $this->post ) );
+		$this->assertSame( $copy, $this->instance->get_rewrite_copy( $this->post ) );
 	}
 
 	/**
-	 * Tests that get_copy returns null and does not look for a post when no ID is stored.
+	 * Tests that get_rewrite_copy returns null and does not look for a post when no ID is stored.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy_id
 	 *
 	 * @return void
 	 */
-	public function test_get_copy_without_a_stored_id() {
+	public function test_get_rewrite_copy_without_a_stored_id() {
 		Functions\expect( 'get_post_meta' )
 			->once()
 			->with( 123, '_dp_has_rewrite_republish_copy', true )
@@ -116,17 +116,17 @@ final class Rewrite_Copies_Test extends TestCase {
 
 		Functions\expect( 'get_post' )->never();
 
-		$this->assertNull( $this->instance->get_copy( $this->post ) );
+		$this->assertNull( $this->instance->get_rewrite_copy( $this->post ) );
 	}
 
 	/**
-	 * Tests that get_copy returns null when the stored ID points to a post that is gone.
+	 * Tests that get_rewrite_copy returns null when the stored ID points to a post that is gone.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy
 	 *
 	 * @return void
 	 */
-	public function test_get_copy_of_a_deleted_copy() {
+	public function test_get_rewrite_copy_of_a_deleted_copy() {
 		Functions\expect( 'get_post_meta' )
 			->once()
 			->with( 123, '_dp_has_rewrite_republish_copy', true )
@@ -137,14 +137,14 @@ final class Rewrite_Copies_Test extends TestCase {
 			->with( '124' )
 			->andReturn( null );
 
-		$this->assertNull( $this->instance->get_copy( $this->post ) );
+		$this->assertNull( $this->instance->get_rewrite_copy( $this->post ) );
 	}
 
 	/**
-	 * Tests the has_copy function.
+	 * Tests the has_rewrite_copy function.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::has_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::get_copy_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::has_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy_id
 	 *
 	 * @dataProvider provide_stored_copy_ids
 	 *
@@ -153,7 +153,7 @@ final class Rewrite_Copies_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_has_copy( $stored, $expected ) {
+	public function test_has_rewrite_copy( $stored, $expected ) {
 		Functions\expect( 'get_post_meta' )
 			->once()
 			->with( 123, '_dp_has_rewrite_republish_copy', true )
@@ -161,7 +161,7 @@ final class Rewrite_Copies_Test extends TestCase {
 
 		Functions\expect( 'get_post' )->never();
 
-		$this->assertSame( $expected, $this->instance->has_copy( $this->post ) );
+		$this->assertSame( $expected, $this->instance->has_rewrite_copy( $this->post ) );
 	}
 
 	/**
@@ -180,7 +180,7 @@ final class Rewrite_Copies_Test extends TestCase {
 	/**
 	 * Tests the can_be_rewritten function.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::can_be_rewritten
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::can_be_rewritten
 	 *
 	 * @dataProvider provide_posts_to_rewrite
 	 *
@@ -226,7 +226,7 @@ final class Rewrite_Copies_Test extends TestCase {
 	/**
 	 * Tests that can_be_rewritten reads nothing from the database for a post that is not published.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Rewrite_Copies::can_be_rewritten
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::can_be_rewritten
 	 *
 	 * @return void
 	 */

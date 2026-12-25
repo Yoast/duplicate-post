@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to manage the classic editor UI.
@@ -23,9 +23,9 @@ class Classic_Editor {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -52,14 +52,14 @@ class Classic_Editor {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder   = $link_builder;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
 		$this->edit_screen    = $edit_screen;
 		$this->asset_manager  = $asset_manager;
 		$this->plugin_options = $plugin_options;
@@ -120,7 +120,7 @@ class Classic_Editor {
 			$id   = \intval( \wp_unslash( $_GET['post'] ) );
 			$post = \get_post( $id );
 
-			if ( $post !== null && $this->rewrite_copies->is_copy( $post ) ) {
+			if ( $post !== null && $this->copy_links->is_rewrite_copy( $post ) ) {
 				$this->asset_manager->enqueue_strings_script();
 			}
 		}
@@ -186,7 +186,7 @@ class Classic_Editor {
 
 		if (
 			$post instanceof WP_Post
-			&& $this->rewrite_copies->can_be_rewritten( $post )
+			&& $this->copy_links->can_be_rewritten( $post )
 			&& $this->link_builder->should_links_be_displayed( $post )
 		) {
 			?>
@@ -213,7 +213,7 @@ class Classic_Editor {
 			}
 		}
 
-		if ( $post instanceof WP_Post && $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $post instanceof WP_Post && $this->copy_links->is_rewrite_copy( $post ) ) {
 			?>
 				<div id="check-changes-action" class="misc-pub-section">
 					<?php \esc_html_e( 'Do you want to compare your changes with the original version before merging? Please save any changes first.', 'duplicate-post' ); ?>
@@ -339,7 +339,7 @@ class Classic_Editor {
 			return false;
 		}
 
-		return $this->rewrite_copies->is_copy( $post );
+		return $this->copy_links->is_rewrite_copy( $post );
 	}
 
 	/**
@@ -351,7 +351,7 @@ class Classic_Editor {
 	 * @return void
 	 */
 	public function remove_slug_meta_box( $post_type, $post ) {
-		if ( $post instanceof WP_Post && $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $post instanceof WP_Post && $this->copy_links->is_rewrite_copy( $post ) ) {
 			\remove_meta_box( 'slugdiv', $post_type, 'normal' );
 		}
 	}
@@ -372,7 +372,7 @@ class Classic_Editor {
 			return $html;
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			return '';
 		}
 

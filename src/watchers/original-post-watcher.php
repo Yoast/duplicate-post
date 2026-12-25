@@ -3,7 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Utils;
 
@@ -21,9 +21,9 @@ class Original_Post_Watcher {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -35,12 +35,12 @@ class Original_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
-	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Copy_Links  $copy_links  The relationship between a post and its Rewrite & Republish copy.
+	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen ) {
-		$this->rewrite_copies = $rewrite_copies;
-		$this->edit_screen    = $edit_screen;
+	public function __construct( Copy_Links $copy_links, Edit_Screen $edit_screen ) {
+		$this->copy_links  = $copy_links;
+		$this->edit_screen = $edit_screen;
 	}
 
 	/**
@@ -124,7 +124,7 @@ class Original_Post_Watcher {
 	 * @return bool Whether the original post has changed since the creation of the copy.
 	 */
 	private function has_original_changed( WP_Post $post ) {
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return false;
 		}
 

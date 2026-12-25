@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to manage the admin bar.
@@ -23,9 +23,9 @@ class Admin_Bar {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -52,14 +52,14 @@ class Admin_Bar {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
 	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder   = $link_builder;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
 		$this->edit_screen    = $edit_screen;
 		$this->asset_manager  = $asset_manager;
 		$this->plugin_options = $plugin_options;
@@ -100,7 +100,7 @@ class Admin_Bar {
 
 		$show_new_draft             = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 );
 		$show_rewrite_and_republish = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
-									&& $this->rewrite_copies->can_be_rewritten( $post );
+									&& $this->copy_links->can_be_rewritten( $post );
 
 		if ( $show_new_draft && $show_rewrite_and_republish ) {
 			$wp_admin_bar->add_menu(

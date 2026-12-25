@@ -5,7 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Watchers;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher;
@@ -18,9 +18,9 @@ final class Original_Post_Watcher_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -44,10 +44,10 @@ final class Original_Post_Watcher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
+		$this->copy_links  = Mockery::mock( Copy_Links::class );
+		$this->edit_screen = Mockery::mock( Edit_Screen::class );
 
-		$this->instance = new Original_Post_Watcher( $this->rewrite_copies, $this->edit_screen );
+		$this->instance = new Original_Post_Watcher( $this->copy_links, $this->edit_screen );
 	}
 
 	/**
@@ -64,8 +64,8 @@ final class Original_Post_Watcher_Test extends TestCase {
 		$original                    = Mockery::mock( WP_Post::class );
 		$original->post_modified_gmt = $original_modified;
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -96,8 +96,8 @@ final class Original_Post_Watcher_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -181,8 +181,8 @@ final class Original_Post_Watcher_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturnFalse();
 

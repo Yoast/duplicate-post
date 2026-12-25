@@ -5,11 +5,11 @@ namespace Yoast\WP\Duplicate_Post;
 use WP_Post;
 
 /**
- * The relationship between a post and its Rewrite & Republish copy.
+ * The links between a post and its copies.
  *
  * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
-class Rewrite_Copies {
+class Copy_Links {
 
 	/**
 	 * Determines if the post is a copy intended for Rewrite & Republish.
@@ -18,7 +18,7 @@ class Rewrite_Copies {
 	 *
 	 * @return bool Whether the post is a copy intended for Rewrite & Republish.
 	 */
-	public function is_copy( WP_Post $post ) {
+	public function is_rewrite_copy( WP_Post $post ) {
 		return ( (int) \get_post_meta( $post->ID, '_dp_is_rewrite_republish_copy', true ) === 1 );
 	}
 
@@ -29,8 +29,8 @@ class Rewrite_Copies {
 	 *
 	 * @return WP_Post|null The copy's post object or null if it doesn't exist.
 	 */
-	public function get_copy( WP_Post $post ) {
-		$copy_id = $this->get_copy_id( $post );
+	public function get_rewrite_copy( WP_Post $post ) {
+		$copy_id = $this->get_rewrite_copy_id( $post );
 
 		if ( empty( $copy_id ) ) {
 			return null;
@@ -46,8 +46,8 @@ class Rewrite_Copies {
 	 *
 	 * @return bool Whether the post has a copy intended for Rewrite & Republish.
 	 */
-	public function has_copy( WP_Post $post ) {
-		return ( ! empty( $this->get_copy_id( $post ) ) );
+	public function has_rewrite_copy( WP_Post $post ) {
+		return ( ! empty( $this->get_rewrite_copy_id( $post ) ) );
 	}
 
 	/**
@@ -59,8 +59,8 @@ class Rewrite_Copies {
 	 */
 	public function can_be_rewritten( WP_Post $post ) {
 		return $post->post_status === 'publish'
-			&& ! $this->is_copy( $post )
-			&& ! $this->has_copy( $post );
+			&& ! $this->is_rewrite_copy( $post )
+			&& ! $this->has_rewrite_copy( $post );
 	}
 
 	/**
@@ -70,7 +70,7 @@ class Rewrite_Copies {
 	 *
 	 * @return int|string The stored ID of the copy, or an empty string when the post has no copy.
 	 */
-	private function get_copy_id( WP_Post $post ) {
+	private function get_rewrite_copy_id( WP_Post $post ) {
 		return \get_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', true );
 	}
 }

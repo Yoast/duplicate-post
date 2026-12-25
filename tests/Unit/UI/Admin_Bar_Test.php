@@ -8,8 +8,8 @@ use WP_Admin_Bar;
 use WP_Post;
 use WP_Query;
 use WP_Term;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
@@ -31,9 +31,9 @@ final class Admin_Bar_Test extends TestCase {
 	/**
 	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -73,14 +73,14 @@ final class Admin_Bar_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder   = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
-		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+		$this->link_builder  = Mockery::mock( Link_Builder::class );
+		$this->copy_links    = Mockery::mock( Copy_Links::class );
+		$this->edit_screen   = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = new Admin_Bar(
 			$this->link_builder,
-			$this->rewrite_copies,
+			$this->copy_links,
 			$this->edit_screen,
 			$this->asset_manager,
 			$this->plugin_options,
@@ -196,7 +196,7 @@ final class Admin_Bar_Test extends TestCase {
 			->with( 'duplicate_post_show_link', 'rewrite_republish' )
 			->andReturn( $rewrite_republish );
 
-		$this->rewrite_copies
+		$this->copy_links
 			->allows( 'can_be_rewritten' )
 			->with( $post )
 			->andReturn( $can_be_rewritten );
@@ -230,8 +230,8 @@ final class Admin_Bar_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
