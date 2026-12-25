@@ -133,10 +133,10 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests the values of the new post when the copy is made without options.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_options
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_title
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_status
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_copy_options
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
 	 *
 	 * @return void
 	 */
@@ -169,7 +169,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests the title of the copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_title
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::build_copy_title
 	 * @dataProvider generate_copy_title_provider
 	 *
@@ -253,7 +253,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests the status of the copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::limit_status_to_capabilities
 	 * @dataProvider generate_copy_status_provider
 	 *
@@ -340,7 +340,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests the author of the copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author_id
 	 * @dataProvider generate_copy_author_provider
 	 *

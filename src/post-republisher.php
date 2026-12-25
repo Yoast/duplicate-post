@@ -145,7 +145,7 @@ class Post_Republisher {
 	 *
 	 * @return void
 	 */
-	public function republish_request( $post ) {
+	private function handle_republish_request( $post ) {
 		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
 			return;
 		}
@@ -180,7 +180,7 @@ class Post_Republisher {
 			$this->republish( $post, $original_post );
 
 			// Trigger the redirect in the Classic Editor.
-			if ( $this->is_classic_editor_post_request() ) {
+			if ( $this->is_classic_editor_request() ) {
 				$this->redirect( $original_post->ID, $post->ID );
 			}
 		}
@@ -194,7 +194,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_after_rest_api_request( $post ) {
-		$this->republish_request( $post );
+		$this->handle_republish_request( $post );
 	}
 
 	/**
@@ -209,11 +209,11 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_after_post_request( $post_id, $post ) {
-		if ( $this->is_rest_request() ) {
+		if ( $this->is_rest_api_request() ) {
 			return;
 		}
 
-		$this->republish_request( $post );
+		$this->handle_republish_request( $post );
 	}
 
 	/**
@@ -302,8 +302,8 @@ class Post_Republisher {
 	 *
 	 * @return bool Whether the request is the Classic Editor POST request.
 	 */
-	public function is_classic_editor_post_request() {
-		if ( $this->is_rest_request() || \wp_doing_ajax() ) {
+	private function is_classic_editor_request() {
+		if ( $this->is_rest_api_request() || \wp_doing_ajax() ) {
 			return false;
 		}
 
@@ -315,7 +315,7 @@ class Post_Republisher {
 	 *
 	 * @return bool Whether or not the request is a REST request.
 	 */
-	public function is_rest_request() {
+	private function is_rest_api_request() {
 		return \defined( 'REST_REQUEST' ) && \REST_REQUEST;
 	}
 
@@ -559,5 +559,51 @@ class Post_Republisher {
 	 */
 	private function is_copy_allowed_to_be_republished( WP_Post $post ) {
 		return \in_array( $post->post_status, [ 'dp-rewrite-republish', 'private' ], true );
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Executes the republish request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The copy's post object.
+	 *
+	 * @return void
+	 */
+	public function republish_request( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$this->handle_republish_request( $post );
+	}
+
+	/**
+	 * Checks whether a request is the Classic Editor POST request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return bool Whether the request is the Classic Editor POST request.
+	 */
+	public function is_classic_editor_post_request() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_classic_editor_request();
+	}
+
+	/**
+	 * Determines whether the current request is a REST request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return bool Whether or not the request is a REST request.
+	 */
+	public function is_rest_request() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_rest_api_request();
 	}
 }

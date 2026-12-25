@@ -192,7 +192,7 @@ class Service_Provider {
 	 *
 	 * @return void
 	 */
-	public static function register( Container $container ) {
+	private static function register( Container $container ) {
 		foreach ( self::CONSTRUCTOR_ARGUMENTS as $class_name => $argument_classes ) {
 			$container->set(
 				$class_name,

@@ -356,9 +356,9 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish from the Classic Editor redirects to the original.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::redirect
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
@@ -419,9 +419,9 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish does not redirect when the request does not come from the Classic Editor.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
@@ -473,9 +473,9 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
@@ -590,7 +590,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request makes the copy overwrite its original.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
@@ -634,7 +634,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request does nothing when there is nothing to republish at this moment.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 *
 	 * @dataProvider provide_posts_that_are_not_republished
@@ -674,7 +674,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request does nothing for something that is not a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -692,7 +692,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request sets the copy back to a draft and stops when the user may not republish.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::revert_unauthorized_copy
 	 *

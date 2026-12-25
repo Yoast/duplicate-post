@@ -46,7 +46,7 @@ class Container {
 	 *
 	 * @return bool Whether the container can hand out the object.
 	 */
-	public function has( $id ) {
+	private function has( $id ) {
 		return isset( $this->recipes[ $id ] );
 	}
 

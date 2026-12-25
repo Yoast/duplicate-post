@@ -181,9 +181,9 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_title
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_status
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
 	 *
 	 * @return void
 	 */
@@ -240,7 +240,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a Rewrite & Republish copy gets the featured image, the page template and the post format.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_options
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_copy_options
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
 	 *
@@ -635,7 +635,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request does nothing when copy is in draft status.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -669,7 +669,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request does nothing when copy is in pending status.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -913,7 +913,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that trashing a copy prevents republishing.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -1017,7 +1017,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request dies when user cannot edit the original post.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -1541,7 +1541,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request blocks an immediate republish by a user who cannot edit the original.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 * @covers ::revert_unauthorized_copy
 	 *
 	 * @return void
@@ -1594,7 +1594,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request blocks scheduling a republish by a user who cannot edit the original.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 * @covers ::revert_unauthorized_copy
 	 *
 	 * @return void
@@ -1638,7 +1638,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a republish request leaves a scheduled copy untouched when the user can edit the original.
 	 *
 	 * @covers ::republish_after_rest_api_request
-	 * @covers ::republish_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
