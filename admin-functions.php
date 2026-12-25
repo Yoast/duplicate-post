@@ -39,8 +39,6 @@ function duplicate_post_get_current_version() {
 	return Service_Provider::get_container()->get( Plugin_Upgrade::class )->get_current_version();
 }
 
-add_action( 'admin_init', 'duplicate_post_admin_init' );
-
 /**
  * Adds handlers depending on the options.
  *

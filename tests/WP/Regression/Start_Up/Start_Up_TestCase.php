@@ -111,14 +111,12 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	/**
 	 * The functions with a name of their own that the plugin is expected to attach: hook, priority and function.
 	 *
-	 * Other code can detach these by name. On a site that is part of a network the
-	 * welcome notice is not attached.
+	 * Other code can detach these by name.
 	 *
 	 * @return array<int, array{0: string, 1: int, 2: string}>
 	 */
 	protected function get_expected_attached_functions() {
-		$functions = [
-			[ 'admin_init', 10, 'duplicate_post_admin_init' ],
+		return [
 			[ 'admin_init', 10, 'duplicate_post_jetpack_init' ],
 			[ 'admin_init', 10, 'duplicate_post_wpml_init' ],
 			[ 'duplicate_post_after_duplicated', 10, 'duplicate_post_copy_post_meta_info' ],
@@ -126,15 +124,6 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'duplicate_post_excludelist_filter', 10, 'duplicate_post_jetpack_add_to_excludelist' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
-
-		if ( \is_multisite() ) {
-			return $functions;
-		}
-
-		$functions[] = [ 'admin_notices', 10, 'duplicate_post_show_update_notice' ];
-		$functions[] = [ 'wp_ajax_duplicate_post_dismiss_notice', 10, 'duplicate_post_dismiss_notice' ];
-
-		return $functions;
 	}
 
 	/**
@@ -149,10 +138,12 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	/**
 	 * The hooks and priorities that the plugin uses on every wp-admin page, whatever the settings.
 	 *
+	 * On a site that is part of a network the welcome notice is not attached.
+	 *
 	 * @return array<int, array{0: string, 1: int}>
 	 */
 	protected function get_hooks_on_every_wp_admin_page() {
-		return [
+		$hooks = [
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],
@@ -192,6 +183,12 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'wp_insert_post_data', 1 ],
 			[ 'wpseo_link_suggestions_indexables', 10 ],
 		];
+
+		if ( ! \is_multisite() ) {
+			$hooks[] = [ 'wp_ajax_duplicate_post_dismiss_notice', 10 ];
+		}
+
+		return $hooks;
 	}
 
 	/**
