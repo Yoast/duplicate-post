@@ -118,6 +118,59 @@ class Link_Builder {
 	}
 
 	/**
+	 * Returns a link to edit, preview or view a post, in accordance to user capabilities.
+	 *
+	 * @param WP_Post $post Post ID or Post object.
+	 *
+	 * @return string|null The link to edit, preview or view a post.
+	 */
+	public function get_edit_or_view_link( $post ) {
+		$post = \get_post( $post );
+		if ( ! $post ) {
+			return null;
+		}
+
+		$can_edit_post    = \current_user_can( 'edit_post', $post->ID );
+		$title            = \_draft_or_post_title( $post );
+		$post_type_object = \get_post_type_object( $post->post_type );
+
+		if ( $can_edit_post && $post->post_status !== 'trash' ) {
+			return \sprintf(
+				'<a href="%s" aria-label="%s">%s</a>',
+				\esc_url( \get_edit_post_link( $post->ID ) ),
+				/* translators: Hidden accessibility text; %s: post title */
+				\esc_attr( \sprintf( \__( 'Edit &#8220;%s&#8221;', 'duplicate-post' ), $title ) ),
+				$title,
+			);
+		}
+		elseif ( \is_post_type_viewable( $post_type_object ) ) {
+			if ( \in_array( $post->post_status, [ 'pending', 'draft', 'future' ], true ) ) {
+				if ( $can_edit_post ) {
+					$preview_link = \get_preview_post_link( $post );
+					return \sprintf(
+						'<a href="%s" rel="bookmark" aria-label="%s">%s</a>',
+						\esc_url( $preview_link ),
+						/* translators: Hidden accessibility text; %s: post title */
+						\esc_attr( \sprintf( \__( 'Preview &#8220;%s&#8221;', 'duplicate-post' ), $title ) ),
+						$title,
+					);
+				}
+			}
+			elseif ( $post->post_status !== 'trash' ) {
+				return \sprintf(
+					'<a href="%s" rel="bookmark" aria-label="%s">%s</a>',
+					\esc_url( \get_permalink( $post->ID ) ),
+					/* translators: Hidden accessibility text; %s: post title */
+					\esc_attr( \sprintf( \__( 'View &#8220;%s&#8221;', 'duplicate-post' ), $title ) ),
+					$title,
+				);
+			}
+		}
+
+		return $title;
+	}
+
+	/**
 	 * Builds URL for duplication action.
 	 *
 	 * @param int|WP_Post $post        The post object or ID.

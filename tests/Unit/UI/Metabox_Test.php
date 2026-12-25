@@ -9,6 +9,7 @@ use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
 
 /**
@@ -29,6 +30,13 @@ final class Metabox_Test extends TestCase {
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
 	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder|Mockery\MockInterface
+	 */
+	protected $link_builder;
 
 	/**
 	 * The instance.
@@ -60,7 +68,9 @@ final class Metabox_Test extends TestCase {
 		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
-		$this->instance = new Metabox( $this->post_types, $this->copy_links, $this->plugin_options );
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+
+		$this->instance = new Metabox( $this->post_types, $this->copy_links, $this->link_builder, $this->plugin_options );
 	}
 
 	/**

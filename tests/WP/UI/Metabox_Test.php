@@ -18,7 +18,7 @@ final class Metabox_Test extends TestCase {
 	 * Rewrite & Republish copy.
 	 *
 	 * @covers ::custom_metabox_html
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_edit_or_view_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::get_edit_or_view_link
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
 	 *
 	 * @dataProvider provide_kinds_of_copy

@@ -6,7 +6,6 @@ use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the metabox.
@@ -30,6 +29,13 @@ class Metabox {
 	protected $copy_links;
 
 	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder
+	 */
+	protected $link_builder;
+
+	/**
 	 * The options of the plugin.
 	 *
 	 * @var Plugin_Options
@@ -41,11 +47,13 @@ class Metabox {
 	 *
 	 * @param Post_Types     $post_types     The post types that the plugin works on.
 	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Link_Builder   $link_builder   Builds the links of the plugin.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Link_Builder $link_builder, Plugin_Options $plugin_options ) {
 		$this->post_types     = $post_types;
 		$this->copy_links     = $copy_links;
+		$this->link_builder   = $link_builder;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -134,7 +142,7 @@ class Metabox {
 						],
 					],
 				),
-				Utils::get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
+				$this->link_builder->get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
 			);
 			?>
 		</p>

@@ -7,6 +7,7 @@ use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 
 /**
@@ -20,6 +21,13 @@ final class Post_States_Test extends TestCase {
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
 	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder|Mockery\MockInterface
+	 */
+	protected $link_builder;
 
 	/**
 	 * The instance.
@@ -47,7 +55,9 @@ final class Post_States_Test extends TestCase {
 
 		$this->copy_links = Mockery::mock( Copy_Links::class );
 
-		$this->instance = new Post_States( $this->copy_links, $this->plugin_options );
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+
+		$this->instance = new Post_States( $this->copy_links, $this->link_builder, $this->plugin_options );
 	}
 
 	/**
@@ -81,15 +91,12 @@ final class Post_States_Test extends TestCase {
 	 * Tests the show_original_in_post_states function when a post state is added.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Post_States::show_original_in_post_states
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_show_original_in_post_states_successful() {
 		$this->stubTranslationFunctions();
 
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$post        = Mockery::mock( WP_Post::class );
 		$original    = Mockery::mock( WP_Post::class );
 		$post_states = [
@@ -109,7 +116,7 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnFalse();
 
-		$utils->expects( 'get_edit_or_view_link' )
+		$this->link_builder->expects( 'get_edit_or_view_link' )
 			->with( $original )
 			->andReturn( '<a href="http://basic.wordpress.test/wp-admin/post.php?post=373&amp;action=edit" aria-label="Edit “Original post”">Original post</a>' );
 
@@ -126,13 +133,10 @@ final class Post_States_Test extends TestCase {
 	 * Tests the show_original_in_post_states function when a post state is not added.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Post_States::show_original_in_post_states
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_show_original_in_post_states_unsuccessful() {
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$post        = Mockery::mock( WP_Post::class );
 		$post_states = [
 			'draft' => 'Draft',
@@ -150,7 +154,7 @@ final class Post_States_Test extends TestCase {
 			->with( 'duplicate_post_show_original_in_post_states' )
 			->never();
 
-		$utils->expects( 'get_edit_or_view_link' )
+		$this->link_builder->expects( 'get_edit_or_view_link' )
 			->never();
 
 		$this->assertSame(
@@ -165,15 +169,12 @@ final class Post_States_Test extends TestCase {
 	 * Tests the show_original_in_post_states function when a post is a copy for Rewrite & Republish.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Post_States::show_original_in_post_states
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_show_original_in_rewrite_republish_post_successful() {
 		$this->stubTranslationFunctions();
 
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$post        = Mockery::mock( WP_Post::class );
 		$original    = Mockery::mock( WP_Post::class );
 		$post_states = [
@@ -193,7 +194,7 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$utils->expects( 'get_edit_or_view_link' )
+		$this->link_builder->expects( 'get_edit_or_view_link' )
 			->with( $original )
 			->andReturn( '<a href="http://basic.wordpress.test/wp-admin/post.php?post=373&amp;action=edit" aria-label="Edit “Original post”">Original post</a>' );
 
@@ -210,13 +211,10 @@ final class Post_States_Test extends TestCase {
 	 * Tests the show_original_in_post_states function when a post is not a copy for Rewrite & Republish.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Post_States::show_original_in_post_states
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_show_original_in_rewrite_republish_post_unsuccessful() {
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$post        = Mockery::mock( WP_Post::class );
 		$post_states = [
 			'draft' => 'Draft',
@@ -234,7 +232,7 @@ final class Post_States_Test extends TestCase {
 			->expects( 'is_rewrite_copy' )
 			->never();
 
-		$utils->expects( 'get_edit_or_view_link' )
+		$this->link_builder->expects( 'get_edit_or_view_link' )
 			->never();
 
 		$this->assertSame(

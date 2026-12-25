@@ -305,4 +305,107 @@ final class Link_Builder_Test extends TestCase {
 			],
 		];
 	}
+
+	/**
+	 * Tests the HTML link to a post, for each state of the post and each kind of user.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::get_edit_or_view_link
+	 *
+	 * @dataProvider provide_posts_to_link_to
+	 *
+	 * @param string $post_status The status of the post.
+	 * @param bool   $can_edit    Whether the user can edit the post.
+	 * @param bool   $is_viewable Whether the post type has a page on the site.
+	 * @param string $expected    The expected link or title.
+	 *
+	 * @return void
+	 */
+	public function test_get_edit_or_view_link( $post_status, $can_edit, $is_viewable, $expected ) {
+		$this->stubEscapeFunctions();
+		$this->stubTranslationFunctions();
+
+		$post              = Mockery::mock( WP_Post::class );
+		$post->ID          = 64;
+		$post->post_status = $post_status;
+		$post->post_type   = 'book';
+
+		$post_type_object = (object) [ 'name' => 'book' ];
+
+		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->with( 64 )
+			->andReturn( $post );
+		Monkey\Functions\expect( '\current_user_can' )
+			->once()
+			->with( 'edit_post', 64 )
+			->andReturn( $can_edit );
+		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
+			->with( $post )
+			->andReturn( 'Tom &amp; Jerry' );
+		Monkey\Functions\expect( '\get_post_type_object' )
+			->once()
+			->with( 'book' )
+			->andReturn( $post_type_object );
+
+		Monkey\Functions\when( '\is_post_type_viewable' )->alias(
+			static function ( $post_type ) use ( $post_type_object, $is_viewable ) {
+				return ( $post_type === $post_type_object && $is_viewable );
+			},
+		);
+		Monkey\Functions\when( '\get_edit_post_link' )->alias(
+			static function ( $post_id ) {
+				return ( $post_id === 64 ) ? 'http://fakeu.rl/edit' : null;
+			},
+		);
+		Monkey\Functions\when( '\get_permalink' )->alias(
+			static function ( $post_id ) {
+				return ( $post_id === 64 ) ? 'http://fakeu.rl/view' : false;
+			},
+		);
+
+		$this->assertSame( $expected, $this->instance->get_edit_or_view_link( 64 ) );
+	}
+
+	/**
+	 * Provides the states of a post, what the user can do, and the expected link or title.
+	 *
+	 * @return array<string, array<int, string|bool>>
+	 */
+	public static function provide_posts_to_link_to() {
+		$edit_link = '<a href="http://fakeu.rl/edit" aria-label="Edit &#8220;Tom &amp; Jerry&#8221;">Tom &amp; Jerry</a>';
+		$view_link = '<a href="http://fakeu.rl/view" rel="bookmark" aria-label="View &#8220;Tom &amp; Jerry&#8221;">Tom &amp; Jerry</a>';
+		$title     = 'Tom &amp; Jerry';
+
+		return [
+			'a published post, for a user who can edit it' => [ 'publish', true, true, $edit_link ],
+			'a draft, for a user who can edit it'          => [ 'draft', true, true, $edit_link ],
+			'a post of a type without a page, for a user who can edit it' => [ 'publish', true, false, $edit_link ],
+			'a post in the trash, for a user who can edit it' => [ 'trash', true, true, $title ],
+			'a published post, for a user who cannot edit it' => [ 'publish', false, true, $view_link ],
+			'a private post, for a user who cannot edit it' => [ 'private', false, true, $view_link ],
+			'a draft, for a user who cannot edit it'       => [ 'draft', false, true, $title ],
+			'a pending post, for a user who cannot edit it' => [ 'pending', false, true, $title ],
+			'a scheduled post, for a user who cannot edit it' => [ 'future', false, true, $title ],
+			'a post in the trash, for a user who cannot edit it' => [ 'trash', false, true, $title ],
+			'a post of a type without a page, for a user who cannot edit it' => [ 'publish', false, false, $title ],
+		];
+	}
+
+	/**
+	 * Tests that the HTML link to a post that does not exist is null.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::get_edit_or_view_link
+	 *
+	 * @return void
+	 */
+	public function test_get_edit_or_view_link_without_a_post() {
+		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->with( 123 )
+			->andReturnNull();
+		Monkey\Functions\expect( '\current_user_can' )->never();
+
+		$this->assertNull( $this->instance->get_edit_or_view_link( 123 ) );
+	}
 }

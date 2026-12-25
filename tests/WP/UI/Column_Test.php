@@ -37,7 +37,7 @@ final class Column_Test extends TestCase {
 	 * @covers ::show_original_item
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_edit_or_view_link
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::get_edit_or_view_link
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
 	 *
 	 * @dataProvider provide_copies
