@@ -1236,4 +1236,53 @@ final class Admin_Functions_Test extends TestCase {
 		// Thumbnail SHOULD be copied when enabled.
 		$this->assertSame( $attachment_id, (int) \get_post_meta( $new_id, '_thumbnail_id', true ) );
 	}
+
+	/**
+	 * Tests that the slash functions add slashes to texts and leave every other kind of value as it is.
+	 *
+	 * @covers ::duplicate_post_addslashes_to_strings_only
+	 * @covers ::duplicate_post_addslashes_deep
+	 * @covers ::duplicate_post_wp_slash
+	 * @covers \Yoast\WP\Duplicate_Post\Utils::addslashes_to_strings_only
+	 * @covers \Yoast\WP\Duplicate_Post\Utils::recursively_slash_strings
+	 *
+	 * @return void
+	 */
+	public function test_slash_functions_only_change_texts() {
+		$this->assertSame( 'a \\\' quote and a \\\\ sign', \duplicate_post_addslashes_to_strings_only( 'a \' quote and a \\ sign' ) );
+		$this->assertSame( 7, \duplicate_post_addslashes_to_strings_only( 7 ) );
+		$this->assertNull( \duplicate_post_addslashes_to_strings_only( null ) );
+
+		$expected_array = [
+			'text'   => 'a \\"quote\\"',
+			'number' => 7,
+			'float'  => 1.5,
+			'yes'    => true,
+			'empty'  => null,
+			'list'   => [ 'it\\\'s', 0, false ],
+		];
+
+		foreach ( [ 'duplicate_post_addslashes_deep', 'duplicate_post_wp_slash' ] as $function ) {
+			$value = [
+				'text'   => 'a "quote"',
+				'number' => 7,
+				'float'  => 1.5,
+				'yes'    => true,
+				'empty'  => null,
+				'list'   => [ 'it\'s', 0, false ],
+				'object' => (object) [
+					'text'   => 'back\\slash',
+					'number' => 3,
+				],
+			];
+
+			$result = $function( $value );
+			$object = $result['object'];
+			unset( $result['object'] );
+
+			$this->assertSame( $expected_array, $result, $function );
+			$this->assertSame( 'back\\\\slash', $object->text, $function );
+			$this->assertSame( 3, $object->number, $function );
+		}
+	}
 }
