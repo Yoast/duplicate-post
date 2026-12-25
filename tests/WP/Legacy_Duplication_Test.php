@@ -80,14 +80,6 @@ final class Legacy_Duplication_Test extends TestCase {
 		if ( ! \function_exists( 'duplicate_post_create_duplicate' ) ) {
 			require_once \DUPLICATE_POST_PATH . 'admin-functions.php';
 		}
-
-		// Register the always-on handlers that are normally registered in admin_init.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
-		}
 	}
 
 	/**
@@ -308,7 +300,6 @@ final class Legacy_Duplication_Test extends TestCase {
 	 */
 	public function test_copies_comments_with_threading_and_skips_pingbacks() {
 		\update_option( 'duplicate_post_copycomments', '1' );
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
 
 		$original = $this->create_original_post();
 
@@ -341,8 +332,6 @@ final class Legacy_Duplication_Test extends TestCase {
 
 		$new_id = \duplicate_post_create_duplicate( $original );
 
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40 );
-
 		$new_comments = \get_comments( [ 'post_id' => $new_id ] );
 
 		// Copies get the current timestamp, so identify them by content instead of by order.
@@ -367,7 +356,6 @@ final class Legacy_Duplication_Test extends TestCase {
 	 */
 	public function test_copies_grandchildren_recursively() {
 		\update_option( 'duplicate_post_copychildren', '1' );
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
 
 		$parent = $this->factory->post->create_and_get(
 			[
@@ -394,8 +382,6 @@ final class Legacy_Duplication_Test extends TestCase {
 		);
 
 		$new_parent_id = \duplicate_post_create_duplicate( $parent );
-
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20 );
 
 		$new_children = \get_posts(
 			[
@@ -757,6 +743,8 @@ final class Legacy_Duplication_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_copy_post_taxonomies_direct_call() {
+		$this->setExpectedDeprecated( 'duplicate_post_copy_post_taxonomies' );
+
 		\update_option( 'duplicate_post_taxonomies_blacklist', [ 'post_tag' ] );
 
 		$original    = $this->create_original_post();
@@ -780,6 +768,8 @@ final class Legacy_Duplication_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_copy_post_meta_info_direct_call() {
+		$this->setExpectedDeprecated( 'duplicate_post_copy_post_meta_info' );
+
 		\update_option( 'duplicate_post_blacklist', 'excluded_key' );
 
 		$original = $this->create_original_post();

@@ -2,31 +2,31 @@
 
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 
 /**
  * Duplicate Post class to watch if the post has been republished for Rewrite & Republish.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Republished_Post_Watcher {
 
 	/**
-	 * Holds the permissions helper.
+	 * The edit screen of a post.
 	 *
-	 * @var Permissions_Helper
+	 * @var Edit_Screen
 	 */
-	protected $permissions_helper;
+	protected $edit_screen;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
+	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
-		$this->permissions_helper = $permissions_helper;
-
-		$this->register_hooks();
+	public function __construct( Edit_Screen $edit_screen ) {
+		$this->edit_screen = $edit_screen;
 	}
 
 	/**
@@ -61,7 +61,7 @@ class Republished_Post_Watcher {
 	 *
 	 * @return string The translated text for the republished notice.
 	 */
-	public function get_notice_text() {
+	private function build_notice_text() {
 		return \__(
 			'Your original post has been replaced with the rewritten post. You are now viewing the (rewritten) original post.',
 			'duplicate-post',
@@ -74,13 +74,13 @@ class Republished_Post_Watcher {
 	 * @return void
 	 */
 	public function add_admin_notice() {
-		if ( ! $this->permissions_helper->is_classic_editor() ) {
+		if ( ! $this->edit_screen->is_classic_editor() ) {
 			return;
 		}
 
 		if ( ! empty( $_REQUEST['dprepublished'] ) ) {
 			echo '<div id="message" class="notice notice-success is-dismissible"><p>'
-				. \esc_html( $this->get_notice_text() )
+				. \esc_html( $this->build_notice_text() )
 				. '</p></div>';
 		}
 	}
@@ -93,7 +93,7 @@ class Republished_Post_Watcher {
 	public function add_block_editor_notice() {
 		if ( ! empty( $_REQUEST['dprepublished'] ) ) {
 			$notice = [
-				'text'          => $this->get_notice_text(),
+				'text'          => $this->build_notice_text(),
 				'status'        => 'success',
 				'isDismissible' => true,
 			];
@@ -104,5 +104,21 @@ class Republished_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the republished notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The translated text for the republished notice.
+	 */
+	public function get_notice_text() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text();
 	}
 }

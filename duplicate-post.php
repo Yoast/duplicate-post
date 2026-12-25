@@ -34,6 +34,8 @@
  */
 
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
+use Yoast\WP\Duplicate_Post\Service_Provider;
+use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit();
@@ -72,7 +74,7 @@ if ( class_exists( Duplicate_Post::class ) ) {
  * @return void
  */
 function __duplicate_post_main() {
-	new Duplicate_Post();
+	Service_Provider::get_container()->get( Duplicate_Post::class )->register_hooks();
 }
 // phpcs:enable
 
@@ -87,18 +89,7 @@ add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'duplicate_pos
  * @return array<string, string>
  */
 function duplicate_post_plugin_actions( $actions ) {
-	$settings_action = [
-		'settings' => sprintf(
-			'<a href="%1$s" %2$s>%3$s</a>',
-			menu_page_url( 'duplicatepost', false ),
-			/* translators: Hidden accessibility text. */
-			'aria-label="' . __( 'Settings for Duplicate Post', 'duplicate-post' ) . '"',
-			esc_html__( 'Settings', 'duplicate-post' ),
-		),
-	];
-
-	$actions = ( $settings_action + $actions );
-	return $actions;
+	return Service_Provider::get_container()->get( Plugin_Links::class )->add_settings_link( $actions );
 }
 
 require_once DUPLICATE_POST_PATH . 'common-functions.php';

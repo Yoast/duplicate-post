@@ -8,6 +8,8 @@ use WP_Post;
  * Utility methods for Duplicate Post.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Utils {
 
@@ -56,28 +58,6 @@ class Utils {
 		}
 
 		return \get_post( $original_id, $output );
-	}
-
-	/**
-	 * Determines if the post has ancestors marked for copy.
-	 *
-	 * If we are copying children, and the post has already an ancestor marked for copy, we have to filter it out.
-	 *
-	 * @param WP_Post $post     The post object.
-	 * @param array   $post_ids The array of marked post IDs.
-	 *
-	 * @return bool Whether the post has ancestors marked for copy.
-	 */
-	public static function has_ancestors_marked( $post, $post_ids ) {
-		$ancestors_in_array = 0;
-		$parent             = \wp_get_post_parent_id( $post->ID );
-		while ( $parent ) {
-			if ( \in_array( $parent, $post_ids, true ) ) {
-				++$ancestors_in_array;
-			}
-			$parent = \wp_get_post_parent_id( $parent );
-		}
-		return ( $ancestors_in_array !== 0 );
 	}
 
 	/**
@@ -175,28 +155,6 @@ class Utils {
 	}
 
 	/**
-	 * Gets a Duplicate Post option from the database.
-	 *
-	 * @param string $option The option to get.
-	 * @param string $key    The key to retrieve, if the option is an array.
-	 *
-	 * @return mixed The option.
-	 */
-	public static function get_option( $option, $key = '' ) {
-		$option = \get_option( $option );
-
-		if ( ! \is_array( $option ) || empty( $key ) ) {
-			return $option;
-		}
-
-		if ( ! \array_key_exists( $key, $option ) ) {
-			return '';
-		}
-
-		return $option[ $key ];
-	}
-
-	/**
 	 * Determines if a plugin is active.
 	 *
 	 * We can't use is_plugin_active because this must work on the frontend too.
@@ -216,5 +174,51 @@ class Utils {
 
 		$plugins = \get_site_option( 'active_sitewide_plugins' );
 		return isset( $plugins[ $plugin ] );
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Determines if the post has ancestors marked for copy.
+	 *
+	 * If we are copying children, and the post has already an ancestor marked for copy, we have to filter it out.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post     The post object.
+	 * @param array   $post_ids The array of marked post IDs.
+	 *
+	 * @return bool Whether the post has ancestors marked for copy.
+	 */
+	public static function has_ancestors_marked( $post, $post_ids ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$ancestors_in_array = 0;
+		$parent             = \wp_get_post_parent_id( $post->ID );
+		while ( $parent ) {
+			if ( \in_array( $parent, $post_ids, true ) ) {
+				++$ancestors_in_array;
+			}
+			$parent = \wp_get_post_parent_id( $parent );
+		}
+		return ( $ancestors_in_array !== 0 );
+	}
+
+	/**
+	 * Gets a Duplicate Post option from the database.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $option The option to get.
+	 * @param string $key    The key to retrieve, if the option is an array.
+	 *
+	 * @return mixed The option.
+	 */
+	public static function get_option( $option, $key = '' ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return ( new Plugin_Options() )->get_key( $option, $key );
 	}
 }

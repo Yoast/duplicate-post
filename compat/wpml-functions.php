@@ -8,6 +8,9 @@
  * @since   3.2
  */
 
+use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
+use Yoast\WP\Duplicate_Post\Service_Provider;
+
 add_action( 'admin_init', 'duplicate_post_wpml_init' );
 
 /**
@@ -17,8 +20,7 @@ add_action( 'admin_init', 'duplicate_post_wpml_init' );
  */
 function duplicate_post_wpml_init() {
 	if ( defined( 'ICL_SITEPRESS_VERSION' ) ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_wpml_copy_translations', 10, 3 );
-		add_action( 'shutdown', 'duplicate_wpml_string_packages', 11 );
+		Service_Provider::get_container()->get( WPML_Translations::class )->register_hooks();
 	}
 }
 
@@ -30,8 +32,8 @@ $duplicated_posts = [];
 /**
  * Copy post translations.
  *
- * @global SitePress $sitepress        Instance of the Main WPML class.
- * @global array     $duplicated_posts Array of duplicated posts.
+ * @deprecated 4.8 The plugin attaches a method of the WPML_Translations class to the action instead.
+ * @codeCoverageIgnore
  *
  * @param int     $post_id ID of the copy.
  * @param WP_Post $post    Original post object.
@@ -40,85 +42,21 @@ $duplicated_posts = [];
  * @return void
  */
 function duplicate_post_wpml_copy_translations( $post_id, $post, $status = '' ) {
-	global $sitepress;
-	global $duplicated_posts;
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
 
-	remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_wpml_copy_translations', 10 );
-
-	$current_language = $sitepress->get_current_language();
-	$trid             = $sitepress->get_element_trid( $post->ID );
-	if ( ! empty( $trid ) ) {
-		$translations = $sitepress->get_element_translations( $trid );
-		$new_trid     = $sitepress->get_element_trid( $post_id );
-		foreach ( $translations as $code => $details ) {
-			if ( $code !== $current_language ) {
-				if ( $details->element_id ) {
-					$translation = get_post( $details->element_id );
-					if ( ! $translation ) {
-						continue;
-					}
-					$new_post_id = duplicate_post_create_duplicate( $translation, $status );
-					if ( ! is_wp_error( $new_post_id ) ) {
-						$sitepress->set_element_language_details(
-							$new_post_id,
-							'post_' . $translation->post_type,
-							$new_trid,
-							$code,
-							$current_language,
-						);
-					}
-				}
-			}
-		}
-
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: see above.
-		$duplicated_posts[ $post->ID ] = $post_id;
-	}
+	Service_Provider::get_container()->get( WPML_Translations::class )->copy_translations( $post_id, $post, $status );
 }
 
 /**
  * Duplicate string packages.
  *
- * @global array() $duplicated_posts Array of duplicated posts.
+ * @deprecated 4.8 The plugin attaches a method of the WPML_Translations class to the action instead.
+ * @codeCoverageIgnore
  *
  * @return void
  */
 function duplicate_wpml_string_packages() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: renaming the function would be a BC-break.
-	global $duplicated_posts;
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
 
-	foreach ( $duplicated_posts as $original_post_id => $duplicate_post_id ) {
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: using WPML native filter.
-		$original_string_packages = apply_filters( 'wpml_st_get_post_string_packages', false, $original_post_id );
-
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: using WPML native filter.
-		$new_string_packages = apply_filters( 'wpml_st_get_post_string_packages', false, $duplicate_post_id );
-
-		if ( is_array( $original_string_packages ) ) {
-			foreach ( $original_string_packages as $original_string_package ) {
-				$translated_original_strings = $original_string_package->get_translated_strings( [] );
-
-				foreach ( $new_string_packages as $new_string_package ) {
-					$cache = new WPML_WP_Cache( 'WPML_Package' );
-					$cache->flush_group_cache();
-					$new_strings = $new_string_package->get_package_strings();
-					foreach ( $new_strings as $new_string ) {
-
-						if ( isset( $translated_original_strings[ $new_string->name ] ) ) {
-							foreach ( $translated_original_strings[ $new_string->name ] as $language => $translated_string ) {
-
-								do_action(
-									// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Reason: using WPML native filter.
-									'wpml_add_string_translation',
-									$new_string->id,
-									$language,
-									$translated_string['value'],
-									$translated_string['status'],
-								);
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	Service_Provider::get_container()->get( WPML_Translations::class )->copy_string_packages();
 }

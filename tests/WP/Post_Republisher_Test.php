@@ -4,9 +4,12 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
 use WPDieException;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -31,13 +34,6 @@ final class Post_Republisher_Test extends TestCase {
 	private $post_duplicator;
 
 	/**
-	 * Instance of the Permissions_Helper class.
-	 *
-	 * @var Permissions_Helper
-	 */
-	private $permissions_helper;
-
-	/**
 	 * Setting up the instance of Post_Republisher.
 	 *
 	 * @return void
@@ -48,9 +44,8 @@ final class Post_Republisher_Test extends TestCase {
 		// Enable post and page for duplication.
 		\update_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 
-		$this->post_duplicator    = new Post_Duplicator();
-		$this->permissions_helper = new Permissions_Helper();
-		$this->instance           = new Post_Republisher( $this->post_duplicator, $this->permissions_helper );
+		$this->post_duplicator = new Post_Duplicator();
+		$this->instance        = new Post_Republisher( $this->post_duplicator, new Post_Types( new Plugin_Options() ), new Rewrite_Copies(), new Copy_Permissions() );
 
 		// Remove the republish_after_post_request hook that causes redirects.
 		global $wp_filter;
@@ -186,9 +181,9 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_title
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_status
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::generate_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
 	 *
 	 * @return void
 	 */
@@ -239,6 +234,29 @@ final class Post_Republisher_Test extends TestCase {
 		$original_tags = \wp_get_post_tags( $original->ID, [ 'fields' => 'ids' ] );
 		$copy_tags     = \wp_get_post_tags( $copy->ID, [ 'fields' => 'ids' ] );
 		$this->assertSame( $original_tags, $copy_tags );
+	}
+
+	/**
+	 * Tests that a Rewrite & Republish copy gets the featured image, the page template and the post format.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_copy_options
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 *
+	 * @return void
+	 */
+	public function test_create_duplicate_for_rewrite_and_republish_copies_image_template_and_format() {
+		$original = $this->create_original_post();
+		\update_post_meta( $original->ID, '_thumbnail_id', 4321 );
+		\update_post_meta( $original->ID, '_wp_page_template', 'templates/wide.php' );
+		\set_post_format( $original->ID, 'aside' );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+
+		$this->assertSame( '4321', \get_post_meta( $copy->ID, '_thumbnail_id', true ) );
+		$this->assertSame( 'templates/wide.php', \get_post_meta( $copy->ID, '_wp_page_template', true ) );
+		$this->assertSame( 'aside', \get_post_format( $copy->ID ) );
 	}
 
 	/**
@@ -648,9 +666,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request does nothing when copy is in draft status.
+	 * Tests that a republish request does nothing when copy is in draft status.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -672,8 +691,8 @@ final class Post_Republisher_Test extends TestCase {
 		);
 		$copy = \get_post( $copy->ID );
 
-		// Try republish_request on draft copy.
-		$this->instance->republish_request( $copy );
+		// Try a republish request on draft copy.
+		$this->instance->republish_after_rest_api_request( $copy );
 
 		// Original should be unchanged.
 		$unchanged_original = \get_post( $original->ID );
@@ -681,9 +700,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request does nothing when copy is in pending status.
+	 * Tests that a republish request does nothing when copy is in pending status.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -706,8 +726,8 @@ final class Post_Republisher_Test extends TestCase {
 		);
 		$copy = \get_post( $copy->ID );
 
-		// Try republish_request on pending copy.
-		$this->instance->republish_request( $copy );
+		// Try a republish request on pending copy.
+		$this->instance->republish_after_rest_api_request( $copy );
 
 		// Original should be unchanged.
 		$unchanged_original = \get_post( $original->ID );
@@ -926,7 +946,8 @@ final class Post_Republisher_Test extends TestCase {
 	/**
 	 * Tests that trashing a copy prevents republishing.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -950,7 +971,7 @@ final class Post_Republisher_Test extends TestCase {
 		$copy = \get_post( $copy->ID );
 
 		// Try to republish the trashed copy.
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 
 		// Original should be unchanged.
 		$unchanged_original = \get_post( $original->ID );
@@ -1027,9 +1048,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request dies when user cannot edit the original post.
+	 * Tests that a republish request dies when user cannot edit the original post.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -1067,7 +1089,7 @@ final class Post_Republisher_Test extends TestCase {
 		// Expect wp_die to be called.
 		$this->expectException( 'WPDieException' );
 
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 	}
 
 	/**
@@ -1550,9 +1572,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request blocks an immediate republish by a user who cannot edit the original.
+	 * Tests that a republish request blocks an immediate republish by a user who cannot edit the original.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 * @covers ::revert_unauthorized_copy
 	 *
 	 * @return void
@@ -1584,7 +1607,7 @@ final class Post_Republisher_Test extends TestCase {
 		\wp_set_current_user( $unauthorized_id );
 
 		try {
-			$this->instance->republish_request( $copy );
+			$this->instance->republish_after_rest_api_request( $copy );
 			$this->fail( 'Expected wp_die was not triggered for an unauthorized republish.' );
 		} catch ( WPDieException $e ) {
 			$this->assertInstanceOf( WPDieException::class, $e );
@@ -1602,9 +1625,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request blocks scheduling a republish by a user who cannot edit the original.
+	 * Tests that a republish request blocks scheduling a republish by a user who cannot edit the original.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 * @covers ::revert_unauthorized_copy
 	 *
 	 * @return void
@@ -1629,7 +1653,7 @@ final class Post_Republisher_Test extends TestCase {
 		\wp_set_current_user( $unauthorized_id );
 
 		try {
-			$this->instance->republish_request( $copy );
+			$this->instance->republish_after_rest_api_request( $copy );
 			$this->fail( 'Expected wp_die was not triggered for an unauthorized scheduling.' );
 		} catch ( WPDieException $e ) {
 			$this->assertInstanceOf( WPDieException::class, $e );
@@ -1645,9 +1669,10 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request leaves a scheduled copy untouched when the user can edit the original.
+	 * Tests that a republish request leaves a scheduled copy untouched when the user can edit the original.
 	 *
-	 * @covers ::republish_request
+	 * @covers ::republish_after_rest_api_request
+	 * @covers ::handle_republish_request
 	 *
 	 * @return void
 	 */
@@ -1669,7 +1694,7 @@ final class Post_Republisher_Test extends TestCase {
 		\wp_set_current_user( $admin_id );
 
 		// An authorized scheduling is not blocked and is not republished now (cron does that at the scheduled time).
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 
 		// The copy stays scheduled: not reverted to draft and not republished onto the original now.
 		$scheduled_copy = \get_post( $copy->ID );

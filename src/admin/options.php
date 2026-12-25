@@ -2,12 +2,32 @@
 
 namespace Yoast\WP\Duplicate_Post\Admin;
 
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+
 /**
  * Options class.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options {
+
+	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	private $plugin_options;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Plugin_Options|null $plugin_options The options of the plugin.
+	 */
+	public function __construct( ?Plugin_Options $plugin_options = null ) {
+		$this->plugin_options = ( $plugin_options ?? new Plugin_Options() );
+	}
 
 	/**
 	 * Registers the settings.
@@ -15,7 +35,7 @@ class Options {
 	 * @return void
 	 */
 	public function register_settings() {
-		foreach ( \array_keys( $this->get_options() ) as $option ) {
+		foreach ( \array_keys( $this->get_all_options() ) as $option ) {
 			\register_setting( 'duplicate_post_group', $option );
 		}
 	}
@@ -31,7 +51,7 @@ class Options {
 	 * @return array The options for the specified tab.
 	 */
 	public function get_options_for_tab( $tab, $fieldset = '' ) {
-		$options = $this->get_options();
+		$options = $this->get_all_options();
 
 		$options = \array_filter(
 			$options,
@@ -65,7 +85,7 @@ class Options {
 	 * @return array The option. Empty array if it does not exist.
 	 */
 	public function get_option( $name ) {
-		$options = $this->get_options();
+		$options = $this->get_all_options();
 
 		return \array_key_exists( $name, $options ) ? [ $name => $options[ $name ] ] : [];
 	}
@@ -73,11 +93,9 @@ class Options {
 	/**
 	 * Gets the list of registered options.
 	 *
-	 * @codeCoverageIgnore
-	 *
-	 * @return array The options.
+	 * @return array<string, array<string, string|int|array<string|array<string, string|int>>>> The options.
 	 */
-	public function get_options() {
+	private function get_all_options() {
 		return [
 			'duplicate_post_copytitle'                    => [
 				'tab'      => 'what-to-copy',
@@ -190,28 +208,28 @@ class Options {
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Title prefix', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_title_prefix' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_title_prefix' ),
 				'description' => [ \__( 'Prefix to be added before the title, e.g. "Copy of" (blank for no prefix)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_title_suffix'                 => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Title suffix', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_title_suffix' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_title_suffix' ),
 				'description' => [ \__( 'Suffix to be added after the title, e.g. "(dup)" (blank for no suffix)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_increase_menu_order_by'       => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'number',
 				'label'       => \__( 'Increase menu order by', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_increase_menu_order_by' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),
 				'description' => [ \__( 'Add this number to the original menu order (blank or zero to retain the value)', 'duplicate-post' ) ],
 			],
 			'duplicate_post_blacklist'                    => [
 				'tab'         => 'what-to-copy',
 				'type'        => 'text',
 				'label'       => \__( 'Do not copy these fields', 'duplicate-post' ),
-				'value'       => \get_option( 'duplicate_post_blacklist' ),
+				'value'       => $this->plugin_options->get( 'duplicate_post_blacklist' ),
 				'description' => [
 					\__( 'Comma-separated list of meta fields that must not be copied.', 'duplicate-post' ),
 					\__( 'You can use * to match zero or more alphanumeric characters or underscores: e.g. field*', 'duplicate-post' ),
@@ -219,15 +237,15 @@ class Options {
 			],
 			'duplicate_post_taxonomies_blacklist'         => [
 				'tab'      => 'what-to-copy',
-				'callback' => 'generate_taxonomy_exclusion_list',
+				'callback' => 'list_taxonomies_to_exclude',
 			],
 			'duplicate_post_roles'                        => [
 				'tab'      => 'permissions',
-				'callback' => 'generate_roles_permission_list',
+				'callback' => 'list_roles',
 			],
 			'duplicate_post_types_enabled'                => [
 				'tab'      => 'permissions',
-				'callback' => 'generate_post_types_list',
+				'callback' => 'list_post_types',
 			],
 			'duplicate_post_show_original_meta_box'       => [
 				'tab'         => 'display',
@@ -310,5 +328,21 @@ class Options {
 				],
 			],
 		];
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Gets the list of registered options.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return array<string, array<string, string|int|array<string|array<string, string|int>>>> The options.
+	 */
+	public function get_options() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_all_options();
 	}
 }

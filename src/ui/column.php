@@ -3,20 +3,31 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the custom column + quick edit.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Column {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
 
 	/**
 	 * Holds the asset manager.
@@ -26,14 +37,25 @@ class Column {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
+	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->post_types     = $post_types;
+		$this->rewrite_copies = $rewrite_copies;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -42,8 +64,8 @@ class Column {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) \get_option( 'duplicate_post_show_original_column' ) === 1 ) {
-			$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1 ) {
+			$enabled_post_types = $this->post_types->get_enabled();
 			if ( \count( $enabled_post_types ) ) {
 				foreach ( $enabled_post_types as $enabled_post_type ) {
 					\add_filter( "manage_{$enabled_post_type}_posts_columns", [ $this, 'add_original_column' ] );
@@ -88,7 +110,7 @@ class Column {
 				$data_attr = '';
 
 				if ( $post instanceof WP_Post
-					&& $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+					&& $this->rewrite_copies->is_copy( $post ) ) {
 					$data_attr = ' data-copy-is-for-rewrite-and-republish="1"';
 				}
 
