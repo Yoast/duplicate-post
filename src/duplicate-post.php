@@ -4,7 +4,9 @@ namespace Yoast\WP\Duplicate_Post;
 
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
+use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\User_Interface;
@@ -63,6 +65,20 @@ class Duplicate_Post {
 	protected $options_page;
 
 	/**
+	 * WPML_Translations object.
+	 *
+	 * @var WPML_Translations
+	 */
+	protected $wpml_translations;
+
+	/**
+	 * Jetpack object.
+	 *
+	 * @var Jetpack
+	 */
+	protected $jetpack;
+
+	/**
 	 * Plugin_Upgrade object.
 	 *
 	 * @var Plugin_Upgrade
@@ -99,6 +115,8 @@ class Duplicate_Post {
 	 * @param Post_Republisher   $post_republisher   The Post_Republisher object.
 	 * @param Revisions_Migrator $revisions_migrator The Revisions_Migrator object.
 	 * @param Options_Page       $options_page       The Options_Page object.
+	 * @param WPML_Translations  $wpml_translations  The WPML_Translations object.
+	 * @param Jetpack            $jetpack            The Jetpack object.
 	 * @param Plugin_Upgrade     $plugin_upgrade     The Plugin_Upgrade object.
 	 * @param Welcome_Notice     $welcome_notice     The Welcome_Notice object.
 	 * @param Legacy_Copy_Hooks  $legacy_copy_hooks  The Legacy_Copy_Hooks object.
@@ -111,6 +129,8 @@ class Duplicate_Post {
 		Post_Republisher $post_republisher,
 		Revisions_Migrator $revisions_migrator,
 		Options_Page $options_page,
+		WPML_Translations $wpml_translations,
+		Jetpack $jetpack,
 		Plugin_Upgrade $plugin_upgrade,
 		Welcome_Notice $welcome_notice,
 		Legacy_Copy_Hooks $legacy_copy_hooks,
@@ -122,6 +142,8 @@ class Duplicate_Post {
 		$this->post_republisher   = $post_republisher;
 		$this->revisions_migrator = $revisions_migrator;
 		$this->options_page       = $options_page;
+		$this->wpml_translations  = $wpml_translations;
+		$this->jetpack            = $jetpack;
 		$this->plugin_upgrade     = $plugin_upgrade;
 		$this->welcome_notice     = $welcome_notice;
 		$this->legacy_copy_hooks  = $legacy_copy_hooks;
@@ -153,6 +175,11 @@ class Duplicate_Post {
 	 * @return void
 	 */
 	public function register_admin_hooks() {
+		if ( \defined( 'ICL_SITEPRESS_VERSION' ) ) {
+			$this->wpml_translations->register_hooks();
+		}
+
+		$this->jetpack->register_hooks();
 		$this->plugin_upgrade->upgrade();
 		$this->welcome_notice->register_hooks();
 		$this->legacy_copy_hooks->register_hooks();

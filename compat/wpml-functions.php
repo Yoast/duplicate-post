@@ -11,8 +11,6 @@
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 
-add_action( 'admin_init', 'duplicate_post_wpml_init' );
-
 /**
  * Add handlers for WPML compatibility.
  *

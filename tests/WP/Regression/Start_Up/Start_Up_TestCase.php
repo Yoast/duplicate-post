@@ -117,11 +117,8 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	 */
 	protected function get_expected_attached_functions() {
 		return [
-			[ 'admin_init', 10, 'duplicate_post_jetpack_init' ],
-			[ 'admin_init', 10, 'duplicate_post_wpml_init' ],
 			[ 'duplicate_post_after_duplicated', 10, 'duplicate_post_copy_post_meta_info' ],
 			[ 'duplicate_post_after_duplicated', 50, 'duplicate_post_copy_post_taxonomies' ],
-			[ 'duplicate_post_excludelist_filter', 10, 'duplicate_post_jetpack_add_to_excludelist' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
 	}
@@ -158,6 +155,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'display_post_states', 10 ],
 			[ 'duplicate_post_after_rewriting', 10 ],
 			[ 'duplicate_post_copy_options', 1 ],
+			[ 'duplicate_post_excludelist_filter', 10 ],
 			[ 'elementor/editor/after_enqueue_styles', 10 ],
 			[ 'elementor/editor/before_enqueue_scripts', 9 ],
 			[ 'enqueue_block_editor_assets', 10 ],

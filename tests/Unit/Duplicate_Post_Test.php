@@ -6,7 +6,9 @@ use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
+use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
@@ -58,6 +60,8 @@ final class Duplicate_Post_Test extends TestCase {
 			$this->mock_part( Post_Republisher::class, 'the republisher' ),
 			$this->mock_part( Revisions_Migrator::class, 'the revisions migrator' ),
 			$this->mock_part( Options_Page::class, 'the settings page' ),
+			$this->mock_part( WPML_Translations::class, 'WPML' ),
+			$this->mock_part( Jetpack::class, 'Jetpack' ),
 			$this->mock_part( Plugin_Upgrade::class, 'the update routine', 'upgrade' ),
 			$this->mock_part( Welcome_Notice::class, 'the welcome notice' ),
 			$this->mock_part( Legacy_Copy_Hooks::class, 'the old copy functions' ),
@@ -102,7 +106,8 @@ final class Duplicate_Post_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the update routine runs before the welcome notice is started, because it switches the notice on.
+	 * Tests that the update routine runs before the welcome notice is started, because it switches the notice on,
+	 * and that WPML is not started on a site without WPML.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::__construct
 	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::register_admin_hooks
@@ -114,6 +119,36 @@ final class Duplicate_Post_Test extends TestCase {
 
 		$this->assertSame(
 			[
+				'Jetpack',
+				'the update routine',
+				'the welcome notice',
+				'the old copy functions',
+				'the links on the Plugins screen',
+			],
+			$this->started,
+		);
+	}
+
+	/**
+	 * Tests that WPML is started first on a site with WPML.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::__construct
+	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::register_admin_hooks
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_register_admin_hooks_with_wpml() {
+		\define( 'ICL_SITEPRESS_VERSION', '4.6.0' );
+
+		$this->instance->register_admin_hooks();
+
+		$this->assertSame(
+			[
+				'WPML',
+				'Jetpack',
 				'the update routine',
 				'the welcome notice',
 				'the old copy functions',

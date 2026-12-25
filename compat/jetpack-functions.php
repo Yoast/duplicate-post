@@ -9,8 +9,6 @@
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 
-add_action( 'admin_init', 'duplicate_post_jetpack_init' );
-
 /**
  * Add handlers for JetPack compatibility.
  *
