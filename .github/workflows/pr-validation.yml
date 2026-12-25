@@ -1,0 +1,43 @@
+name: PR validation
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - labeled
+      - unlabeled
+
+# Cancels all previous workflow runs for the same branch that have not yet completed.
+concurrency:
+  # The concurrency group contains the workflow name and the branch name.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  changelog-label:
+    name: 'Check the changelog label'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check that the PR has exactly one changelog label
+        env:
+          LABELS: ${{ toJSON( github.event.pull_request.labels.*.name ) }}
+        run: |
+          COUNT=$(jq '[ .[] | select( startswith( "changelog: " ) ) ] | length' <<< "$LABELS")
+
+          if [ "$COUNT" -eq 1 ]; then
+            echo "The PR has one changelog label."
+            exit 0
+          fi
+
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::The PR has no changelog label. Add one of: 'changelog: bugfix', 'changelog: enhancement', 'changelog: other', 'changelog: non-user-facing'."
+          else
+            echo "::error::The PR has $COUNT changelog labels. Keep exactly one."
+          fi
+
+          exit 1

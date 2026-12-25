@@ -3,11 +3,69 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post link builder.
  */
 class Link_Builder {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies
+	 */
+	protected $rewrite_copies;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
+	 */
+	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+		$this->post_types       = $post_types;
+		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_permissions = $copy_permissions;
+	}
+
+	/**
+	 * Determines if duplicate links for the post can be displayed.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return bool Whether the links can be displayed.
+	 */
+	public function should_links_be_displayed( WP_Post $post ) {
+		/**
+		 * Filter allowing displaying duplicate post links for current post.
+		 *
+		 * @param bool    $display_links Whether the duplicate links will be displayed.
+		 * @param WP_Post $post          The post object.
+		 *
+		 * @return bool Whether or not to display the duplicate post links.
+		 */
+		$display_links = \apply_filters( 'duplicate_post_show_link', $this->copy_permissions->can_user_copy() && $this->post_types->is_enabled( $post->post_type ), $post );
+
+		return ! $this->rewrite_copies->is_copy( $post ) && $display_links;
+	}
 
 	/**
 	 * Builds URL for duplication action for the Rewrite & Republish feature.

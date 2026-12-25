@@ -2,8 +2,6 @@
 
 namespace Yoast\WP\Duplicate_Post\UI;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-
 /**
  * Builds the link to copy a post for the template tags that themes call.
  */
@@ -17,21 +15,12 @@ class Template_Tags {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
-
-	/**
 	 * Initializes the class.
 	 *
-	 * @param Link_Builder       $link_builder       The link builder.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
+	 * @param Link_Builder $link_builder The link builder.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper ) {
-		$this->link_builder       = $link_builder;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Link_Builder $link_builder ) {
+		$this->link_builder = $link_builder;
 	}
 
 	/**
@@ -49,7 +38,7 @@ class Template_Tags {
 			return '';
 		}
 
-		if ( ! $this->permissions_helper->should_links_be_displayed( $post ) ) {
+		if ( ! $this->link_builder->should_links_be_displayed( $post ) ) {
 			return '';
 		}
 

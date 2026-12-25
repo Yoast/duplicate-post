@@ -5,8 +5,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 use Yoast\WP\Duplicate_Post\Container;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Newsletter;
 use Yoast\WP\Duplicate_Post\Utils;
@@ -85,15 +85,15 @@ final class Service_Provider_Test extends TestCase {
 		$container = new Container();
 		Service_Provider::register( $container );
 
-		$permissions_helper = $container->get( Permissions_Helper::class );
+		$rewrite_copies = $container->get( Rewrite_Copies::class );
 
 		$this->assertSame(
-			$permissions_helper,
-			$this->getPropertyValue( $container->get( Post_Republisher::class ), 'permissions_helper' ),
+			$rewrite_copies,
+			$this->getPropertyValue( $container->get( Post_Republisher::class ), 'rewrite_copies' ),
 		);
 		$this->assertSame(
-			$permissions_helper,
-			$this->getPropertyValue( $container->get( Bulk_Handler::class ), 'permissions_helper' ),
+			$rewrite_copies,
+			$this->getPropertyValue( $container->get( Bulk_Handler::class ), 'rewrite_copies' ),
 		);
 	}
 

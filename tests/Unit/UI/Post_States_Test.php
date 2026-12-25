@@ -4,8 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 
@@ -15,11 +15,11 @@ use Yoast\WP\Duplicate_Post\UI\Post_States;
 final class Post_States_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The instance.
@@ -45,9 +45,9 @@ final class Post_States_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
 
-		$this->instance = new Post_States( $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Post_States( $this->rewrite_copies, $this->plugin_options );
 	}
 
 	/**
@@ -59,8 +59,8 @@ final class Post_States_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
 		);
 	}
 
@@ -104,8 +104,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -142,8 +142,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnNull();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->never();
 
 		$this->plugin_options->expects( 'get' )
@@ -188,8 +188,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -230,8 +230,8 @@ final class Post_States_Test extends TestCase {
 			->with( $post )
 			->andReturnNull();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->never();
 
 		$utils->expects( 'get_edit_or_view_link' )
