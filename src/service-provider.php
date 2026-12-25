@@ -43,6 +43,8 @@ use Yoast\WP\Duplicate_Post\Watchers\Watchers;
  * Tells the container how to create the objects of the plugin.
  *
  * To add a class, add a line for it to the list of this class.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Service_Provider {
 

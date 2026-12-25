@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 /**
  * Shows the notice that welcomes the user after the plugin is installed.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Welcome_Notice {
 

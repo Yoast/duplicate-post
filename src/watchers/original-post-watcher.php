@@ -13,6 +13,8 @@ use Yoast\WP\Duplicate_Post\Utils;
  * Watches the original post for changes.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Original_Post_Watcher {
 

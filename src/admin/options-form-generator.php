@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Class Options_Form_Generator.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options_Form_Generator {
 

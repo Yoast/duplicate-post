@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post class to manage the row actions.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Row_Actions {
 

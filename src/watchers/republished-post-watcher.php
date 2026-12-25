@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
  * Duplicate Post class to watch if the post has been republished for Rewrite & Republish.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Republished_Post_Watcher {
 

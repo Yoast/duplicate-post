@@ -12,6 +12,8 @@ use Yoast\WP\Duplicate_Post\Rewrite_Copies;
  * Duplicate Post handler class for REST API endpoints.
  *
  * @since 4.6
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Rest_API_Handler {
 

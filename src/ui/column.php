@@ -10,6 +10,8 @@ use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the custom column + quick edit.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Column {
 

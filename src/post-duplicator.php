@@ -9,6 +9,8 @@ use WP_Post;
  * Duplicate Post class to create copies.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Post_Duplicator {
 
