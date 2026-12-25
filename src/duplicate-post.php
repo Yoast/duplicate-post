@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post;
 
+use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\UI\User_Interface;
 use Yoast\WP\Duplicate_Post\Watchers\Watchers;
@@ -51,6 +52,13 @@ class Duplicate_Post {
 	protected $revisions_migrator;
 
 	/**
+	 * Options_Page object.
+	 *
+	 * @var Options_Page
+	 */
+	protected $options_page;
+
+	/**
 	 * Initializes the main class.
 	 *
 	 * @param User_Interface     $user_interface     The User_Interface object.
@@ -58,19 +66,22 @@ class Duplicate_Post {
 	 * @param Watchers           $watchers           The Watchers object.
 	 * @param Post_Republisher   $post_republisher   The Post_Republisher object.
 	 * @param Revisions_Migrator $revisions_migrator The Revisions_Migrator object.
+	 * @param Options_Page       $options_page       The Options_Page object.
 	 */
 	public function __construct(
 		User_Interface $user_interface,
 		Handler $handler,
 		Watchers $watchers,
 		Post_Republisher $post_republisher,
-		Revisions_Migrator $revisions_migrator
+		Revisions_Migrator $revisions_migrator,
+		Options_Page $options_page
 	) {
 		$this->user_interface     = $user_interface;
 		$this->handler            = $handler;
 		$this->watchers           = $watchers;
 		$this->post_republisher   = $post_republisher;
 		$this->revisions_migrator = $revisions_migrator;
+		$this->options_page       = $options_page;
 	}
 
 	/**
@@ -79,6 +90,8 @@ class Duplicate_Post {
 	 * @return void
 	 */
 	public function register_hooks() {
+		$this->options_page->register_hooks();
+
 		$this->user_interface->register_hooks();
 		$this->handler->register_hooks();
 		$this->watchers->register_hooks();

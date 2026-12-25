@@ -88,7 +88,7 @@ The top-level paths you will touch (or explicitly avoid):
 | `tests/` | PHPUnit tests (`tests/Unit`, `tests/WP`). | Yes |
 | `config/` | Grunt, webpack, wp-env, composer actions, build scripts. | Yes, with care |
 | `compat/` | Compatibility shims for third-party plugins. | Yes, with care |
-| `admin-functions.php`, `common-functions.php`, `options.php` | Legacy procedural PHP. | **Maintenance only** — see below |
+| `admin-functions.php`, `common-functions.php` | Legacy procedural PHP. | **Maintenance only** — see below |
 | `duplicate-post.php` | Plugin bootstrap. | With care |
 | `vendor/`, `node_modules/` | Composer / Yarn dependencies. | Never hand-edit |
 | `js/dist/`, `artifact/`, `languages/` | Generated or distribution artifacts. | Never hand-edit — regenerate via Grunt |
@@ -112,7 +112,7 @@ When you extend an existing feature, keep the new code in the matching folder an
 
 #### Legacy procedural files
 
-`admin-functions.php`, `common-functions.php`, and `options.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
+`admin-functions.php` and `common-functions.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
 
 ### Public surface
 

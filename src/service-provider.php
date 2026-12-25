@@ -68,6 +68,7 @@ class Service_Provider {
 			Watchers::class,
 			Post_Republisher::class,
 			Revisions_Migrator::class,
+			Options_Page::class,
 		],
 
 		Edit_Screen::class              => [],

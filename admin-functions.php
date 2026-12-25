@@ -18,8 +18,6 @@ use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
 use Yoast\WP\Duplicate_Post\Utils;
 
-require_once DUPLICATE_POST_PATH . 'options.php';
-
 require_once DUPLICATE_POST_PATH . 'compat/wpml-functions.php';
 require_once DUPLICATE_POST_PATH . 'compat/jetpack-functions.php';
 
