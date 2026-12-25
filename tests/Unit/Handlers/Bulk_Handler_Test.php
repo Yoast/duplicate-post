@@ -102,8 +102,8 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that both bulk actions return early for another action.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
@@ -119,7 +119,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk clone skips posts user cannot edit.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -187,7 +187,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk clone processes posts user can edit.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -243,7 +243,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk clone does not increment counter when duplication returns WP_Error.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -303,7 +303,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk clone stops at the first copy that is refused, with the message of the refusal.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -365,7 +365,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that a selected page is left to a selected ancestor only when every page between them copies its children.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @dataProvider provide_ancestors_that_copy_their_children
@@ -438,7 +438,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that a selected page that the user may not copy is counted as passed over, and that a selected page under it is copied on its own.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @dataProvider provide_selections_under_a_page_that_the_user_may_not_copy
@@ -545,7 +545,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that a selected page whose parent does not exist any more is copied, and that no options are asked for that parent.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @return void
@@ -599,7 +599,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk rewrite skips posts user cannot edit.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
@@ -665,7 +665,7 @@ final class Bulk_Handler_Test extends TestCase {
 	 * Tests that the bulk rewrite processes posts user can edit.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */

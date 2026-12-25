@@ -90,20 +90,20 @@ class Bulk_Handler {
 	 * @return string The URL to redirect to.
 	 */
 	public function bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
-		$redirect_to = $this->clone_bulk_action_handler( $redirect_to, $doaction, $post_ids );
-		return $this->rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids );
+		$redirect_to = $this->handle_bulk_clone( $redirect_to, $doaction, $post_ids );
+		return $this->handle_bulk_rewrite( $redirect_to, $doaction, $post_ids );
 	}
 
 	/**
 	 * Handles the bulk action for the Rewrite & Republish feature.
 	 *
-	 * @param string $redirect_to The URL to redirect to.
-	 * @param string $doaction    The action that has been called.
-	 * @param array  $post_ids    The array of marked post IDs.
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
 	 *
 	 * @return string The URL to redirect to.
 	 */
-	public function rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+	private function handle_bulk_rewrite( $redirect_to, $doaction, $post_ids ) {
 		if ( $doaction !== 'duplicate_post_bulk_rewrite_republish' ) {
 			return $redirect_to;
 		}
@@ -136,13 +136,13 @@ class Bulk_Handler {
 	/**
 	 * Handles the bulk action for the Clone feature.
 	 *
-	 * @param string $redirect_to The URL to redirect to.
-	 * @param string $doaction    The action that has been called.
-	 * @param array  $post_ids    The array of marked post IDs.
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
 	 *
 	 * @return string The URL to redirect to.
 	 */
-	public function clone_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+	private function handle_bulk_clone( $redirect_to, $doaction, $post_ids ) {
 		if ( $doaction !== 'duplicate_post_bulk_clone' ) {
 			return $redirect_to;
 		}
@@ -205,5 +205,43 @@ class Bulk_Handler {
 		}
 
 		return false;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Handles the bulk action for the Rewrite & Republish feature.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->handle_bulk_rewrite( $redirect_to, $doaction, $post_ids );
+	}
+
+	/**
+	 * Handles the bulk action for the Clone feature.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function clone_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->handle_bulk_clone( $redirect_to, $doaction, $post_ids );
 	}
 }
