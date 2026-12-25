@@ -221,10 +221,11 @@ final class Post_Republisher_Test extends TestCase {
 	 * @param WP_Post|Mockery\MockInterface $copy            The copy.
 	 * @param WP_Post|Mockery\MockInterface $original        The original.
 	 * @param string                        $expected_status The status that the original gets.
+	 * @param int[]                         $attachment_ids  The IDs of the media attached to the copy.
 	 *
 	 * @return void
 	 */
-	private function expect_republish( $copy, $original, $expected_status = 'publish' ) {
+	private function expect_republish( $copy, $original, $expected_status = 'publish', array $attachment_ids = [] ) {
 		Monkey\Actions\expectDone( 'duplicate_post_before_republish' )
 			->once()
 			->with( $copy, $original );
@@ -269,11 +270,35 @@ final class Post_Republisher_Test extends TestCase {
 			->with(
 				Mockery::on(
 					static function ( $post ) use ( $expected_status ) {
-						return $post->ID === 1 && $post->post_name === 'the-original' && $post->post_status === $expected_status;
+						return $post instanceof WP_Post && $post->ID === 1 && $post->post_name === 'the-original' && $post->post_status === $expected_status;
 					},
 				),
 			)
 			->andReturn( 1 );
+
+		Monkey\Functions\expect( '\get_children' )
+			->once()
+			->with(
+				[
+					'post_parent' => 123,
+					'post_type'   => 'attachment',
+					'post_status' => 'any',
+					'fields'      => 'ids',
+				],
+			)
+			->andReturn( $attachment_ids );
+
+		foreach ( $attachment_ids as $attachment_id ) {
+			Monkey\Functions\expect( '\wp_update_post' )
+				->once()
+				->with(
+					[
+						'ID'          => $attachment_id,
+						'post_parent' => 1,
+					],
+				)
+				->andReturn( $attachment_id );
+		}
 
 		Monkey\Functions\expect( '\update_post_meta' )
 			->once()
@@ -773,6 +798,25 @@ final class Post_Republisher_Test extends TestCase {
 		$this->expect_deleted_copy( 123, 1 );
 
 		$this->instance->republish_scheduled_post( $copy );
+	}
+
+	/**
+	 * Tests that the media attached to the copy are attached to the original on a republish.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_attachments
+	 *
+	 * @return void
+	 */
+	public function test_republish_moves_copy_attachments_to_original() {
+		list( $copy, $original ) = $this->stub_copy();
+
+		Monkey\Functions\when( '\wp_doing_ajax' )->justReturn( true );
+
+		$this->expect_republish( $copy, $original, 'publish', [ 10, 11 ] );
+
+		$this->instance->republish_after_rest_api_request( $copy );
 	}
 
 	/**
