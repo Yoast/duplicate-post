@@ -252,15 +252,7 @@ final class Post_Republisher_Test extends TestCase {
 				1,
 				$copy,
 				[
-					'meta_excludelist' => [
-						'_edit_lock',
-						'_edit_last',
-						'_dp_original',
-						'_dp_is_rewrite_republish_copy',
-						'_dp_has_rewrite_republish_copy',
-						'_dp_has_been_republished',
-						'_dp_creation_date_gmt',
-					],
+					'meta_excludelist' => [],
 					'use_filters'      => false,
 					'copy_thumbnail'   => true,
 					'copy_template'    => true,

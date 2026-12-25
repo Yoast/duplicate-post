@@ -1223,7 +1223,6 @@ final class Post_Republisher_Test extends TestCase {
 	 * @covers ::republish
 	 * @covers ::republish_post_meta
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_default_filtered_meta_names
 	 *
 	 * @return void
 	 */

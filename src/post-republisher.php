@@ -465,7 +465,7 @@ class Post_Republisher {
 		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		$copy_meta_options = [
-			'meta_excludelist' => Utils::get_default_filtered_meta_names(),
+			'meta_excludelist' => [],
 			'use_filters'      => false,
 			'copy_thumbnail'   => true,
 			'copy_template'    => true,

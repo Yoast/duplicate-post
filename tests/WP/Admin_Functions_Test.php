@@ -1243,8 +1243,6 @@ final class Admin_Functions_Test extends TestCase {
 	 * @covers ::duplicate_post_addslashes_to_strings_only
 	 * @covers ::duplicate_post_addslashes_deep
 	 * @covers ::duplicate_post_wp_slash
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::addslashes_to_strings_only
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::recursively_slash_strings
 	 *
 	 * @return void
 	 */
