@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Exception;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
 use Yoast\WP\Duplicate_Post\Post_Types;
@@ -45,6 +46,13 @@ final class Post_Republisher_Test extends TestCase {
 	protected $rewrite_copies;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	protected $copy_permissions;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -52,13 +60,14 @@ final class Post_Republisher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->post_duplicator = Mockery::mock( Post_Duplicator::class );
-		$this->post_types      = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies  = Mockery::mock( Rewrite_Copies::class );
+		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
+		$this->post_types       = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
 		$this->instance = Mockery::mock(
 			Post_Republisher::class,
-			[ $this->post_duplicator, $this->post_types, $this->rewrite_copies ],
+			[ $this->post_duplicator, $this->post_types, $this->rewrite_copies, $this->copy_permissions ],
 		)->makePartial();
 	}
 
@@ -94,6 +103,11 @@ final class Post_Republisher_Test extends TestCase {
 		$this->assertInstanceOf(
 			Rewrite_Copies::class,
 			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Permissions::class,
+			$this->getPropertyValue( $this->instance, 'copy_permissions' ),
 		);
 	}
 
@@ -343,8 +357,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnTrue();
 
 		$this->instance->expects( 'republish' )->with( $copy, $original )->once();
@@ -382,8 +398,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnTrue();
 
 		$this->instance->expects( 'republish' )->with( $copy, $original )->once();
@@ -423,8 +441,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnTrue();
 
 		$this->instance->expects( 'republish' )->never();
@@ -465,8 +485,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnFalse();
 
 		Monkey\Functions\expect( '\wp_update_post' )
@@ -523,8 +545,10 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy->ID )
 			->andReturn( $original );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
+		$this->copy_permissions
+			->expects( 'can_user_republish' )
+			->once()
+			->with( $original )
 			->andReturnFalse();
 
 		Monkey\Functions\expect( '\wp_update_post' )

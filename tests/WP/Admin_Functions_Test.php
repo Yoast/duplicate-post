@@ -481,15 +481,13 @@ final class Admin_Functions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that editor cannot copy author without edit_others_posts capability.
+	 * Tests that a logged-in user gets no copy of a post that the user cannot edit.
 	 *
 	 * @covers ::duplicate_post_create_duplicate
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_editor_cannot_copy_author_of_others_posts() {
-		\update_option( 'duplicate_post_copyauthor', '1' );
-
+	public function test_create_duplicate_is_refused_for_a_post_that_the_user_cannot_edit() {
 		// Create a contributor user (no edit_others_posts capability).
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
 		\wp_set_current_user( $contributor_id );
@@ -498,12 +496,10 @@ final class Admin_Functions_Test extends TestCase {
 		$other_author_id = $this->factory->user->create( [ 'role' => 'editor' ] );
 		$original        = $this->create_original_post( [ 'post_author' => $other_author_id ] );
 
-		$new_id     = \duplicate_post_create_duplicate( $original );
-		$duplicated = \get_post( $new_id );
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'You aren&#039;t allowed to duplicate this post' );
 
-		$this->assertIsInt( $new_id );
-		// Should use current user (contributor), not original author.
-		$this->assertSame( $contributor_id, (int) $duplicated->post_author );
+		\duplicate_post_create_duplicate( $original );
 	}
 
 	/**
@@ -516,8 +512,9 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_contributor_cannot_publish() {
 		\update_option( 'duplicate_post_copystatus', '1' );
 
-		// Create a contributor user (no publish_posts capability).
+		// Create a contributor user (no publish_posts capability) who can edit their own published posts.
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
+		\get_userdata( $contributor_id )->add_cap( 'edit_published_posts' );
 		\wp_set_current_user( $contributor_id );
 
 		$original   = $this->create_original_post( [ 'post_status' => 'publish' ] );

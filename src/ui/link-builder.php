@@ -62,7 +62,7 @@ class Link_Builder {
 		 *
 		 * @return bool Whether or not to display the duplicate post links.
 		 */
-		$display_links = \apply_filters( 'duplicate_post_show_link', $this->copy_permissions->can_user_copy() && $this->post_types->is_enabled( $post->post_type ), $post );
+		$display_links = \apply_filters( 'duplicate_post_show_link', $this->copy_permissions->can_user_copy_post( $post ) && $this->post_types->is_enabled( $post->post_type ), $post );
 
 		return ! $this->rewrite_copies->is_copy( $post ) && $display_links;
 	}

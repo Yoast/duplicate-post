@@ -71,17 +71,25 @@ class User_Interface {
 	protected $asset_manager;
 
 	/**
+	 * Holds the object that shows the notice about who can copy a post.
+	 *
+	 * @var Permissions_Notice
+	 */
+	protected $permissions_notice;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Asset_Manager  $asset_manager  The Asset_Manager object.
-	 * @param Admin_Bar      $admin_bar      The Admin_Bar object.
-	 * @param Block_Editor   $block_editor   The Block_Editor object.
-	 * @param Bulk_Actions   $bulk_actions   The Bulk_Actions object.
-	 * @param Column         $column         The Column object.
-	 * @param Metabox        $metabox        The Metabox object.
-	 * @param Post_States    $post_states    The Post_States object.
-	 * @param Classic_Editor $classic_editor The Classic_Editor object.
-	 * @param Row_Actions    $row_actions    The Row_Actions object.
+	 * @param Asset_Manager      $asset_manager      The Asset_Manager object.
+	 * @param Admin_Bar          $admin_bar          The Admin_Bar object.
+	 * @param Block_Editor       $block_editor       The Block_Editor object.
+	 * @param Bulk_Actions       $bulk_actions       The Bulk_Actions object.
+	 * @param Column             $column             The Column object.
+	 * @param Metabox            $metabox            The Metabox object.
+	 * @param Post_States        $post_states        The Post_States object.
+	 * @param Classic_Editor     $classic_editor     The Classic_Editor object.
+	 * @param Row_Actions        $row_actions        The Row_Actions object.
+	 * @param Permissions_Notice $permissions_notice The Permissions_Notice object.
 	 */
 	public function __construct(
 		Asset_Manager $asset_manager,
@@ -92,17 +100,19 @@ class User_Interface {
 		Metabox $metabox,
 		Post_States $post_states,
 		Classic_Editor $classic_editor,
-		Row_Actions $row_actions
+		Row_Actions $row_actions,
+		Permissions_Notice $permissions_notice
 	) {
-		$this->asset_manager  = $asset_manager;
-		$this->admin_bar      = $admin_bar;
-		$this->block_editor   = $block_editor;
-		$this->bulk_actions   = $bulk_actions;
-		$this->column         = $column;
-		$this->metabox        = $metabox;
-		$this->post_states    = $post_states;
-		$this->classic_editor = $classic_editor;
-		$this->row_actions    = $row_actions;
+		$this->asset_manager      = $asset_manager;
+		$this->admin_bar          = $admin_bar;
+		$this->block_editor       = $block_editor;
+		$this->bulk_actions       = $bulk_actions;
+		$this->column             = $column;
+		$this->metabox            = $metabox;
+		$this->post_states        = $post_states;
+		$this->classic_editor     = $classic_editor;
+		$this->row_actions        = $row_actions;
+		$this->permissions_notice = $permissions_notice;
 	}
 
 	/**
@@ -120,5 +130,6 @@ class User_Interface {
 		$this->post_states->register_hooks();
 		$this->classic_editor->register_hooks();
 		$this->row_actions->register_hooks();
+		$this->permissions_notice->register_hooks();
 	}
 }

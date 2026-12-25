@@ -25,6 +25,7 @@ use Yoast\WP\Duplicate_Post\UI\Column;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
+use Yoast\WP\Duplicate_Post\UI\Permissions_Notice;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
@@ -58,7 +59,7 @@ class Service_Provider {
 		Copy_Permissions::class         => [],
 		Post_Duplicator::class          => [ Plugin_Options::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
@@ -111,12 +112,14 @@ class Service_Provider {
 			Post_States::class,
 			Classic_Editor::class,
 			Row_Actions::class,
+			Permissions_Notice::class,
 		],
+		Permissions_Notice::class       => [],
 		Plugin_Links::class             => [],
 		Template_Tags::class            => [ Link_Builder::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Link_Handler::class             => [ Post_Duplicator::class, Rewrite_Copies::class, Copy_Permissions::class ],
 		Check_Changes_Handler::class    => [],
 		Save_Post_Handler::class        => [ Rewrite_Copies::class, Plugin_Options::class ],

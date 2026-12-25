@@ -82,7 +82,7 @@ final class Link_Builder_Test extends TestCase {
 	 *
 	 * @dataProvider provide_posts_for_links
 	 *
-	 * @param bool      $can_user_copy   Whether the user may copy posts.
+	 * @param bool      $can_user_copy   Whether the user may copy the post.
 	 * @param bool|null $is_type_enabled Whether the post type is enabled. Null when nobody may ask.
 	 * @param bool      $is_copy         Whether the post is a Rewrite & Republish copy.
 	 * @param bool      $expected        The expected answer.
@@ -94,7 +94,9 @@ final class Link_Builder_Test extends TestCase {
 		$post->post_type = 'post';
 
 		$this->copy_permissions
-			->expects( 'can_user_copy' )
+			->expects( 'can_user_copy_post' )
+			->once()
+			->with( $post )
 			->andReturn( $can_user_copy );
 
 		if ( $is_type_enabled === null ) {
@@ -123,7 +125,7 @@ final class Link_Builder_Test extends TestCase {
 	public static function provide_posts_for_links() {
 		return [
 			'a post the user may copy'     => [ true, true, false, true ],
-			'the user may not copy posts'  => [ false, null, false, false ],
+			'the user may not copy it'     => [ false, null, false, false ],
 			'the post type is not enabled' => [ true, false, false, false ],
 			'the post is a rewrite copy'   => [ true, true, true, false ],
 		];
@@ -136,7 +138,7 @@ final class Link_Builder_Test extends TestCase {
 	 *
 	 * @dataProvider provide_filter_answers
 	 *
-	 * @param bool $can_user_copy Whether the user may copy posts.
+	 * @param bool $can_user_copy Whether the user may copy the post.
 	 * @param bool $filtered      The answer of the filter.
 	 * @param bool $is_copy       Whether the post is a Rewrite & Republish copy.
 	 * @param bool $expected      The expected answer.
@@ -147,7 +149,7 @@ final class Link_Builder_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->copy_permissions->allows( 'can_user_copy' )->andReturn( $can_user_copy );
+		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturn( $can_user_copy );
 		$this->post_types->allows( 'is_enabled' )->andReturn( true );
 		$this->rewrite_copies->allows( 'is_copy' )->andReturn( $is_copy );
 

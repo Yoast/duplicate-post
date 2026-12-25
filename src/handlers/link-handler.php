@@ -88,6 +88,10 @@ class Link_Handler {
 			);
 		}
 
+		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
+		}
+
 		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
@@ -146,6 +150,10 @@ class Link_Handler {
 					. $id,
 				),
 			);
+		}
+
+		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
 		}
 
 		if ( $this->rewrite_copies->is_copy( $post ) ) {
@@ -224,6 +232,10 @@ class Link_Handler {
 					. $id,
 				),
 			);
+		}
+
+		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
 		}
 
 		if ( ! $this->rewrite_copies->can_be_rewritten( $post ) ) {

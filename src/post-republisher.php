@@ -33,16 +33,25 @@ class Post_Republisher {
 	protected $rewrite_copies;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator $post_duplicator The Post_Duplicator object.
-	 * @param Post_Types      $post_types      The post types that the plugin works on.
-	 * @param Rewrite_Copies  $rewrite_copies  The relationship between a post and its Rewrite & Republish copy.
+	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies ) {
-		$this->post_duplicator = $post_duplicator;
-		$this->post_types      = $post_types;
-		$this->rewrite_copies  = $rewrite_copies;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+		$this->post_duplicator  = $post_duplicator;
+		$this->post_types       = $post_types;
+		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -155,7 +164,7 @@ class Post_Republisher {
 			return;
 		}
 
-		if ( ! \current_user_can( 'edit_post', $original_post->ID ) ) {
+		if ( ! $this->copy_permissions->can_user_republish( $original_post ) ) {
 			// Undo the republish or scheduling but keep the copy's content, so the original is never overwritten.
 			$this->revert_unauthorized_copy( $post );
 
