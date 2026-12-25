@@ -3,21 +3,23 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the post states display.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Post_States {
 
 	/**
-	 * Holds the permissions helper.
+	 * The relationship between a post and its Rewrite & Republish copy.
 	 *
-	 * @var Permissions_Helper
+	 * @var Rewrite_Copies
 	 */
-	protected $permissions_helper;
+	protected $rewrite_copies;
 
 	/**
 	 * The options of the plugin.
@@ -29,12 +31,12 @@ class Post_States {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions helper object.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+		$this->rewrite_copies = $rewrite_copies;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -66,7 +68,7 @@ class Post_States {
 			return $post_states;
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->rewrite_copies->is_copy( $post ) ) {
 			/* translators: %s: Original item link (to view or edit) or title. */
 			$post_states['duplicate_post_original_item'] = \sprintf( \esc_html__( 'Rewrite & Republish of %s', 'duplicate-post' ), Utils::get_edit_or_view_link( $original_item ) );
 			return $post_states;

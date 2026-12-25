@@ -3,8 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
 use Mockery;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Bulk_Actions;
 
@@ -14,11 +15,18 @@ use Yoast\WP\Duplicate_Post\UI\Bulk_Actions;
 final class Bulk_Actions_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	protected $copy_permissions;
 
 	/**
 	 * The instance.
@@ -44,8 +52,9 @@ final class Bulk_Actions_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->instance           = Mockery::mock( Bulk_Actions::class, [ $this->permissions_helper, $this->plugin_options ] )->makePartial();
+		$this->post_types       = Mockery::mock( Post_Types::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
+		$this->instance         = Mockery::mock( Bulk_Actions::class, [ $this->post_types, $this->copy_permissions, $this->plugin_options ] )->makePartial();
 	}
 
 	/**
@@ -57,8 +66,13 @@ final class Bulk_Actions_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Permissions::class,
+			$this->getPropertyValue( $this->instance, 'copy_permissions' ),
 		);
 	}
 
@@ -92,10 +106,10 @@ final class Bulk_Actions_Test extends TestCase {
 	public function test_add_bulk_filters_successful() {
 		$duplicate_post_types_enabled = [ 'post', 'page' ];
 
-		$this->permissions_helper->expects( 'is_current_user_allowed_to_copy' )
+		$this->copy_permissions->expects( 'can_user_copy' )
 			->andReturnTrue();
 
-		$this->permissions_helper->expects( 'get_enabled_post_types' )
+		$this->post_types->expects( 'get_enabled' )
 			->andReturn( $duplicate_post_types_enabled );
 
 		$this->instance->add_bulk_filters();
@@ -115,12 +129,12 @@ final class Bulk_Actions_Test extends TestCase {
 			->with( 'duplicate_post_show_bulkactions' )
 			->andReturn( '1' );
 
-		$this->permissions_helper
-			->expects( 'is_current_user_allowed_to_copy' )
+		$this->copy_permissions
+			->expects( 'can_user_copy' )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->never();
 
 		$this->instance->add_bulk_filters();
@@ -142,10 +156,10 @@ final class Bulk_Actions_Test extends TestCase {
 			->with( 'duplicate_post_show_bulkactions' )
 			->andReturn( '1' );
 
-		$this->permissions_helper->expects( 'is_current_user_allowed_to_copy' )
+		$this->copy_permissions->expects( 'can_user_copy' )
 			->andReturnTrue();
 
-		$this->permissions_helper->expects( 'get_enabled_post_types' )
+		$this->post_types->expects( 'get_enabled' )
 			->andReturn( $duplicate_post_types_enabled );
 
 		$this->instance->add_bulk_filters();

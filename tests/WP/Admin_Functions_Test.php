@@ -77,15 +77,6 @@ final class Admin_Functions_Test extends TestCase {
 		// Ensure we're in admin context.
 		\set_current_screen( 'edit.php' );
 
-		// Register the hooks that are normally registered in admin_init.
-		// These are always needed for duplication to work properly.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
-		}
-
 		// Store original options.
 		foreach ( self::$options_to_reset as $option ) {
 			$this->original_options[ $option ] = \get_option( $option );
@@ -491,15 +482,13 @@ final class Admin_Functions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that editor cannot copy author without edit_others_posts capability.
+	 * Tests that a logged-in user gets no copy of a post that the user cannot edit.
 	 *
 	 * @covers ::duplicate_post_create_duplicate
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_editor_cannot_copy_author_of_others_posts() {
-		\update_option( 'duplicate_post_copyauthor', '1' );
-
+	public function test_create_duplicate_is_refused_for_a_post_that_the_user_cannot_edit() {
 		// Create a contributor user (no edit_others_posts capability).
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
 		\wp_set_current_user( $contributor_id );
@@ -508,12 +497,10 @@ final class Admin_Functions_Test extends TestCase {
 		$other_author_id = $this->factory->user->create( [ 'role' => 'editor' ] );
 		$original        = $this->create_original_post( [ 'post_author' => $other_author_id ] );
 
-		$new_id     = \duplicate_post_create_duplicate( $original );
-		$duplicated = \get_post( $new_id );
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'You aren&#039;t allowed to duplicate this post' );
 
-		$this->assertIsInt( $new_id );
-		// Should use current user (contributor), not original author.
-		$this->assertSame( $contributor_id, (int) $duplicated->post_author );
+		\duplicate_post_create_duplicate( $original );
 	}
 
 	/**
@@ -526,8 +513,9 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_contributor_cannot_publish() {
 		\update_option( 'duplicate_post_copystatus', '1' );
 
-		// Create a contributor user (no publish_posts capability).
+		// Create a contributor user (no publish_posts capability) who can edit their own published posts.
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
+		\get_userdata( $contributor_id )->add_cap( 'edit_published_posts' );
 		\wp_set_current_user( $contributor_id );
 
 		$original   = $this->create_original_post( [ 'post_status' => 'publish' ] );
@@ -784,10 +772,6 @@ final class Admin_Functions_Test extends TestCase {
 		\update_option( 'duplicate_post_copychildren', '1' );
 		\update_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
-
 		$parent = $this->factory->post->create_and_get(
 			[
 				'post_type'   => 'page',
@@ -806,9 +790,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_parent_id = \duplicate_post_create_duplicate( $parent );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20 );
 
 		// Get children of the new parent.
 		$new_children = \get_children(
@@ -874,10 +855,6 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_copies_comments_when_enabled() {
 		\update_option( 'duplicate_post_copycomments', '1' );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
-
 		$original = $this->create_original_post();
 
 		$this->factory->comment->create(
@@ -888,9 +865,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_id = \duplicate_post_create_duplicate( $original );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40 );
 
 		$new_comments = \get_comments( [ 'post_id' => $new_id ] );
 

@@ -6,20 +6,12 @@ use Brain\Monkey;
 use Mockery;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
  * Test the Check_Changes_Handler class.
  */
 final class Check_Changes_Handler_Test extends TestCase {
-
-	/**
-	 * Holds the permissions helper.
-	 *
-	 * @var Permissions_Helper
-	 */
-	protected $permissions_helper;
 
 	/**
 	 * The instance.
@@ -39,23 +31,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 		$this->stubTranslationFunctions();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-
-		$this->instance = Mockery::mock( Check_Changes_Handler::class, [ $this->permissions_helper ] )->makePartial();
-	}
-
-	/**
-	 * Tests the constructor.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler::__construct
-	 *
-	 * @return void
-	 */
-	public function test_constructor() {
-		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
-		);
+		$this->instance = Mockery::mock( Check_Changes_Handler::class )->makePartial();
 	}
 
 	/**
@@ -117,7 +93,18 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->with( $original )
 			->andReturn( $original_link );
 
-		$this->instance->expects( 'require_wordpress_header' );
+		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
+			->with( $original )
+			->andReturn( 'Unchanged Title' );
+
+		$title_at_header = null;
+		$this->instance->expects( 'require_wordpress_header' )
+			->andReturnUsing(
+				static function () use ( &$title_at_header ) {
+					$title_at_header = ( $GLOBALS['title'] ?? null );
+				},
+			);
 
 		Monkey\Functions\expect( '\get_post' )
 			->with( $post, \ARRAY_A );
@@ -153,8 +140,14 @@ final class Check_Changes_Handler_Test extends TestCase {
 		);
 		$this->instance->check_changes_action_handler();
 
+		$this->assertSame(
+			'Compare changes of duplicated post with the original (&#8220;Unchanged Title&#8221;)',
+			$title_at_header,
+			'The title of the screen is not set before the WordPress header is loaded.',
+		);
+
 		// Clean up after the test.
-		unset( $_GET['post'], $_REQUEST['action'], $GLOBALS['wp_version'] );
+		unset( $_GET['post'], $_REQUEST['action'], $GLOBALS['wp_version'], $GLOBALS['title'] );
 	}
 
 	/**

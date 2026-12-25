@@ -5,10 +5,13 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 use Brain\Monkey;
 use Exception;
 use Mockery;
+use RuntimeException;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
+use Yoast\WP\Duplicate_Post\Post_Types;
+use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Test the Post_Republisher class.
@@ -30,11 +33,25 @@ final class Post_Republisher_Test extends TestCase {
 	protected $post_duplicator;
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper|Mockery\Mock
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The relationship between a post and its Rewrite & Republish copy.
+	 *
+	 * @var Rewrite_Copies|Mockery\MockInterface
+	 */
+	protected $rewrite_copies;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	protected $copy_permissions;
 
 	/**
 	 * Sets the instance.
@@ -44,13 +61,17 @@ final class Post_Republisher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->post_duplicator    = Mockery::mock( Post_Duplicator::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
+		$this->post_types       = Mockery::mock( Post_Types::class );
+		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = Mockery::mock(
-			Post_Republisher::class,
-			[ $this->post_duplicator, $this->permissions_helper ],
-		)->makePartial();
+		$this->instance = new Post_Republisher(
+			$this->post_duplicator,
+			$this->post_types,
+			$this->rewrite_copies,
+			$this->copy_permissions,
+		);
 	}
 
 	/**
@@ -59,7 +80,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	protected function tear_down() {
-		unset( $_GET['post'], $_GET['action'], $_GET['meta-box-loader'] );
+		unset( $_GET['post'], $_GET['action'], $_GET['meta-box-loader'], $_POST['ID'] );
 
 		parent::tear_down();
 	}
@@ -78,8 +99,18 @@ final class Post_Republisher_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Rewrite_Copies::class,
+			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Permissions::class,
+			$this->getPropertyValue( $this->instance, 'copy_permissions' ),
 		);
 	}
 
@@ -93,8 +124,8 @@ final class Post_Republisher_Test extends TestCase {
 	public function test_register_hooks() {
 		$enabled_post_types = [ 'post', 'page' ];
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		Monkey\Functions\expect( 'get_option' )
@@ -129,46 +160,359 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests is_classic_editor_post_request when the request is the Block Editor REST API request.
+	 * Stubs a Rewrite & Republish copy with the ID 123 and its original with the ID 1.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
+	 * Without changes, the copy has the republish status and the user is allowed to republish it.
+	 *
+	 * @param array<string, string|bool> $changes What differs from that.
+	 *
+	 * @return array<WP_Post|Mockery\MockInterface> The copy and the original.
+	 */
+	private function stub_copy( array $changes = [] ) {
+		$state = \array_merge(
+			[
+				'copy_status'     => 'dp-rewrite-republish',
+				'is_copy'         => true,
+				'has_original'    => true,
+				'original_status' => 'publish',
+				'can_republish'   => true,
+			],
+			$changes,
+		);
+
+		$original              = Mockery::mock( WP_Post::class );
+		$original->ID          = 1;
+		$original->post_name   = 'the-original';
+		$original->post_status = $state['original_status'];
+
+		$copy              = Mockery::mock( WP_Post::class );
+		$copy->ID          = 123;
+		$copy->post_name   = 'the-copy';
+		$copy->post_status = $state['copy_status'];
+
+		$this->rewrite_copies
+			->allows( 'is_copy' )
+			->with( $copy )
+			->andReturn( $state['is_copy'] );
+
+		Monkey\Functions\when( '\get_post_meta' )->alias(
+			static function ( $post_id, $key ) use ( $state ) {
+				return ( $state['has_original'] && $post_id === 123 && $key === '_dp_original' ) ? '1' : '';
+			},
+		);
+
+		Monkey\Functions\when( '\get_post' )->alias(
+			static function ( $post_or_id ) use ( $copy, $original ) {
+				return ( $post_or_id === 1 ) ? $original : $copy;
+			},
+		);
+
+		$this->copy_permissions
+			->allows( 'can_user_republish' )
+			->with( $original )
+			->andReturn( $state['can_republish'] );
+
+		return [ $copy, $original ];
+	}
+
+	/**
+	 * Expects that the copy overwrites its original, one time.
+	 *
+	 * @param WP_Post|Mockery\MockInterface $copy            The copy.
+	 * @param WP_Post|Mockery\MockInterface $original        The original.
+	 * @param string                        $expected_status The status that the original gets.
+	 * @param bool                          $preserve_date   Whether the copy must leave the original dates alone.
+	 *
+	 * @return void
+	 */
+	private function expect_republish( $copy, $original, $expected_status = 'publish', $preserve_date = false ) {
+		Monkey\Actions\expectDone( 'duplicate_post_before_republish' )
+			->once()
+			->with( $copy, $original );
+
+		$this->post_duplicator
+			->expects( 'copy_post_taxonomies' )
+			->once()
+			->with(
+				1,
+				$copy,
+				[
+					'taxonomies_excludelist' => [],
+					'use_filters'            => false,
+					'copy_format'            => true,
+				],
+			);
+
+		$this->post_duplicator
+			->expects( 'copy_post_meta_info' )
+			->once()
+			->with(
+				1,
+				$copy,
+				[
+					'meta_excludelist' => [
+						'_edit_lock',
+						'_edit_last',
+						'_dp_original',
+						'_dp_is_rewrite_republish_copy',
+						'_dp_has_rewrite_republish_copy',
+						'_dp_has_been_republished',
+						'_dp_creation_date_gmt',
+					],
+					'use_filters'      => false,
+					'copy_thumbnail'   => true,
+					'copy_template'    => true,
+				],
+			);
+
+		Monkey\Functions\expect( '\wp_update_post' )
+			->once()
+			->with(
+				Mockery::on(
+					static function ( $post ) use ( $expected_status, $preserve_date ) {
+						if ( $post->ID !== 1 || $post->post_name !== 'the-original' || $post->post_status !== $expected_status ) {
+							return false;
+						}
+
+						if ( ! $preserve_date ) {
+							return true;
+						}
+
+						return empty( $post->post_date )
+							&& empty( $post->post_date_gmt )
+							&& empty( $post->post_modified )
+							&& empty( $post->post_modified_gmt );
+					},
+				),
+			)
+			->andReturn( 1 );
+
+		Monkey\Functions\expect( '\update_post_meta' )
+			->once()
+			->with( 123, '_dp_has_been_republished', '1' );
+
+		Monkey\Actions\expectAdded( 'post_updated' )
+			->once()
+			->with( 'wp_save_post_revision', 10, 1 );
+
+		Monkey\Actions\expectDone( 'duplicate_post_after_republish' )
+			->once()
+			->with( $copy, $original );
+	}
+
+	/**
+	 * Expects that no copy overwrites its original.
+	 *
+	 * @return void
+	 */
+	private function expect_no_republish() {
+		$this->post_duplicator
+			->expects( 'copy_post_taxonomies' )
+			->never();
+
+		$this->post_duplicator
+			->expects( 'copy_post_meta_info' )
+			->never();
+
+		Monkey\Functions\expect( '\update_post_meta' )
+			->never();
+
+		Monkey\Actions\expectDone( 'duplicate_post_before_republish' )
+			->never();
+	}
+
+	/**
+	 * Expects that a copy is deleted, one time.
+	 *
+	 * @param int      $copy_id            The ID of the copy.
+	 * @param int|null $post_id            The ID of the original, or null when the original is gone.
+	 * @param bool     $permanently_delete Whether the copy skips the trash.
+	 *
+	 * @return void
+	 */
+	private function expect_deleted_copy( $copy_id, $post_id, $permanently_delete = true ) {
+		Monkey\Actions\expectDone( 'duplicate_post_after_rewriting' )
+			->once()
+			->with( $copy_id, $post_id );
+
+		Monkey\Functions\expect( '\wp_delete_post' )
+			->once()
+			->with( $copy_id, $permanently_delete );
+
+		if ( $post_id === null ) {
+			Monkey\Functions\expect( '\delete_post_meta' )
+				->never();
+
+			return;
+		}
+
+		Monkey\Functions\expect( '\delete_post_meta' )
+			->once()
+			->with( $post_id, '_dp_has_rewrite_republish_copy' );
+	}
+
+	/**
+	 * Expects that no copy is deleted.
+	 *
+	 * @return void
+	 */
+	private function expect_no_deleted_copy() {
+		Monkey\Functions\expect( '\wp_delete_post' )
+			->never();
+
+		Monkey\Actions\expectDone( 'duplicate_post_after_rewriting' )
+			->never();
+	}
+
+	/**
+	 * Tests that a republish from the Classic Editor redirects to the original.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::redirect
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
+	 *
+	 * @return void
+	 */
+	public function test_republish_from_the_classic_editor_redirects_to_the_original() {
+		list( $copy, $original ) = $this->stub_copy();
+
+		$this->expect_republish( $copy, $original );
+
+		Monkey\Functions\when( '\wp_doing_ajax' )->justReturn( false );
+		Monkey\Functions\when( '\wp_create_nonce' )->justReturn( '12345678' );
+		Monkey\Functions\when( '\admin_url' )->alias(
+			static function ( $path ) {
+				return 'http://basic.wordpress.test/wp-admin/' . $path;
+			},
+		);
+		Monkey\Functions\when( '\add_query_arg' )->alias(
+			static function ( $arguments, $url ) {
+				foreach ( $arguments as $key => $value ) {
+					$url .= '&' . $key . '=' . $value;
+				}
+
+				return $url;
+			},
+		);
+
+		$redirected_to = null;
+
+		// The redirect ends the request. The exception stands in for that end.
+		Monkey\Functions\when( '\wp_safe_redirect' )->alias(
+			static function ( $location ) use ( &$redirected_to ) {
+				$redirected_to = $location;
+
+				throw new RuntimeException( 'The request ends with the redirect.' );
+			},
+		);
+
+		try {
+			$this->instance->republish_after_post_request( 123, $copy );
+		}
+		catch ( RuntimeException $exception ) {
+			$this->assertSame( 'The request ends with the redirect.', $exception->getMessage() );
+		}
+
+		$this->assertSame(
+			'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=1&dprepublished=1&dpcopy=123&dpnonce=12345678',
+			$redirected_to,
+		);
+	}
+
+	/**
+	 * Tests that a republish does not redirect when the request does not come from the Classic Editor.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
+	 *
+	 * @dataProvider provide_requests_from_outside_the_classic_editor
+	 *
+	 * @param bool $is_doing_ajax      Whether the request is an AJAX request.
+	 * @param bool $is_meta_box_loader Whether the Block Editor saves the meta boxes with this request.
+	 *
+	 * @return void
+	 */
+	public function test_republish_from_outside_the_classic_editor_does_not_redirect( $is_doing_ajax, $is_meta_box_loader ) {
+		list( $copy, $original ) = $this->stub_copy();
+
+		$this->expect_republish( $copy, $original );
+
+		Monkey\Functions\when( '\wp_doing_ajax' )->justReturn( $is_doing_ajax );
+
+		if ( $is_meta_box_loader ) {
+			$_GET['meta-box-loader'] = '1';
+		}
+
+		Monkey\Functions\expect( '\wp_safe_redirect' )
+			->never();
+
+		$this->instance->republish_after_post_request( 123, $copy );
+	}
+
+	/**
+	 * Provides requests that do not come from the Classic Editor.
+	 *
+	 * @return array<string, array<bool>>
+	 */
+	public static function provide_requests_from_outside_the_classic_editor() {
+		return [
+			'an AJAX request' => [ true, false ],
+			'the Block Editor request that saves the meta boxes' => [ false, true ],
+		];
+	}
+
+	/**
+	 * Tests the two republish hooks during a REST request.
+	 *
+	 * The hook of the REST API republishes without a redirect. The hook after the save of the post does nothing,
+	 * so that the copy is not republished twice.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_post_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
 	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
-	public function test_is_classic_editor_post_request_when_rest_request() {
+	public function test_republish_during_a_rest_request() {
 		\define( 'REST_REQUEST', true );
-		$this->assertFalse( $this->instance->is_classic_editor_post_request() );
-	}
 
-	/**
-	 * Tests is_classic_editor_post_request when the request is the Block Editor POST request to save custom meta.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
-	 *
-	 * @return void
-	 */
-	public function test_is_classic_editor_post_request_when_block_editor_saving_custom_meta_boxes() {
-		$_GET['meta-box-loader'] = '1';
+		list( $copy, $original ) = $this->stub_copy();
 
-		Monkey\Functions\expect( '\wp_doing_ajax' )
-			->andReturnFalse();
+		$this->expect_republish( $copy, $original );
 
-		$this->assertFalse( $this->instance->is_classic_editor_post_request() );
-	}
+		Monkey\Functions\when( '\wp_doing_ajax' )->justReturn( false );
 
-	/**
-	 * Tests is_classic_editor_post_request when the request is the Classic Editor POST request.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_classic_editor_post_request
-	 *
-	 * @return void
-	 */
-	public function test_is_classic_editor_post_request() {
-		Monkey\Functions\expect( '\wp_doing_ajax' )
-			->andReturnFalse();
+		Monkey\Functions\expect( '\wp_safe_redirect' )
+			->never();
 
-		$this->assertTrue( $this->instance->is_classic_editor_post_request() );
+		$this->instance->republish_after_post_request( 123, $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 	}
 
 	/**
@@ -217,8 +561,8 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $post->ID )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->with( $post )
 			->andReturn( $input['is_copy'] );
 
@@ -255,427 +599,281 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that republish_request returns early when the post is not a Rewrite & Republish copy.
+	 * Tests that a republish request makes the copy overwrite its original.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
 	 *
-	 * @return void
-	 */
-	public function test_republish_request_returns_early_when_not_a_copy() {
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnFalse();
-
-		$this->permissions_helper->expects( 'is_copy_allowed_to_be_republished' )->never();
-		$this->instance->expects( 'republish' )->never();
-
-		$this->instance->republish_request( $copy );
-	}
-
-	/**
-	 * Tests that republish_request returns early when the copy is neither being republished nor scheduled.
+	 * @dataProvider provide_copies_to_republish
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @param array<string, string> $changes         How the copy and the original differ from the default ones.
+	 * @param string                $expected_status The status that the original gets.
 	 *
 	 * @return void
 	 */
-	public function test_republish_request_returns_early_when_status_is_not_actionable() {
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'draft';
+	public function test_republish_request( array $changes, $expected_status ) {
+		list( $copy, $original ) = $this->stub_copy( $changes );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
+		Monkey\Functions\when( '\wp_doing_ajax' )->justReturn( true );
 
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
+		$this->expect_republish( $copy, $original, $expected_status );
 
-		$this->instance->expects( 'republish' )->never();
+		$this->instance->republish_after_rest_api_request( $copy );
 
-		$this->instance->republish_request( $copy );
+		$this->assertSame( 123, $copy->ID );
 	}
 
 	/**
-	 * Tests that republish_request republishes the copy when the user is allowed to edit the original.
+	 * Provides copies that are republished, with the status that the original gets.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @return array<string, array<string|array<string, string>>>
+	 */
+	public static function provide_copies_to_republish() {
+		return [
+			'a copy with the republish status'   => [ [], 'publish' ],
+			'a private copy'                     => [ [ 'copy_status' => 'private' ], 'private' ],
+			'a copy of an original in the trash' => [ [ 'original_status' => 'trash' ], 'trash' ],
+		];
+	}
+
+	/**
+	 * Tests that a republish request does nothing when there is nothing to republish at this moment.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
+	 *
+	 * @dataProvider provide_posts_that_are_not_republished
+	 *
+	 * @param array<string, string|bool> $changes How the post differs from a copy that is republished.
 	 *
 	 * @return void
 	 */
-	public function test_republish_request_republishes_when_user_is_allowed() {
-		$original     = Mockery::mock( WP_Post::class );
-		$original->ID = 1;
+	public function test_republish_request_does_nothing( array $changes ) {
+		list( $copy ) = $this->stub_copy( $changes );
 
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'dp-rewrite-republish';
+		$this->expect_no_republish();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
+		Monkey\Functions\expect( '\wp_update_post' )
+			->never();
 
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->andReturn( $original );
-
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
-			->andReturnTrue();
-
-		$this->instance->expects( 'republish' )->with( $copy, $original )->once();
-		$this->instance->expects( 'is_classic_editor_post_request' )->andReturnFalse();
-
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 	}
 
 	/**
-	 * Tests that republish_request does not republish a scheduled copy when the user is allowed.
+	 * Provides posts that a republish request leaves alone.
 	 *
-	 * The scheduled copy is republished later by cron, not at scheduling time.
+	 * A scheduled copy is republished later, at the scheduled time.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @return array<string, array<array<string, string|bool>>>
+	 */
+	public static function provide_posts_that_are_not_republished() {
+		return [
+			'a post that is not a copy'  => [ [ 'is_copy' => false ] ],
+			'a draft copy'               => [ [ 'copy_status' => 'draft' ] ],
+			'a copy without an original' => [ [ 'has_original' => false ] ],
+			'a scheduled copy'           => [ [ 'copy_status' => 'future' ] ],
+		];
+	}
+
+	/**
+	 * Tests that a republish request does nothing for something that is not a post.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 *
 	 * @return void
 	 */
-	public function test_republish_request_does_not_republish_scheduled_copy_when_user_is_allowed() {
-		$original     = Mockery::mock( WP_Post::class );
-		$original->ID = 1;
+	public function test_republish_request_without_a_post() {
+		$this->rewrite_copies
+			->expects( 'is_copy' )
+			->never();
 
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'future';
+		$this->expect_no_republish();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->andReturn( $original );
-
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
-			->andReturnTrue();
-
-		$this->instance->expects( 'republish' )->never();
-
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( null );
 	}
 
 	/**
-	 * Tests that republish_request reverts the copy to draft and stops when the user may not republish.
+	 * Tests that a republish request sets the copy back to a draft and stops when the user may not republish.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_after_rest_api_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::revert_unauthorized_copy
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 *
+	 * @dataProvider provide_statuses_of_a_refused_copy
+	 *
+	 * @param string $copy_status The status of the copy.
 	 *
 	 * @return void
 	 */
-	public function test_republish_request_reverts_to_draft_and_dies_when_user_is_not_allowed() {
+	public function test_republish_request_refuses_a_user_who_may_not_republish( $copy_status ) {
 		$this->stubEscapeFunctions();
 		$this->stubTranslationFunctions();
 
-		$original     = Mockery::mock( WP_Post::class );
-		$original->ID = 1;
+		list( $copy ) = $this->stub_copy(
+			[
+				'copy_status'   => $copy_status,
+				'can_republish' => false,
+			],
+		);
 
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->andReturn( $original );
-
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
-			->andReturnFalse();
+		$this->expect_no_republish();
 
 		Monkey\Functions\expect( '\wp_update_post' )
 			->once()
 			->with(
 				[
-					'ID'          => $copy->ID,
+					'ID'          => 123,
 					'post_status' => 'draft',
 				],
 			);
 
 		Monkey\Functions\expect( '\wp_die' )
 			->once()
+			->with( 'You are not allowed to republish this post.', 'Permission denied', [ 'response' => 403 ] )
 			->andThrow( Exception::class, 'wp_die called.' );
-
-		$this->instance->expects( 'republish' )->never();
 
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( 'wp_die called.' );
 
-		$this->instance->republish_request( $copy );
+		$this->instance->republish_after_rest_api_request( $copy );
 	}
 
 	/**
-	 * Tests that republish_request reverts a scheduled copy to draft and stops when the user may not republish.
+	 * Provides the statuses of a copy that a user tries to republish or to schedule.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_request
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::revert_unauthorized_copy
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
+	 * @return array<string, array<string>>
 	 */
-	public function test_republish_request_reverts_scheduled_copy_to_draft_and_dies_when_user_is_not_allowed() {
-		$this->stubEscapeFunctions();
-		$this->stubTranslationFunctions();
-
-		$original     = Mockery::mock( WP_Post::class );
-		$original->ID = 1;
-
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'future';
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'is_copy_allowed_to_be_republished' )
-			->with( $copy )
-			->andReturnFalse();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->andReturn( $original );
-
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
-			->andReturnFalse();
-
-		Monkey\Functions\expect( '\wp_update_post' )
-			->once()
-			->with(
-				[
-					'ID'          => $copy->ID,
-					'post_status' => 'draft',
-				],
-			);
-
-		Monkey\Functions\expect( '\wp_die' )
-			->once()
-			->andThrow( Exception::class, 'wp_die called.' );
-
-		$this->instance->expects( 'republish' )->never();
-
-		$this->expectException( Exception::class );
-		$this->expectExceptionMessage( 'wp_die called.' );
-
-		$this->instance->republish_request( $copy );
+	public static function provide_statuses_of_a_refused_copy() {
+		return [
+			'a republish'           => [ 'dp-rewrite-republish' ],
+			'a scheduled republish' => [ 'future' ],
+		];
 	}
 
 	/**
-	 * Tests the republish_scheduled_post function when a valid copy is passed.
+	 * Tests that a scheduled copy overwrites its original at the scheduled time and is deleted afterwards.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
 	 *
 	 * @return void
 	 */
 	public function test_republish_scheduled_post() {
-		$original              = Mockery::mock( WP_Post::class );
-		$original->ID          = 1;
-		$original->post_status = 'publish';
+		list( $copy, $original ) = $this->stub_copy();
 
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'future';
+		Monkey\Functions\expect( '\kses_remove_filters' )
+			->once();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->once()
-			->andReturnTrue();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->once()
-			->andReturn( $original );
+		Monkey\Functions\expect( '\kses_init_filters' )
+			->once();
 
 		Monkey\Functions\expect( 'get_option' )
 			->with( 'duplicate_post_preserve_date_on_scheduled_republish' )
 			->once()
 			->andReturn( '0' );
 
-		Monkey\Functions\expect( 'kses_remove_filters' );
-		Monkey\Functions\expect( 'kses_init_filters' );
-
-		$this->instance->expects( 'republish' )->with( $copy, $original, false )->once();
-		$this->instance->expects( 'delete_copy' )->with( $copy->ID, $original->ID )->once();
+		$this->expect_republish( $copy, $original );
+		$this->expect_deleted_copy( 123, 1 );
 
 		$this->instance->republish_scheduled_post( $copy );
 	}
 
 	/**
-	 * Tests the republish_scheduled_post function when the original date should be preserved.
+	 * Tests that a scheduled copy keeps the publish date of its original when the option is enabled.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
 	 *
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_preserves_original_date_when_enabled() {
-		$original              = Mockery::mock( WP_Post::class );
-		$original->ID          = 1;
-		$original->post_status = 'publish';
+		list( $copy, $original ) = $this->stub_copy();
 
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'future';
+		$copy->post_date         = '2020-06-06 12:00:00';
+		$copy->post_date_gmt     = '2020-06-06 10:00:00';
+		$copy->post_modified     = '2020-06-06 12:00:00';
+		$copy->post_modified_gmt = '2020-06-06 10:00:00';
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->once()
-			->andReturnTrue();
+		Monkey\Functions\expect( '\kses_remove_filters' )
+			->once();
 
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->once()
-			->andReturn( $original );
+		Monkey\Functions\expect( '\kses_init_filters' )
+			->once();
 
 		Monkey\Functions\expect( 'get_option' )
 			->with( 'duplicate_post_preserve_date_on_scheduled_republish' )
 			->once()
 			->andReturn( '1' );
 
-		Monkey\Functions\expect( 'kses_remove_filters' );
-		Monkey\Functions\expect( 'kses_init_filters' );
-
-		$this->instance->expects( 'republish' )->with( $copy, $original, true )->once();
-		$this->instance->expects( 'delete_copy' )->with( $copy->ID, $original->ID )->once();
+		$this->expect_republish( $copy, $original, 'publish', true );
+		$this->expect_deleted_copy( 123, 1 );
 
 		$this->instance->republish_scheduled_post( $copy );
 	}
 
 	/**
-	 * Tests the republish_scheduled_post function when an invalid copy is passed.
+	 * Tests that a scheduled post that is not a copy is left alone.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
 	 *
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_invalid_copy() {
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'publish';
+		list( $copy ) = $this->stub_copy( [ 'is_copy' => false ] );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->once()
-			->andReturnFalse();
-
-		$this->instance->expects( 'republish' )->never();
-		$this->instance->expects( 'delete_copy' )->never();
+		$this->expect_no_republish();
+		$this->expect_no_deleted_copy();
 
 		$this->instance->republish_scheduled_post( $copy );
 	}
 
 	/**
-	 * Tests the republish_scheduled_post function when the original copy has been permanently deleted.
+	 * Tests that a scheduled copy goes to the trash when its original is gone.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
 	 *
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_original_deleted() {
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'publish';
+		list( $copy ) = $this->stub_copy( [ 'has_original' => false ] );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $copy )
-			->once()
-			->andReturnTrue();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$utils
-			->expects( 'get_original' )
-			->with( $copy->ID )
-			->once()
-			->andReturnNull();
-
-		$this->instance
-			->expects( 'republish' )
-			->never();
-
-		$this->instance
-			->expects( 'delete_copy' )
-			->with( $copy->ID, null, false )
-			->once();
+		$this->expect_no_republish();
+		$this->expect_deleted_copy( 123, null, false );
 
 		$this->instance->republish_scheduled_post( $copy );
 	}
 
 	/**
-	 * Tests that clean_up_orphaned_copy deletes an orphaned copy in dp-rewrite-republish status.
+	 * Tests the clean-up of a copy that was left behind, when its original is opened for editing.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::clean_up_orphaned_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
+	 *
+	 * @dataProvider provide_copies_of_an_edited_post
+	 *
+	 * @param string|null $copy_status     The status of the copy of the edited post. Null when the post has no copy.
+	 * @param bool        $is_copy_deleted Whether the copy is deleted.
 	 *
 	 * @return void
 	 */
-	public function test_clean_up_orphaned_copy_deletes_orphaned_copy() {
+	public function test_clean_up_orphaned_copy( $copy_status, $is_copy_deleted ) {
 		$_GET['post']   = '1';
 		$_GET['action'] = 'edit';
 
@@ -683,165 +881,107 @@ final class Post_Republisher_Test extends TestCase {
 		$original->ID          = 1;
 		$original->post_status = 'publish';
 
-		$orphaned_copy              = Mockery::mock( WP_Post::class );
-		$orphaned_copy->ID          = 123;
-		$orphaned_copy->post_status = 'dp-rewrite-republish';
+		$copy = null;
+		if ( $copy_status !== null ) {
+			$copy              = Mockery::mock( WP_Post::class );
+			$copy->ID          = 123;
+			$copy->post_status = $copy_status;
+		}
 
-		Monkey\Functions\stubs(
-			[
-				'wp_unslash' => static function ( $value ) {
-					return $value;
-				},
-			],
-		);
+		Monkey\Functions\when( '\wp_unslash' )->returnArg();
 
-		Monkey\Functions\expect( 'get_post' )
+		Monkey\Functions\expect( '\get_post' )
 			->once()
 			->with( 1 )
 			->andReturn( $original );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->once()
 			->with( $original )
 			->andReturnFalse();
 
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->once()
-			->with( $original )
-			->andReturn( $orphaned_copy );
-
-		$this->instance
-			->expects( 'delete_copy' )
-			->once()
-			->with( $orphaned_copy->ID, $original->ID );
-
-		$this->instance->clean_up_orphaned_copy();
-	}
-
-	/**
-	 * Tests that clean_up_orphaned_copy does not delete a copy that is not in dp-rewrite-republish status.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::clean_up_orphaned_copy
-	 *
-	 * @return void
-	 */
-	public function test_clean_up_orphaned_copy_does_not_delete_non_orphaned_copy() {
-		$_GET['post']   = '1';
-		$_GET['action'] = 'edit';
-
-		$original              = Mockery::mock( WP_Post::class );
-		$original->ID          = 1;
-		$original->post_status = 'publish';
-
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 123;
-		$copy->post_status = 'draft';
-
-		Monkey\Functions\stubs(
-			[
-				'wp_unslash' => static function ( $value ) {
-					return $value;
-				},
-			],
-		);
-
-		Monkey\Functions\expect( 'get_post' )
-			->once()
-			->with( 1 )
-			->andReturn( $original );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->once()
-			->with( $original )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->once()
 			->with( $original )
 			->andReturn( $copy );
 
-		$this->instance
-			->expects( 'delete_copy' )
-			->never();
+		if ( $is_copy_deleted ) {
+			$this->expect_deleted_copy( 123, 1 );
+		}
+		else {
+			$this->expect_no_deleted_copy();
+		}
 
 		$this->instance->clean_up_orphaned_copy();
 	}
 
 	/**
-	 * Tests that clean_up_orphaned_copy returns early when no copy exists.
+	 * Provides the copies that an edited post can have.
+	 *
+	 * @return array<string, array<string|bool|null>>
+	 */
+	public static function provide_copies_of_an_edited_post() {
+		return [
+			'a copy that was republished and left behind' => [ 'dp-rewrite-republish', true ],
+			'a copy that is still a draft'                => [ 'draft', false ],
+			'no copy'                                     => [ null, false ],
+		];
+	}
+
+	/**
+	 * Tests that the clean-up does nothing when the edited post is itself a copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::clean_up_orphaned_copy
 	 *
 	 * @return void
 	 */
-	public function test_clean_up_orphaned_copy_returns_early_when_no_copy() {
-		$_GET['post']   = '1';
+	public function test_clean_up_orphaned_copy_when_the_edited_post_is_a_copy() {
+		$_GET['post']   = '123';
 		$_GET['action'] = 'edit';
 
-		$original              = Mockery::mock( WP_Post::class );
-		$original->ID          = 1;
-		$original->post_status = 'publish';
+		$copy     = Mockery::mock( WP_Post::class );
+		$copy->ID = 123;
 
-		Monkey\Functions\stubs(
-			[
-				'wp_unslash' => static function ( $value ) {
-					return $value;
-				},
-			],
-		);
+		Monkey\Functions\when( '\wp_unslash' )->returnArg();
 
-		Monkey\Functions\expect( 'get_post' )
+		Monkey\Functions\expect( '\get_post' )
 			->once()
-			->with( 1 )
-			->andReturn( $original );
+			->with( 123 )
+			->andReturn( $copy );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->once()
-			->with( $original )
-			->andReturnFalse();
+			->with( $copy )
+			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->once()
-			->with( $original )
-			->andReturnNull();
-
-		$this->instance
-			->expects( 'delete_copy' )
+		$this->rewrite_copies
+			->expects( 'get_copy' )
 			->never();
+
+		$this->expect_no_deleted_copy();
 
 		$this->instance->clean_up_orphaned_copy();
 	}
 
 	/**
-	 * Tests that clean_up_orphaned_copy returns early when $_GET parameters are missing.
+	 * Tests that the clean-up does nothing on a screen that does not edit a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::clean_up_orphaned_copy
 	 *
 	 * @return void
 	 */
 	public function test_clean_up_orphaned_copy_returns_early_when_get_params_missing() {
-		// Ensure no $_GET parameters are set.
-		unset( $_GET['post'], $_GET['action'] );
-
-		// Verify that get_post is never called (early return before any DB operations).
-		Monkey\Functions\expect( 'get_post' )
+		Monkey\Functions\expect( '\get_post' )
 			->never();
 
-		// Verify that is_rewrite_and_republish_copy is never called.
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->rewrite_copies
+			->expects( 'is_copy' )
 			->never();
 
-		// Verify that delete_copy is never called.
-		$this->instance
-			->expects( 'delete_copy' )
-			->never();
+		$this->expect_no_deleted_copy();
 
 		$this->instance->clean_up_orphaned_copy();
 	}
