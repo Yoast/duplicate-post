@@ -32,6 +32,30 @@ final class Plugin_Links_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that both links are attached to the Plugins list, and that the 'Documentation' link receives the file name.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Plugin_Links::register_hooks
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks() {
+		Monkey\Functions\expect( 'plugin_basename' )
+			->once()
+			->with( \DUPLICATE_POST_FILE )
+			->andReturn( 'duplicate-post/duplicate-post.php' );
+
+		Monkey\Filters\expectAdded( 'plugin_action_links_duplicate-post/duplicate-post.php' )
+			->once()
+			->with( [ $this->instance, 'add_settings_link' ], 10, 1 );
+
+		Monkey\Filters\expectAdded( 'plugin_row_meta' )
+			->once()
+			->with( [ $this->instance, 'add_documentation_link' ], 10, 2 );
+
+		$this->instance->register_hooks();
+	}
+
+	/**
 	 * Tests that the 'Settings' link is put before the other action links, and that it replaces a link with the same key.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Plugin_Links::add_settings_link

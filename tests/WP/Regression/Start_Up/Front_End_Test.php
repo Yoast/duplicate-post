@@ -19,7 +19,6 @@ final class Front_End_Test extends Start_Up_TestCase {
 	 */
 	protected function get_expected_attached_functions() {
 		return [
-			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10, 'duplicate_post_plugin_actions' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
 	}

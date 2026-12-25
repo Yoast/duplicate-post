@@ -68,6 +68,13 @@ class Service_Provider {
 			Watchers::class,
 			Post_Republisher::class,
 			Revisions_Migrator::class,
+			Options_Page::class,
+			WPML_Translations::class,
+			Jetpack::class,
+			Plugin_Upgrade::class,
+			Welcome_Notice::class,
+			Legacy_Copy_Hooks::class,
+			Plugin_Links::class,
 		],
 
 		Edit_Screen::class              => [],

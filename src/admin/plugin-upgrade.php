@@ -32,7 +32,7 @@ class Plugin_Upgrade {
 	 *
 	 * @return string|false The value of the option 'duplicate_post_version', false when the option does not exist.
 	 */
-	public function get_installed_version() {
+	private function get_installed_version() {
 		return \get_option( 'duplicate_post_version' );
 	}
 
@@ -41,7 +41,7 @@ class Plugin_Upgrade {
 	 *
 	 * @return string The value of the constant DUPLICATE_POST_CURRENT_VERSION.
 	 */
-	public function get_current_version() {
+	private function get_current_version() {
 		return \DUPLICATE_POST_CURRENT_VERSION;
 	}
 
