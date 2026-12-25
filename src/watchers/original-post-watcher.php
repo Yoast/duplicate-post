@@ -5,7 +5,6 @@ namespace Yoast\WP\Duplicate_Post\Watchers;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post Original post watcher class.
@@ -19,7 +18,7 @@ use Yoast\WP\Duplicate_Post\Utils;
 class Original_Post_Watcher {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -35,7 +34,7 @@ class Original_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Copy_Links  $copy_links  The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links  $copy_links  The links between a post and its copies.
 	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
 	public function __construct( Copy_Links $copy_links, Edit_Screen $edit_screen ) {
@@ -128,7 +127,7 @@ class Original_Post_Watcher {
 			return false;
 		}
 
-		$original               = Utils::get_original( $post );
+		$original               = $this->copy_links->get_original( $post );
 		$copy_creation_date_gmt = \get_post_meta( $post->ID, '_dp_creation_date_gmt', true );
 
 		if ( $original && $copy_creation_date_gmt ) {

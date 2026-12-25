@@ -14,7 +14,7 @@ use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 class Copied_Post_Watcher {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -30,7 +30,7 @@ class Copied_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Copy_Links  $copy_links  The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links  $copy_links  The links between a post and its copies.
 	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
 	public function __construct( Copy_Links $copy_links, Edit_Screen $edit_screen ) {

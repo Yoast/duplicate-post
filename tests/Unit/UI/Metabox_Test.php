@@ -24,7 +24,7 @@ final class Metabox_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
@@ -103,15 +103,12 @@ final class Metabox_Test extends TestCase {
 	 * Tests the successfull call to the add_custom_metabox function.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Metabox::add_custom_metabox
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_add_custom_metabox() {
 		$this->stubTranslationFunctions();
 
-		$utils              = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$enabled_post_types = [ 'post', 'page' ];
 		$post               = Mockery::mock( WP_Post::class );
 		$original_item      = Mockery::mock( WP_Post::class );
@@ -123,7 +120,7 @@ final class Metabox_Test extends TestCase {
 		$this->post_types->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( $original_item );
 
@@ -172,13 +169,10 @@ final class Metabox_Test extends TestCase {
 	 * Tests the call to the add_custom_metabox function when the post is not a copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Metabox::add_custom_metabox
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_add_custom_metabox_not_copy() {
-		$utils              = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$enabled_post_types = [ 'post', 'page' ];
 		$post               = Mockery::mock( WP_Post::class );
 
@@ -190,7 +184,7 @@ final class Metabox_Test extends TestCase {
 			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( null );
 

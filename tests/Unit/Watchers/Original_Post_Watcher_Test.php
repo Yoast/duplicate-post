@@ -16,7 +16,7 @@ use Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher;
 final class Original_Post_Watcher_Test extends TestCase {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
@@ -69,20 +69,16 @@ final class Original_Post_Watcher_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		Monkey\Functions\when( 'get_post' )->alias(
-			static function ( $post_or_id = null ) use ( $post, $original ) {
-				return ( $post_or_id === 7 ) ? $original : $post;
-			},
-		);
+		$this->copy_links
+			->expects( 'get_original' )
+			->with( $post )
+			->andReturn( $original );
+
+		Monkey\Functions\when( 'get_post' )->justReturn( $post );
 
 		Monkey\Functions\when( 'get_post_meta' )->alias(
 			static function ( $post_id, $key, $single ) {
-				$stored = [
-					'_dp_original'          => '7',
-					'_dp_creation_date_gmt' => '2020-12-01 12:35:55',
-				];
-
-				return ( $post_id === 123 && $single === true ) ? $stored[ $key ] : null;
+				return ( $post_id === 123 && $key === '_dp_creation_date_gmt' && $single === true ) ? '2020-12-01 12:35:55' : null;
 			},
 		);
 	}

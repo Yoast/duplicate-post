@@ -53,7 +53,7 @@ final class Block_Editor_Test extends TestCase {
 	 * Tests that the original leaves the suggestions for its Rewrite & Republish copy, and that the others keep their place.
 	 *
 	 * @covers ::remove_original_from_wpseo_link_suggestions
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_original_post_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
 	 *
 	 * @return void

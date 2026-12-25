@@ -22,7 +22,7 @@ class Permissions_Helper {
 	private $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -244,7 +244,7 @@ class Permissions_Helper {
 			return false;
 		}
 
-		$original               = Utils::get_original( $post );
+		$original               = $this->copy_links->get_original( $post );
 		$copy_creation_date_gmt = \get_post_meta( $post->ID, '_dp_creation_date_gmt', true );
 
 		if ( $original && $copy_creation_date_gmt ) {

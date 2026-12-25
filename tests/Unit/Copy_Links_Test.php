@@ -237,4 +237,137 @@ final class Copy_Links_Test extends TestCase {
 
 		$this->assertFalse( $this->instance->can_be_rewritten( $this->post ) );
 	}
+
+	/**
+	 * Tests that get_original returns the post that the stored ID points to, in the format that was asked for.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
+	 *
+	 * @dataProvider provide_ways_to_ask_for_the_original
+	 *
+	 * @param array<int, int|string> $arguments       The arguments of the call, without the post.
+	 * @param string                 $expected_output The expected format.
+	 *
+	 * @return void
+	 */
+	public function test_get_original( array $arguments, $expected_output ) {
+		$original = Mockery::mock( WP_Post::class );
+
+		Functions\expect( 'get_post' )
+			->once()
+			->with( 123 )
+			->andReturn( $this->post );
+		Functions\expect( 'get_post_meta' )
+			->once()
+			->with( 123, '_dp_original', true )
+			->andReturn( '7' );
+		Functions\expect( 'get_post' )
+			->once()
+			->with( 7, $expected_output )
+			->andReturn( $original );
+
+		$this->assertSame( $original, $this->instance->get_original( 123, ...$arguments ) );
+	}
+
+	/**
+	 * Provides the ways to ask for the original.
+	 *
+	 * @return array<string, array{0: array<int, string>, 1: string}>
+	 */
+	public static function provide_ways_to_ask_for_the_original() {
+		return [
+			'without a format' => [ [], 'OBJECT' ],
+			'as an array'      => [ [ 'ARRAY_A' ], 'ARRAY_A' ],
+		];
+	}
+
+	/**
+	 * Tests that get_original returns null for a post that does not exist, and reads nothing else.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
+	 *
+	 * @return void
+	 */
+	public function test_get_original_of_a_missing_post() {
+		Functions\expect( 'get_post' )
+			->once()
+			->with( null )
+			->andReturn( null );
+		Functions\expect( 'get_post_meta' )->never();
+
+		$this->assertNull( $this->instance->get_original() );
+	}
+
+	/**
+	 * Tests that get_original returns null and does not look for a post when no original is stored.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
+	 *
+	 * @dataProvider provide_stored_values_without_an_original
+	 *
+	 * @param mixed $stored The stored value.
+	 *
+	 * @return void
+	 */
+	public function test_get_original_without_a_stored_id( $stored ) {
+		Functions\expect( 'get_post' )
+			->once()
+			->with( $this->post )
+			->andReturn( $this->post );
+		Functions\expect( 'get_post_meta' )
+			->once()
+			->with( 123, '_dp_original', true )
+			->andReturn( $stored );
+
+		$this->assertNull( $this->instance->get_original( $this->post ) );
+	}
+
+	/**
+	 * Provides stored values that name no original.
+	 *
+	 * @return array<string, array<int, mixed>>
+	 */
+	public static function provide_stored_values_without_an_original() {
+		return [
+			'nothing stored' => [ '' ],
+			'a zero'         => [ '0' ],
+			'a text'         => [ 'none' ],
+		];
+	}
+
+	/**
+	 * Tests that get_original_id returns the stored ID as a number.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
+	 *
+	 * @dataProvider provide_stored_original_ids
+	 *
+	 * @param mixed $stored   The stored value.
+	 * @param int   $expected The expected ID.
+	 *
+	 * @return void
+	 */
+	public function test_get_original_id( $stored, $expected ) {
+		Functions\expect( 'get_post_meta' )
+			->once()
+			->with( 123, '_dp_original', true )
+			->andReturn( $stored );
+
+		$this->assertSame( $expected, $this->instance->get_original_id( 123 ) );
+	}
+
+	/**
+	 * Provides stored IDs of an original.
+	 *
+	 * @return array<string, array{0: mixed, 1: int}>
+	 */
+	public static function provide_stored_original_ids() {
+		return [
+			'an ID as text'   => [ '7', 7 ],
+			'an ID as number' => [ 7, 7 ],
+			'nothing stored'  => [ '', 0 ],
+		];
+	}
 }

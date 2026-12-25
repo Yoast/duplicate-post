@@ -23,7 +23,7 @@ class Column {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -47,7 +47,7 @@ class Column {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types     $post_types     The post types that the plugin works on.
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
@@ -104,7 +104,7 @@ class Column {
 		if ( $column_name === 'duplicate_post_original_item' ) {
 			$column_content = '-';
 			$data_attr      = ' data-no-original="1"';
-			$original_item  = Utils::get_original( $post_id );
+			$original_item  = $this->copy_links->get_original( $post_id );
 			if ( $original_item ) {
 				$post      = \get_post( $post_id );
 				$data_attr = '';

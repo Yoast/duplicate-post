@@ -23,7 +23,7 @@ final class Column_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */

@@ -23,7 +23,7 @@ class Metabox {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -40,7 +40,7 @@ class Metabox {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types     $post_types     The post types that the plugin works on.
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
 	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Plugin_Options $plugin_options ) {
@@ -78,7 +78,7 @@ class Metabox {
 
 		if ( \in_array( $post_type, $enabled_post_types, true )
 			&& $post instanceof WP_Post ) {
-			$original_item = Utils::get_original( $post );
+			$original_item = $this->copy_links->get_original( $post );
 
 			if ( $original_item instanceof WP_Post ) {
 				\add_meta_box(

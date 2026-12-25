@@ -25,7 +25,7 @@ final class Link_Handler_Test extends TestCase {
 	protected $post_duplicator;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */

@@ -18,7 +18,7 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Save_Post_Handler_Test extends TestCase {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */

@@ -40,7 +40,7 @@ final class Post_Republisher_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
@@ -195,11 +195,14 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy )
 			->andReturn( $state['is_copy'] );
 
-		Monkey\Functions\when( '\get_post_meta' )->alias(
-			static function ( $post_id, $key ) use ( $state ) {
-				return ( $state['has_original'] && $post_id === 123 && $key === '_dp_original' ) ? '1' : '';
-			},
-		);
+		$this->copy_links
+			->allows( 'get_original' )
+			->with( 123 )
+			->andReturn( ( $state['has_original'] ) ? $original : null );
+		$this->copy_links
+			->allows( 'get_original_id' )
+			->with( 123 )
+			->andReturn( ( $state['has_original'] ) ? 1 : 0 );
 
 		Monkey\Functions\when( '\get_post' )->alias(
 			static function ( $post_or_id ) use ( $copy, $original ) {

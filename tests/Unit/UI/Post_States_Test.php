@@ -15,7 +15,7 @@ use Yoast\WP\Duplicate_Post\UI\Post_States;
 final class Post_States_Test extends TestCase {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
@@ -100,7 +100,7 @@ final class Post_States_Test extends TestCase {
 			->with( 'duplicate_post_show_original_in_post_states' )
 			->andReturn( '1' );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( $original );
 
@@ -138,7 +138,7 @@ final class Post_States_Test extends TestCase {
 			'draft' => 'Draft',
 		];
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturnNull();
 
@@ -184,7 +184,7 @@ final class Post_States_Test extends TestCase {
 			->with( 'duplicate_post_show_original_in_post_states' )
 			->andReturn( '0' );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( $original );
 
@@ -226,7 +226,7 @@ final class Post_States_Test extends TestCase {
 			->with( 'duplicate_post_show_original_in_post_states' )
 			->andReturn( '0' );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturnNull();
 

@@ -26,7 +26,7 @@ final class Classic_Editor_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */

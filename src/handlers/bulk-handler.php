@@ -32,7 +32,7 @@ class Bulk_Handler {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -50,7 +50,7 @@ class Bulk_Handler {
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
 	 * @param Post_Types       $post_types       The post types that the plugin works on.
-	 * @param Copy_Links       $copy_links       The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
 	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {

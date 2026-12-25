@@ -23,7 +23,7 @@ class Link_Handler {
 	protected $post_duplicator;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -40,7 +40,7 @@ class Link_Handler {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
-	 * @param Copy_Links       $copy_links       The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
 	public function __construct( Post_Duplicator $post_duplicator, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {

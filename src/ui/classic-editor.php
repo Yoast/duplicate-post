@@ -21,7 +21,7 @@ class Classic_Editor {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -52,7 +52,7 @@ class Classic_Editor {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.

@@ -25,7 +25,7 @@ class Rest_API_Handler {
 	public const REST_NAMESPACE = 'duplicate-post/v1';
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -34,7 +34,7 @@ class Rest_API_Handler {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Copy_Links $copy_links The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links $copy_links The links between a post and its copies.
 	 */
 	public function __construct( Copy_Links $copy_links ) {
 		$this->copy_links = $copy_links;

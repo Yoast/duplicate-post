@@ -35,8 +35,8 @@ final class Column_Test extends TestCase {
 	 * Tests the content of the column for a copy, for each state of the original and each kind of user.
 	 *
 	 * @covers ::show_original_item
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_original
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_original_post_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
 	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_edit_or_view_link
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
 	 *
@@ -129,8 +129,8 @@ final class Column_Test extends TestCase {
 	 * Tests the content of the column for a post that has no original, and for a copy whose original is gone.
 	 *
 	 * @covers ::show_original_item
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_original
-	 * @covers \Yoast\WP\Duplicate_Post\Utils::get_original_post_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_original_id
 	 *
 	 * @return void
 	 */

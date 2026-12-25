@@ -15,7 +15,7 @@ use Yoast\WP\Duplicate_Post\Plugin_Options;
 class Save_Post_Handler {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -31,7 +31,7 @@ class Save_Post_Handler {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
 	public function __construct( Copy_Links $copy_links, Plugin_Options $plugin_options ) {

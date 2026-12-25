@@ -22,7 +22,7 @@ class Link_Builder {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -39,7 +39,7 @@ class Link_Builder {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types       $post_types       The post types that the plugin works on.
-	 * @param Copy_Links       $copy_links       The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
 	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {

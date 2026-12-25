@@ -3,6 +3,7 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Utils;
 
 /**
@@ -17,6 +18,13 @@ use Yoast\WP\Duplicate_Post\Utils;
 class Check_Changes_Handler {
 
 	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	private $copy_links;
+
+	/**
 	 * Holds the current post object.
 	 *
 	 * @var WP_Post
@@ -29,6 +37,15 @@ class Check_Changes_Handler {
 	 * @var WP_Post
 	 */
 	private $original;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Copy_Links $copy_links The links between a post and its copies.
+	 */
+	public function __construct( Copy_Links $copy_links ) {
+		$this->copy_links = $copy_links;
+	}
 
 	/**
 	 * Adds hooks to integrate with WordPress.
@@ -74,7 +91,7 @@ class Check_Changes_Handler {
 			return;
 		}
 
-		$this->original = Utils::get_original( $this->post );
+		$this->original = $this->copy_links->get_original( $this->post );
 
 		if ( ! $this->original ) {
 			\wp_die(

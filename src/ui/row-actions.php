@@ -21,7 +21,7 @@ class Row_Actions {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -38,7 +38,7 @@ class Row_Actions {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
 	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Plugin_Options $plugin_options ) {

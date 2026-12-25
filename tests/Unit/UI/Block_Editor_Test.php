@@ -52,7 +52,7 @@ final class Block_Editor_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */
@@ -151,14 +151,10 @@ final class Block_Editor_Test extends TestCase {
 			},
 		);
 
-		Monkey\Functions\when( '\get_post_meta' )->alias(
-			static function ( $post_id, $key ) use ( $state ) {
-				return ( $post_id === 123 && $key === '_dp_original' ) ? $state['original_id'] : '';
-			},
-		);
-
 		$this->copy_links->allows( 'is_rewrite_copy' )->with( $post )->andReturn( $state['is_copy'] );
 		$this->copy_links->allows( 'has_rewrite_copy' )->with( $post )->andReturn( $state['has_copy'] );
+		$this->copy_links->allows( 'get_original_id' )->with( 123 )->andReturn( (int) $state['original_id'] );
+		$this->copy_links->allows( 'get_original' )->with( $post )->andReturn( ( $state['original_id'] === '' ) ? null : $original );
 
 		$this->link_builder->allows( 'should_links_be_displayed' )->with( $post )->andReturn( $state['show_links'] );
 		$this->link_builder->allows( 'build_new_draft_link' )->with( $post )->andReturn( 'http://fakeu.rl/new_draft' );

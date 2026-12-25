@@ -16,7 +16,7 @@ use Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher;
 final class Copied_Post_Watcher_Test extends TestCase {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links|Mockery\MockInterface
 	 */

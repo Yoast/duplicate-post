@@ -5,7 +5,6 @@ namespace Yoast\WP\Duplicate_Post\UI;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the block editor UI.
@@ -22,7 +21,7 @@ class Block_Editor {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
 	 * @var Copy_Links
 	 */
@@ -53,7 +52,7 @@ class Block_Editor {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Copy_Links     $copy_links     The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
@@ -225,7 +224,7 @@ class Block_Editor {
 			return '';
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		if ( ! $original_post_id ) {
 			return '';
@@ -250,7 +249,7 @@ class Block_Editor {
 	 */
 	protected function generate_js_object( WP_Post $post ) {
 		$is_rewrite_and_republish_copy = $this->copy_links->is_rewrite_copy( $post );
-		$original_item                 = Utils::get_original( $post );
+		$original_item                 = $this->copy_links->get_original( $post );
 		$original_data                 = null;
 
 		if ( $original_item instanceof WP_Post ) {
@@ -302,7 +301,7 @@ class Block_Editor {
 			return $suggestions;
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		return \array_filter(
 			$suggestions,
