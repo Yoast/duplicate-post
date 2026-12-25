@@ -179,7 +179,7 @@ final class Options_Page_Test extends TestCase {
 	 * Tests that showing the page gives and takes the right to copy, after the settings were saved.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::generate_page
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::register_capabilities
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::update_role_capabilities
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::settings_updated
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::get_duplicate_post_roles
 	 * @runInSeparateProcess

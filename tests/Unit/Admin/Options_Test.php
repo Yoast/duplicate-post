@@ -44,7 +44,7 @@ final class Options_Test extends TestCase {
 	 * Tests that every setting of the plugin is registered.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::register_settings
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
@@ -101,7 +101,7 @@ final class Options_Test extends TestCase {
 	 * Tests that only the options of a tab are retrieved, with and without a fieldset.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
@@ -123,7 +123,7 @@ final class Options_Test extends TestCase {
 	 * Tests that only the options of a tab and a fieldset are retrieved.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
@@ -142,7 +142,7 @@ final class Options_Test extends TestCase {
 	 * Tests that no options are retrieved for a tab or a fieldset that does not exist.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
@@ -156,7 +156,7 @@ final class Options_Test extends TestCase {
 	 * Tests that retrieving a single, existing option, returns the option with its saved value.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
@@ -179,7 +179,7 @@ final class Options_Test extends TestCase {
 	 * Tests that retrieving a single, non-existent option, returns an empty array.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */

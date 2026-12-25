@@ -125,9 +125,9 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests the output for each type of field.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::prepare_input_id
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::extract_description
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_description
 	 *
 	 * @return void
 	 */
@@ -259,8 +259,8 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests the name and the ID of a field that is a part of another option.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::prepare_input_id
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
 	 *
 	 * @return void
 	 */
@@ -293,7 +293,7 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests when a checkbox is ticked.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
 	 *
 	 * @dataProvider provide_checkboxes
 	 *
@@ -390,10 +390,10 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests the list of the taxonomies.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_taxonomy_exclusion_list
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::sort_taxonomy_objects
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::prepare_input_id
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::list_taxonomies_to_exclude
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::compare_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
 	 *
 	 * @dataProvider provide_saved_taxonomies
 	 *
@@ -458,9 +458,9 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests the list of the roles.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_roles_permission_list
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::prepare_input_id
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::list_roles
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
@@ -491,11 +491,11 @@ final class Options_Form_Generator_Test extends TestCase {
 	 * Tests the list of the post types.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_options_input
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::generate_post_types_list
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::get_hidden_post_types
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_post_type_enabled
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_checked
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::prepare_input_id
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::list_post_types
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::get_post_types_to_hide
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_post_type_ticked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::is_option_checked
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator::format_input_id
 	 *
 	 * @dataProvider provide_sites_with_post_types
 	 *

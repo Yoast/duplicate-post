@@ -127,7 +127,7 @@ class Options_Page {
 	 *
 	 * @return void
 	 */
-	public function register_capabilities() {
+	private function update_role_capabilities() {
 		if ( ! \current_user_can( 'promote_users' ) || ! $this->settings_updated() ) {
 			return;
 		}
@@ -157,7 +157,7 @@ class Options_Page {
 	 * @return void
 	 */
 	public function generate_page() {
-		$this->register_capabilities();
+		$this->update_role_capabilities();
 
 		require_once \DUPLICATE_POST_PATH . 'src/admin/views/options.php';
 	}
@@ -184,5 +184,21 @@ class Options_Page {
 		}
 
 		return $roles;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Registers the proper capabilities.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return void
+	 */
+	public function register_capabilities() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$this->update_role_capabilities();
 	}
 }
