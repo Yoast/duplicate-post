@@ -56,7 +56,7 @@ class Original_Post_Watcher {
 	 *
 	 * @return string The translated text for the notice.
 	 */
-	public function get_notice_text() {
+	private function build_notice_text() {
 		return \__(
 			'The original post has been edited in the meantime. If you click "Republish", this rewritten post will replace the original post.',
 			'duplicate-post',
@@ -81,7 +81,7 @@ class Original_Post_Watcher {
 
 		if ( $this->has_original_changed( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
-				. \esc_html( $this->get_notice_text() )
+				. \esc_html( $this->build_notice_text() )
 				. '</p></div>';
 		}
 	}
@@ -101,7 +101,7 @@ class Original_Post_Watcher {
 		if ( $this->has_original_changed( $post ) ) {
 
 			$notice = [
-				'text'          => $this->get_notice_text(),
+				'text'          => $this->build_notice_text(),
 				'status'        => 'warning',
 				'isDismissible' => true,
 			];
@@ -136,5 +136,21 @@ class Original_Post_Watcher {
 		}
 
 		return false;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The translated text for the notice.
+	 */
+	public function get_notice_text() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text();
 	}
 }

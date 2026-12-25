@@ -73,7 +73,7 @@ final class Republished_Post_Watcher_Test extends TestCase {
 	 * Tests the add_admin_notice function on the Classic Editor.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::add_admin_notice
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::get_notice_text
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::build_notice_text
 	 *
 	 * @return void
 	 */
@@ -116,7 +116,7 @@ final class Republished_Post_Watcher_Test extends TestCase {
 	 * Tests the add_block_editor_notice function.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::add_block_editor_notice
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::get_notice_text
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Republished_Post_Watcher::build_notice_text
 	 *
 	 * @return void
 	 */
