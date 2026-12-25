@@ -105,7 +105,7 @@ src/
 ├── handlers/     Request handlers (bulk, REST, save-post, links, …).
 ├── ui/           User-facing surfaces (metabox, block editor, columns, row actions, …).
 ├── watchers/     Hook listeners that react to post lifecycle events.
-└── *.php         Shared services (post-duplicator, post-republisher, post-types, copy-links, utils, …).
+└── *.php         Shared services (post-duplicator, post-republisher, post-types, copy-links, …).
 ```
 
 When you extend an existing feature, keep the new code in the matching folder and follow the surrounding patterns. New files are a last resort — prefer extending an existing class. PHP files are kebab-case (`link-handler.php`); class names follow Yoast's convention of snake_case with underscores (e.g. `Link_Handler`).
