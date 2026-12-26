@@ -187,6 +187,121 @@ final class Bulk_Clone_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that a child page that is a rewrite copy is not copied along with its parent, ticked or not.
+	 *
+	 * @dataProvider provide_ticks_for_a_child_that_is_a_rewrite_copy
+	 *
+	 * @param array<string, mixed> $request   The request: what is stored.
+	 * @param bool                 $is_ticked Whether the child that is a rewrite copy is ticked too.
+	 *
+	 * @return void
+	 */
+	public function test_child_that_is_a_rewrite_copy_is_not_copied_along( array $request, $is_ticked ) {
+		$parent  = self::factory()->post->create_and_get(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'The parent',
+			],
+		);
+		$child   = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $parent->ID,
+			],
+		);
+		$rewrite = $this->store_rewrite_copy_of(
+			$this->create_original( 'publish', 'page' ),
+			[
+				'post_title'  => 'The child that is a rewrite copy',
+				'post_parent' => $parent->ID,
+			],
+		);
+
+		$ticked = [ $parent->ID, $child->ID ];
+		if ( $is_ticked ) {
+			$ticked[] = $rewrite->ID;
+		}
+
+		$pages_before = $this->get_post_ids( 'page' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'page', $ticked );
+		$new_pages    = \array_values( \array_diff( $this->get_post_ids( 'page' ), $pages_before ) );
+
+		$titles = [];
+		foreach ( $new_pages as $page_id ) {
+			$titles[] = \get_post( $page_id )->post_title;
+		}
+
+		$this->assertSame( \admin_url( 'edit.php?bulk_cloned=1' ), $address );
+		$this->assertSame( [ 'The child', 'The parent' ], $this->sorted( $titles ) );
+	}
+
+	/**
+	 * Provides a site that copies child pages, and whether the child that is a rewrite copy is ticked.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool}>
+	 */
+	public static function provide_ticks_for_a_child_that_is_a_rewrite_copy() {
+		$request = [
+			'settings' => [ 'duplicate_post_copychildren' => '1' ],
+		];
+
+		return [
+			'the child that is a rewrite copy is ticked' => [ $request, true ],
+			'the child that is a rewrite copy is not ticked' => [ $request, false ],
+		];
+	}
+
+	/**
+	 * Tests that a ticked page is copied on its own when the ticked page above it is a rewrite copy.
+	 *
+	 * @dataProvider provide_site_that_copies_child_pages
+	 *
+	 * @param array<string, mixed> $request          The request: what is stored.
+	 * @param string               $expected_address The address that WordPress goes to afterwards.
+	 *
+	 * @return void
+	 */
+	public function test_ticked_child_of_a_ticked_rewrite_copy_is_copied( array $request, $expected_address ) {
+		$rewrite = $this->store_rewrite_copy_of(
+			$this->create_original( 'publish', 'page' ),
+			[ 'post_title' => 'The parent that is a rewrite copy' ],
+		);
+		$child   = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $rewrite->ID,
+			],
+		);
+
+		$pages_before = $this->get_post_ids( 'page' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'page', [ $rewrite->ID, $child->ID ] );
+		$new_pages    = \array_values( \array_diff( $this->get_post_ids( 'page' ), $pages_before ) );
+
+		$this->assertSame( \admin_url( $expected_address ), $address );
+		$this->assertCount( 1, $new_pages );
+		$this->assertSame( 'The child', \get_post( $new_pages[0] )->post_title );
+		$this->assertSame( $rewrite->ID, \get_post( $new_pages[0] )->post_parent );
+	}
+
+	/**
+	 * Provides a site that copies child pages, and the address after a bulk action that copies one page.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 */
+	public static function provide_site_that_copies_child_pages() {
+		return [
+			'"Children" ticked' => [
+				[
+					'settings' => [ 'duplicate_post_copychildren' => '1' ],
+				],
+				'edit.php?bulk_cloned=1',
+			],
+		];
+	}
+
+	/**
 	 * Tests that a post that the user may not edit is not copied, and is counted as passed over.
 	 *
 	 * @dataProvider provide_user_who_may_not_edit_every_post

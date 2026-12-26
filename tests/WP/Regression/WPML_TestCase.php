@@ -14,12 +14,12 @@ use Yoast\WP\Duplicate_Post\Tests\WP\Doubles\WPML_Package_Double;
  * WPML itself is. It keeps the language and the translation group of every post, and
  * gives every new post the current language and a group of its own.
  *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `WPML_Function_Test` and `WPML_Bulk_Test` run these tests: the first with the copies made
+ * by the documented function, the second with the copies made by the bulk action "Clone".
  *
  * @coversNothing
  */
-final class WPML_Test extends Separate_Request_TestCase {
+abstract class WPML_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * The role of the user who makes the request.
@@ -189,7 +189,7 @@ final class WPML_Test extends Separate_Request_TestCase {
 		$this->assertFalse( \current_user_can( 'edit_post', $italian->ID ) );
 
 		$posts_before    = \array_keys( $wpml->posts );
-		$english_copy_id = $this->copy_post( $english );
+		$english_copy_id = $this->copy_post_with_documented_function( $english );
 
 		$this->assertIsInt( $english_copy_id );
 

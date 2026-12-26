@@ -58,8 +58,8 @@ class Service_Provider {
 		Permissions_Helper::class       => [ Plugin_Options::class ],
 		Post_Types::class               => [ Plugin_Options::class ],
 		Copy_Links::class               => [],
-		Copy_Permissions::class         => [],
-		Post_Duplicator::class          => [ Plugin_Options::class ],
+		Copy_Permissions::class         => [ Post_Types::class, Copy_Links::class ],
+		Post_Duplicator::class          => [ Plugin_Options::class, Copy_Permissions::class ],
 		Revisions_Migrator::class       => [],
 		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [

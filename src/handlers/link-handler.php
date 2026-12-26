@@ -90,17 +90,7 @@ class Link_Handler {
 			);
 		}
 
-		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
-			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
-		}
-
-		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
-			\wp_die(
-				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
-			);
-		}
-
-		$new_id = $this->post_duplicator->create_duplicate_from_settings( $post, 'draft' );
+		$new_id = $this->post_duplicator->create_copy( $post, [], 'draft' );
 
 		if ( $this->post_duplicator->is_refusal( $new_id ) ) {
 			\wp_die( \esc_html( $new_id->get_error_message() ) );
@@ -154,17 +144,7 @@ class Link_Handler {
 			);
 		}
 
-		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
-			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
-		}
-
-		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
-			\wp_die(
-				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
-			);
-		}
-
-		$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
+		$new_id = $this->post_duplicator->create_copy( $post );
 
 		if ( $this->post_duplicator->is_refusal( $new_id ) ) {
 			\wp_die( \esc_html( $new_id->get_error_message() ) );

@@ -12,12 +12,12 @@ use WP_Post;
  * description must differ from the one for an installed site in exactly the parts the
  * case names, so that a setting that also changes something else is noticed.
  *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `Copy_Settings_Function_Test` and `Copy_Settings_Bulk_Test` run these tests: the first with the copies made
+ * by the documented function, the second with the copies made by the bulk action "Clone".
  *
  * @coversNothing
  */
-final class Copy_Settings_Test extends Separate_Request_TestCase {
+abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * The path of the file that a test attached to its post.

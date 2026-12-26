@@ -4,13 +4,50 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
 use Brain\Monkey\Functions;
 use Mockery;
+use WP_Error;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Test the Copy_Permissions class.
  */
 final class Copy_Permissions_Test extends TestCase {
+
+	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types|Mockery\MockInterface
+	 */
+	private $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links|Mockery\MockInterface
+	 */
+	private $copy_links;
+
+	/**
+	 * The instance.
+	 *
+	 * @var Copy_Permissions
+	 */
+	private $instance;
+
+	/**
+	 * Sets the instance.
+	 *
+	 * @return void
+	 */
+	protected function set_up() {
+		parent::set_up();
+
+		$this->post_types = Mockery::mock( Post_Types::class );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
+		$this->instance   = new Copy_Permissions( $this->post_types, $this->copy_links );
+	}
 
 	/**
 	 * Tests the can_user_copy function.
@@ -25,10 +62,8 @@ final class Copy_Permissions_Test extends TestCase {
 			->with( 'copy_posts' )
 			->andReturn( true, false );
 
-		$instance = new Copy_Permissions();
-
-		$this->assertTrue( $instance->can_user_copy() );
-		$this->assertFalse( $instance->can_user_copy() );
+		$this->assertTrue( $this->instance->can_user_copy() );
+		$this->assertFalse( $this->instance->can_user_copy() );
 	}
 
 	/**
@@ -47,9 +82,7 @@ final class Copy_Permissions_Test extends TestCase {
 	public function test_can_user_copy_post( $can_copy, $can_edit, $expected ) {
 		$this->stub_rights_of_the_user( $can_copy, $can_edit );
 
-		$instance = new Copy_Permissions();
-
-		$this->assertSame( $expected, $instance->can_user_copy_post( $this->get_post() ) );
+		$this->assertSame( $expected, $this->instance->can_user_copy_post( $this->get_post() ) );
 	}
 
 	/**
@@ -67,9 +100,132 @@ final class Copy_Permissions_Test extends TestCase {
 	public function test_can_user_republish( $can_copy, $can_edit ) {
 		$this->stub_rights_of_the_user( $can_copy, $can_edit );
 
-		$instance = new Copy_Permissions();
+		$this->assertSame( $can_edit, $this->instance->can_user_republish( $this->get_post() ) );
+	}
 
-		$this->assertSame( $can_edit, $instance->can_user_republish( $this->get_post() ) );
+	/**
+	 * Tests that a post can be copied when every rule allows it, and that the first rule that fails gives the reason.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::check_copy
+	 *
+	 * @dataProvider provide_posts_to_check
+	 *
+	 * @param array<string, bool|string> $situation        What differs from a post that the user can copy.
+	 * @param string                     $expected_code    The code of the expected error. Empty when the post can be copied.
+	 * @param string                     $expected_message The message of the expected error.
+	 *
+	 * @return void
+	 */
+	public function test_check_copy( array $situation, $expected_code, $expected_message ) {
+		$situation = \array_merge(
+			[
+				'can copy'             => true,
+				'can edit'             => true,
+				'is a rewrite copy'    => false,
+				'post type'            => 'post',
+				'is post type enabled' => true,
+			],
+			$situation,
+		);
+
+		$this->stub_translations_of_the_plugin();
+		$this->stub_rights_of_the_user( $situation['can copy'], $situation['can edit'] );
+
+		$post            = $this->get_post();
+		$post->post_type = $situation['post type'];
+
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
+			->with( $post )
+			->andReturn( $situation['is a rewrite copy'] );
+		$this->post_types
+			->allows( 'is_enabled' )
+			->with( $situation['post type'] )
+			->andReturn( $situation['is post type enabled'] );
+
+		$result = $this->instance->check_copy( $post );
+
+		if ( $expected_code === '' ) {
+			$this->assertTrue( $result );
+
+			return;
+		}
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( $expected_message, $result->get_error_message() );
+	}
+
+	/**
+	 * Provides posts to check, each with the expected answer.
+	 *
+	 * @return array<string, array{0: array<string, bool|string>, 1: string, 2: string}>
+	 */
+	public static function provide_posts_to_check() {
+		$book = [
+			'post type'            => 'book',
+			'is post type enabled' => false,
+		];
+
+		return [
+			'a post that the user can copy'  => [ [], '', '' ],
+			'the user may not copy posts'    => [
+				[ 'can copy' => false ],
+				'duplicate_post_cannot_copy',
+				'translated: Current user is not allowed to copy posts.',
+			],
+			'the user may not edit the post' => [
+				[ 'can edit' => false ],
+				'duplicate_post_cannot_edit',
+				'translated: You aren\'t allowed to duplicate this post',
+			],
+			'the post is a rewrite copy'     => [
+				[ 'is a rewrite copy' => true ],
+				'duplicate_post_is_rewrite_copy',
+				'translated: You cannot create a copy of a post which is intended for Rewrite & Republish.',
+			],
+			'the post type is not enabled'   => [
+				$book,
+				'duplicate_post_post_type_not_enabled',
+				'translated: Copy features for this post type are not enabled in options page: book',
+			],
+			'an attachment, which needs no enabled post type' => [
+				[
+					'post type'            => 'attachment',
+					'is post type enabled' => false,
+				],
+				'',
+				'',
+			],
+			'no rule allows the copy: the right to copy comes first' => [
+				\array_merge(
+					$book,
+					[
+						'can copy'          => false,
+						'can edit'          => false,
+						'is a rewrite copy' => true,
+					],
+				),
+				'duplicate_post_cannot_copy',
+				'translated: Current user is not allowed to copy posts.',
+			],
+			'the right to edit comes before the rules about the post' => [
+				\array_merge(
+					$book,
+					[
+						'can edit'          => false,
+						'is a rewrite copy' => true,
+					],
+				),
+				'duplicate_post_cannot_edit',
+				'translated: You aren\'t allowed to duplicate this post',
+			],
+			'a rewrite copy of a post type that is not enabled' => [
+				\array_merge( $book, [ 'is a rewrite copy' => true ] ),
+				'duplicate_post_is_rewrite_copy',
+				'translated: You cannot create a copy of a post which is intended for Rewrite & Republish.',
+			],
+		];
 	}
 
 	/**

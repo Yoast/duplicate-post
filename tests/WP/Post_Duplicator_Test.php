@@ -55,13 +55,18 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests that an option of the caller decides for this one copy, and that the setting decides when the caller does not name it.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_from_settings
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
+	 * @covers ::finish_copy
 	 * @covers ::merge_copy_options
-	 * @covers ::copy_parts
+	 * @covers ::copy_custom_fields
+	 * @covers ::copy_attachments_comments_and_taxonomies
 	 *
 	 * @return void
 	 */
 	public function test_create_copy_with_an_option_of_the_caller() {
+		$this->log_in_as_a_user_who_may_copy();
+
 		\update_option( 'duplicate_post_copycomments', '1' );
 
 		$post = self::factory()->post->create_and_get();
@@ -102,15 +107,21 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that a copy that is refused gives the same error from create_copy() and from the older method.
+	 * Tests that create_copy() and the older method both refuse a post of a post type that is not enabled, with the
+	 * same message. The error of create_copy() has a code of its own.
 	 *
 	 * @covers ::create_copy
 	 * @covers ::create_duplicate_from_settings
 	 * @covers ::copy_from_settings
+	 * @covers ::finish_copy
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
 	 *
 	 * @return void
 	 */
 	public function test_create_copy_of_a_post_type_that_is_not_enabled() {
+		$this->log_in_as_a_user_who_may_copy();
+
 		\update_option( 'duplicate_post_types_enabled', [ 'page' ] );
 
 		$post         = self::factory()->post->create_and_get();
@@ -121,10 +132,138 @@ final class Post_Duplicator_Test extends TestCase {
 
 		$this->assertWPError( $result );
 		$this->assertTrue( $this->instance->is_refusal( $result ) );
+		$this->assertSame( 'duplicate_post_post_type_not_enabled', $result->get_error_code() );
 		$this->assertWPError( $old_result );
-		$this->assertSame( $result->get_error_code(), $old_result->get_error_code() );
+		$this->assertTrue( $this->instance->is_refusal( $old_result ) );
+		$this->assertSame( 'duplicate_post_refused', $old_result->get_error_code() );
 		$this->assertSame( $result->get_error_message(), $old_result->get_error_message() );
 		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Tests that create_copy() refuses a copy when nobody is logged in, and for a user who may edit the post
+	 * but may not copy posts, before other code is told about the copy.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_with_checks
+	 * @covers ::is_refusal
+	 *
+	 * @dataProvider provide_users_who_may_not_copy
+	 *
+	 * @param string $role The role of the user, or an empty text when nobody is logged in.
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_without_the_right_to_copy( $role ) {
+		$post = self::factory()->post->create_and_get();
+
+		if ( $role !== '' ) {
+			$user = self::factory()->user->create_and_get( [ 'role' => $role ] );
+			$user->add_cap( 'copy_posts', false );
+			\wp_set_current_user( $user->ID );
+
+			$this->assertTrue( \current_user_can( 'edit_post', $post->ID ) );
+		}
+
+		$actions_before = \did_action( 'duplicate_post_pre_copy' );
+		$posts_before   = $this->get_all_post_ids();
+
+		$result = $this->instance->create_copy( $post );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'duplicate_post_cannot_copy', $result->get_error_code() );
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+		$this->assertSame( $actions_before, \did_action( 'duplicate_post_pre_copy' ) );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Provides the users who may not copy posts.
+	 *
+	 * @return array<string, array<string>> The role of the user, or an empty text when nobody is logged in.
+	 */
+	public static function provide_users_who_may_not_copy() {
+		return [
+			'nobody is logged in'                 => [ '' ],
+			'an editor without the right to copy' => [ 'editor' ],
+		];
+	}
+
+	/**
+	 * Tests that other code is told about a copy that WordPress does not store, with the error in place of the ID of the copy.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
+	 * @covers ::is_refusal
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_tells_other_code_about_a_copy_that_is_not_stored() {
+		$this->log_in_as_a_user_who_may_copy();
+
+		$post         = self::factory()->post->create_and_get();
+		$posts_before = $this->get_all_post_ids();
+
+		$received = [];
+		\add_action(
+			'duplicate_post_post_copy',
+			static function ( $new_post_id, $original ) use ( &$received ) {
+				$received[] = [ $new_post_id, $original->ID ];
+			},
+			10,
+			2,
+		);
+		\add_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$actions_before = \did_action( 'duplicate_post_after_duplicated' );
+
+		$result = $this->instance->create_copy( $post );
+
+		$this->assertWPError( $result );
+		$this->assertFalse( $this->instance->is_refusal( $result ) );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+		$this->assertSame( [ [ $result, $post->ID ] ], $received );
+		$this->assertSame( $actions_before, \did_action( 'duplicate_post_after_duplicated' ) );
+	}
+
+	/**
+	 * Tests that a child post that is a Rewrite & Republish copy is left out, and that other code is not told about it.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_with_checks
+	 * @covers ::get_child_posts
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_leaves_out_a_child_post_that_is_a_rewrite_copy() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+
+		$this->log_in_as_a_user_who_may_copy();
+
+		$parent       = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		$child        = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $parent->ID,
+			],
+		);
+		$rewrite_copy = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $parent->ID,
+			],
+		);
+		\update_post_meta( $rewrite_copy->ID, '_dp_is_rewrite_republish_copy', 1 );
+
+		$actions_before = \did_action( 'duplicate_post_pre_copy' );
+
+		$new_id = $this->instance->create_copy( $parent );
+
+		$this->assertIsInt( $new_id );
+		$this->assertCount( 1, $this->get_copies_of( $child->ID ) );
+		$this->assertSame( [], $this->get_copies_of( $rewrite_copy->ID ) );
+		$this->assertSame( ( $actions_before + 2 ), \did_action( 'duplicate_post_pre_copy' ) );
 	}
 
 	/**
@@ -132,9 +271,12 @@ final class Post_Duplicator_Test extends TestCase {
 	 * the child post that is copied gets the options and the status of the caller, and the other one is left out.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_from_settings
-	 * @covers ::copy_parts
-	 * @covers ::copy_children
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
+	 * @covers ::finish_copy
+	 * @covers ::copy_custom_fields
+	 * @covers ::copy_attachments_comments_and_taxonomies
+	 * @covers ::get_child_posts
 	 *
 	 * @return void
 	 */
@@ -161,6 +303,7 @@ final class Post_Duplicator_Test extends TestCase {
 		);
 		self::factory()->comment->create( [ 'comment_post_ID' => $lunch->ID ] );
 
+		\get_userdata( $author )->add_cap( 'copy_posts' );
 		\wp_set_current_user( $author );
 
 		$new_id = $this->instance->create_copy( $menu, [ 'copy_comments' => false ], 'draft' );
@@ -182,14 +325,19 @@ final class Post_Duplicator_Test extends TestCase {
 	 * for its parent only.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_from_settings
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
+	 * @covers ::finish_copy
 	 * @covers ::merge_copy_options
-	 * @covers ::copy_parts
-	 * @covers ::copy_children
+	 * @covers ::copy_custom_fields
+	 * @covers ::copy_attachments_comments_and_taxonomies
+	 * @covers ::get_child_posts
 	 *
 	 * @return void
 	 */
 	public function test_create_copy_gives_a_child_post_the_options_of_the_caller() {
+		$this->log_in_as_a_user_who_may_copy();
+
 		\update_option( 'duplicate_post_copychildren', '1' );
 
 		$parent = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
@@ -230,7 +378,11 @@ final class Post_Duplicator_Test extends TestCase {
 	 * @covers ::create_copy
 	 * @covers ::create_duplicate_from_settings
 	 * @covers ::copy_from_settings
+	 * @covers ::finish_copy
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
 	 * @covers ::copy_children
+	 * @covers ::get_child_posts
 	 *
 	 * @return void
 	 */
@@ -239,7 +391,7 @@ final class Post_Duplicator_Test extends TestCase {
 		\update_option( 'duplicate_post_copycomments', '1' );
 		\update_option( 'duplicate_post_copystatus', '1' );
 
-		\wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->log_in_as_a_user_who_may_copy();
 
 		$top    = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
 		$middle = self::factory()->post->create_and_get(
@@ -286,6 +438,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 *
 	 * @covers ::copy_post_children
 	 * @covers ::copy_children
+	 * @covers ::get_child_posts
 	 *
 	 * @return void
 	 */
@@ -316,7 +469,9 @@ final class Post_Duplicator_Test extends TestCase {
 	 * and that the settings decide when the caller asks for no status.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_from_settings
+	 * @covers ::copy_with_checks
+	 * @covers ::store_copy
+	 * @covers ::finish_copy
 	 * @covers ::get_new_post_from_settings
 	 *
 	 * @return void
@@ -324,7 +479,7 @@ final class Post_Duplicator_Test extends TestCase {
 	public function test_create_copy_as_a_draft() {
 		\update_option( 'duplicate_post_copystatus', '1' );
 
-		\wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->log_in_as_a_user_who_may_copy();
 
 		$post = self::factory()->post->create_and_get( [ 'post_status' => 'publish' ] );
 
@@ -340,12 +495,16 @@ final class Post_Duplicator_Test extends TestCase {
 	 * and that it has neither when their own options are off too.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_parts
+	 * @covers ::store_copy
+	 * @covers ::copy_custom_fields
+	 * @covers ::copy_attachments_comments_and_taxonomies
 	 * @covers ::copy_meta_from_settings
 	 *
 	 * @return void
 	 */
 	public function test_create_copy_without_custom_fields() {
+		$this->log_in_as_a_user_who_may_copy();
+
 		$image = self::factory()->attachment->create();
 		$post  = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
 		\update_post_meta( $post->ID, '_thumbnail_id', $image );
@@ -380,13 +539,17 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests that a copy without taxonomies has the post format of the original, and no format when its own option is off too.
 	 *
 	 * @covers ::create_copy
-	 * @covers ::copy_parts
+	 * @covers ::store_copy
+	 * @covers ::copy_custom_fields
+	 * @covers ::copy_attachments_comments_and_taxonomies
 	 * @covers ::copy_terms
 	 * @covers ::get_taxonomies_of_post_type
 	 *
 	 * @return void
 	 */
 	public function test_create_copy_without_taxonomies() {
+		$this->log_in_as_a_user_who_may_copy();
+
 		$post = self::factory()->post->create_and_get();
 		\wp_set_post_tags( $post->ID, [ 'a tag' ] );
 		\set_post_format( $post->ID, 'aside' );
@@ -409,6 +572,18 @@ final class Post_Duplicator_Test extends TestCase {
 
 		$this->assertFalse( \get_post_format( $without_all ) );
 		$this->assertSame( [], \wp_get_post_tags( $without_all, [ 'fields' => 'names' ] ) );
+	}
+
+	/**
+	 * Logs in an administrator who has the right to copy posts.
+	 *
+	 * @return void
+	 */
+	private function log_in_as_a_user_who_may_copy() {
+		$user = self::factory()->user->create_and_get( [ 'role' => 'administrator' ] );
+		$user->add_cap( 'copy_posts' );
+
+		\wp_set_current_user( $user->ID );
 	}
 
 	/**

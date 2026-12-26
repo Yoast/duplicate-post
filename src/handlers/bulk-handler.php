@@ -157,14 +157,14 @@ class Bulk_Handler {
 				if ( empty( $post ) || $this->copy_links->is_rewrite_copy( $post ) ) {
 					continue;
 				}
-				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+				if ( $this->copy_permissions->check_copy( $post ) !== true ) {
 					++$skipped;
 					continue;
 				}
 				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {
 					continue;
 				}
-				$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
+				$new_id = $this->post_duplicator->create_copy( $post );
 
 				if ( $this->post_duplicator->is_refusal( $new_id ) ) {
 					\wp_die( \esc_html( $new_id->get_error_message() ) );
@@ -195,7 +195,7 @@ class Bulk_Handler {
 		while ( $ancestor_id ) {
 			$ancestor = \get_post( $ancestor_id );
 			if ( ! $ancestor instanceof WP_Post
-				|| ! $this->copy_permissions->can_user_copy_post( $ancestor )
+				|| $this->copy_permissions->check_copy( $ancestor ) !== true
 				|| ! $this->post_duplicator->get_copy_options( $ancestor )['copy_children']
 			) {
 				return false;
