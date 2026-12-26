@@ -742,7 +742,7 @@ final class Post_Duplicator_Test extends TestCase {
 		$this->assertTrue( $received['use_filters'] );
 		$this->assertTrue( $received['copy_date'] );
 		$this->assertArrayNotHasKey( 'not_a_option', $received );
-		$this->assertCount( 23, $received );
+		$this->assertCount( 24, $received );
 	}
 
 	/**

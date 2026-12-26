@@ -77,6 +77,7 @@ final class Options_Test extends TestCase {
 				'duplicate_post_copyattachments',
 				'duplicate_post_copychildren',
 				'duplicate_post_copycomments',
+				'duplicate_post_copynotes',
 				'duplicate_post_copymenuorder',
 				'duplicate_post_title_prefix',
 				'duplicate_post_title_suffix',
