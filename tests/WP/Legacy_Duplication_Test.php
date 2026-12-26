@@ -845,4 +845,44 @@ final class Legacy_Duplication_Test extends TestCase {
 		$this->assertSame( '', \get_post_meta( $target_id, 'excluded_key', true ) );
 		$this->assertSame( 'value', \get_post_meta( $target_id, 'included_key', true ) );
 	}
+
+	/**
+	 * Tests that copying Notes keeps the backslashes of the content and of the Note.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Notes_Copier::copy
+	 *
+	 * @return void
+	 */
+	public function test_copying_notes_keeps_backslashes() {
+		\update_option( 'duplicate_post_copynotes', '1' );
+
+		global $wpdb;
+		$original = $this->create_original_post();
+		$note_id  = $this->factory->comment->create(
+			[
+				'comment_post_ID' => $original->ID,
+				'comment_content' => 'Path C:\temp',
+				'comment_type'    => 'note',
+			],
+		);
+		$content  = '<!-- wp:paragraph {"className":"a\u002d\u002db","metadata":{"noteId":' . $note_id . '}} -->' . "\n" . '<p>C:\temp</p>' . "\n<!-- /wp:paragraph -->";
+		// Bypass post update hooks so the fixture keeps the exact content.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$wpdb->update( $wpdb->posts, [ 'post_content' => $content ], [ 'ID' => $original->ID ] );
+		\clean_post_cache( $original->ID );
+
+		$new_id = \duplicate_post_create_duplicate( \get_post( $original->ID ) );
+
+		$new_content = \get_post_field( 'post_content', $new_id );
+		$new_notes   = \get_comments(
+			[
+				'post_id' => $new_id,
+				'type'    => 'note',
+			],
+		);
+
+		$this->assertStringContainsString( 'a\u002d\u002db', $new_content );
+		$this->assertStringContainsString( '<p>C:\temp</p>', $new_content );
+		$this->assertSame( 'Path C:\temp', $new_notes[0]->comment_content );
+	}
 }

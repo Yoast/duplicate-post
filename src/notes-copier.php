@@ -65,10 +65,12 @@ class Notes_Copier {
 		$content = \serialize_blocks( $blocks );
 		if ( $content !== $target_content ) {
 			\wp_update_post(
-				[
-					'ID'           => $new_id,
-					'post_content' => $content,
-				],
+				\wp_slash(
+					[
+						'ID'           => $new_id,
+						'post_content' => $content,
+					],
+				),
 			);
 		}
 	}
@@ -109,7 +111,7 @@ class Notes_Copier {
 			$commentdata['comment_date_gmt'] = \get_gmt_from_date( $note->comment_date );
 		}
 
-		$new_note_id = \wp_insert_comment( $commentdata );
+		$new_note_id = \wp_insert_comment( \wp_slash( $commentdata ) );
 		if ( ! $new_note_id ) {
 			return 0;
 		}
