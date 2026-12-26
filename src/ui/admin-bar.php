@@ -98,7 +98,8 @@ class Admin_Bar {
 			return;
 		}
 
-		$show_new_draft             = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 );
+		$show_new_draft             = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 )
+									&& $this->link_builder->should_copy_links_be_displayed( $post );
 		$show_rewrite_and_republish = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
 									&& $this->copy_links->can_be_rewritten( $post );
 

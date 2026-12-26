@@ -83,7 +83,7 @@ class Row_Actions {
 	 */
 	public function add_clone_action_link( $actions, $post ) {
 		if ( ! $post instanceof WP_Post
-			|| ! $this->link_builder->should_links_be_displayed( $post )
+			|| ! $this->link_builder->should_copy_links_be_displayed( $post )
 			|| ! \is_array( $actions ) ) {
 			return $actions;
 		}
@@ -110,7 +110,7 @@ class Row_Actions {
 	 */
 	public function add_new_draft_action_link( $actions, $post ) {
 		if ( ! $post instanceof WP_Post
-			|| ! $this->link_builder->should_links_be_displayed( $post )
+			|| ! $this->link_builder->should_copy_links_be_displayed( $post )
 			|| ! \is_array( $actions ) ) {
 			return $actions;
 		}

@@ -450,6 +450,7 @@ final class Post_Duplicator_Test extends TestCase {
 			'The copy was refused by other code'    => [ 'duplicate_post_refused', true ],
 			'The user may not copy posts'           => [ 'duplicate_post_cannot_copy', true ],
 			'The user may not edit the post'        => [ 'duplicate_post_cannot_edit', true ],
+			'The user may not create such posts'    => [ 'duplicate_post_cannot_create', true ],
 			'The post is a rewrite copy'            => [ 'duplicate_post_is_rewrite_copy', true ],
 			'The post type is not enabled'          => [ 'duplicate_post_post_type_not_enabled', true ],
 			'The status is not accepted'            => [ 'duplicate_post_invalid_status', false ],

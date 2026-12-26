@@ -115,6 +115,54 @@ final class Link_Builder_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the links that make a copy need what every link needs, and the right to create posts of the post type.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Link_Builder::should_copy_links_be_displayed
+	 *
+	 * @dataProvider provide_posts_for_copy_links
+	 *
+	 * @param bool      $is_shown_by_filter Whether the filter for the links says that they are shown.
+	 * @param bool|null $can_create         Whether the user may create posts of the post type. Null when nobody may ask.
+	 * @param bool      $expected           The expected answer.
+	 *
+	 * @return void
+	 */
+	public function test_should_copy_links_be_displayed( $is_shown_by_filter, $can_create, $expected ) {
+		$post            = Mockery::mock( WP_Post::class );
+		$post->post_type = 'book';
+
+		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturn( false );
+		$this->post_types->allows( 'is_enabled' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
+
+		Monkey\Filters\expectApplied( 'duplicate_post_show_link' )
+			->once()
+			->with( false, $post )
+			->andReturn( $is_shown_by_filter );
+
+		$this->copy_permissions
+			->expects( 'can_user_create_posts' )
+			->times( ( $can_create === null ) ? 0 : 1 )
+			->with( 'book' )
+			->andReturn( $can_create );
+
+		$this->assertSame( $expected, $this->instance->should_copy_links_be_displayed( $post ) );
+	}
+
+	/**
+	 * Provides posts for which the links that make a copy are asked.
+	 *
+	 * @return array<string, array{0: bool, 1: bool|null, 2: bool}>
+	 */
+	public static function provide_posts_for_copy_links() {
+		return [
+			'the links are shown and the user may create' => [ true, true, true ],
+			'the links are shown and the user may not create: other code cannot bring the links back' => [ true, false, false ],
+			'the links are not shown'                     => [ false, null, false ],
+		];
+	}
+
+	/**
 	 * Provides posts for which the links are asked.
 	 *
 	 * @return array<string, array{0: bool, 1: bool|null, 2: bool, 3: bool}>

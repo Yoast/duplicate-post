@@ -243,6 +243,19 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Asks which links the list of posts shows under a post.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return array<int, string> The names of the links that the plugins add.
+	 */
+	protected function get_row_links( WP_Post $post ) {
+		$hook_name = ( \is_post_type_hierarchical( $post->post_type ) ) ? 'page_row_actions' : 'post_row_actions';
+
+		return \array_keys( $this->let_wordpress_ask( $hook_name, [], $post ) );
+	}
+
+	/**
 	 * Does a bulk action on the list of posts of a type.
 	 *
 	 * @param string          $action    The name of the action, the way the form of the list sends it.

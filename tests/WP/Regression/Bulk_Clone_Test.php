@@ -566,6 +566,93 @@ final class Bulk_Clone_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests what a user gets who may edit the posts of a post type: "Rewrite & Republish" always, and "Clone" and "New Draft"
+	 * only with the right to create posts of that post type. The documented function makes a copy without that right.
+	 *
+	 * @dataProvider provide_users_who_may_edit_posts_of_a_type
+	 *
+	 * @param array<string, mixed> $request  The request: who makes it and what is stored.
+	 * @param array<string, mixed> $expected What the user is offered, and what the bulk action "Clone" does.
+	 *
+	 * @return void
+	 */
+	public function test_copy_needs_the_right_to_create_posts_of_the_post_type( array $request, array $expected ) {
+		\register_post_type(
+			'dp_leaflet',
+			[
+				'public'       => true,
+				'map_meta_cap' => true,
+				'capabilities' => [ 'create_posts' => 'create_dp_leaflets' ],
+			],
+		);
+
+		$leaflet = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'dp_leaflet',
+				'post_status' => 'publish',
+				'post_author' => \get_current_user_id(),
+			],
+		);
+		$this->assertTrue( \current_user_can( 'edit_post', $leaflet->ID ) );
+
+		$bulk_actions = \array_values( \array_intersect( $this->get_bulk_actions( 'dp_leaflet' ), [ 'duplicate_post_bulk_clone', 'duplicate_post_bulk_rewrite_republish' ] ) );
+		$row_links    = $this->get_row_links( $leaflet );
+		$posts_before = $this->get_post_ids( 'dp_leaflet' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'dp_leaflet', [ $leaflet->ID ] );
+
+		$this->assertSame(
+			$expected,
+			[
+				'bulk actions'              => $bulk_actions,
+				'links under the post'      => $row_links,
+				'address after "Clone"'     => $address,
+				'copies by the bulk action' => \count( \array_diff( $this->get_post_ids( 'dp_leaflet' ), $posts_before ) ),
+			],
+		);
+
+		$this->assertIsInt( $this->copy_post_with_documented_function( $leaflet ) );
+	}
+
+	/**
+	 * Provides an editor with and without the right to create posts of the post type.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>}>
+	 */
+	public static function provide_users_who_may_edit_posts_of_a_type() {
+		$settings = [ 'duplicate_post_types_enabled' => [ 'post', 'page', 'dp_leaflet' ] ];
+
+		return [
+			'an editor who may not create posts of the post type' => [
+				[
+					'role of the user' => 'editor',
+					'settings'         => $settings,
+				],
+				[
+					'bulk actions'              => [ 'duplicate_post_bulk_rewrite_republish' ],
+					'links under the post'      => [ 'rewrite' ],
+					'address after "Clone"'     => \admin_url( 'edit.php?bulk_cloned=0&bulk_cloned_skipped=1' ),
+					'copies by the bulk action' => 0,
+				],
+			],
+			'an editor who may create posts of the post type' => [
+				[
+					'role of the user' => 'editor',
+					'settings'         => $settings,
+					'rights'           => [
+						'editor' => [ 'create_dp_leaflets' => true ],
+					],
+				],
+				[
+					'bulk actions'              => [ 'duplicate_post_bulk_clone', 'duplicate_post_bulk_rewrite_republish' ],
+					'links under the post'      => [ 'clone', 'edit_as_new_draft', 'rewrite' ],
+					'address after "Clone"'     => \admin_url( 'edit.php?bulk_cloned=1' ),
+					'copies by the bulk action' => 1,
+				],
+			],
+		];
+	}
+
+	/**
 	 * Lists the posts of a type, whatever their status.
 	 *
 	 * @param string $post_type The post type.

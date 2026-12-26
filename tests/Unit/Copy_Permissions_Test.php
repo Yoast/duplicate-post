@@ -121,6 +121,7 @@ final class Copy_Permissions_Test extends TestCase {
 			[
 				'can copy'             => true,
 				'can edit'             => true,
+				'can create'           => true,
 				'is a rewrite copy'    => false,
 				'post type'            => 'post',
 				'is post type enabled' => true,
@@ -129,7 +130,12 @@ final class Copy_Permissions_Test extends TestCase {
 		);
 
 		$this->stub_translations_of_the_plugin();
-		$this->stub_rights_of_the_user( $situation['can copy'], $situation['can edit'] );
+		$this->stub_rights_of_the_user(
+			$situation['can copy'],
+			$situation['can edit'],
+			( $situation['can create'] ) ? [ 'create_' . $situation['post type'] . 's' ] : [],
+		);
+		$this->stub_post_types_with_their_own_capability();
 
 		$post            = $this->get_post();
 		$post->post_type = $situation['post type'];
@@ -157,6 +163,41 @@ final class Copy_Permissions_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that creating posts of a post type needs the capability that the post type names for it,
+	 * and the capability to edit posts for a post type that is not registered.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::can_user_create_posts
+	 *
+	 * @dataProvider provide_capabilities_to_create
+	 *
+	 * @param string             $post_type    The post type.
+	 * @param array<int, string> $capabilities The capabilities that the user has.
+	 * @param bool               $expected     The expected answer.
+	 *
+	 * @return void
+	 */
+	public function test_can_user_create_posts( $post_type, array $capabilities, $expected ) {
+		$this->stub_rights_of_the_user( true, true, $capabilities );
+		$this->stub_post_types_with_their_own_capability();
+
+		$this->assertSame( $expected, $this->instance->can_user_create_posts( $post_type ) );
+	}
+
+	/**
+	 * Provides post types, the capabilities of the user, and whether the user can create posts of the post type.
+	 *
+	 * @return array<string, array{0: string, 1: array<int, string>, 2: bool}>
+	 */
+	public static function provide_capabilities_to_create() {
+		return [
+			'the user has the capability of the post type' => [ 'book', [ 'create_books' ], true ],
+			'the user has the capability for posts only'   => [ 'book', [ 'edit_posts', 'create_posts' ], false ],
+			'a post type that is not registered, with the capability to edit posts' => [ 'not_registered', [ 'edit_posts' ], true ],
+			'a post type that is not registered, without the capability to edit posts' => [ 'not_registered', [ 'create_not_registereds' ], false ],
+		];
+	}
+
+	/**
 	 * Provides posts to check, each with the expected answer.
 	 *
 	 * @return array<string, array{0: array<string, bool|string>, 1: string, 2: string}>
@@ -178,6 +219,11 @@ final class Copy_Permissions_Test extends TestCase {
 				[ 'can edit' => false ],
 				'duplicate_post_cannot_edit',
 				'translated: You aren\'t allowed to duplicate this post',
+			],
+			'the user may not create posts of that post type' => [
+				[ 'can create' => false ],
+				'duplicate_post_cannot_create',
+				'translated: You aren\'t allowed to create posts of this type',
 			],
 			'the post is a rewrite copy'     => [
 				[ 'is a rewrite copy' => true ],
@@ -203,22 +249,35 @@ final class Copy_Permissions_Test extends TestCase {
 					[
 						'can copy'          => false,
 						'can edit'          => false,
+						'can create'        => false,
 						'is a rewrite copy' => true,
 					],
 				),
 				'duplicate_post_cannot_copy',
 				'translated: Current user is not allowed to copy posts.',
 			],
-			'the right to edit comes before the rules about the post' => [
+			'the right to edit comes before the right to create and the rules about the post' => [
 				\array_merge(
 					$book,
 					[
 						'can edit'          => false,
+						'can create'        => false,
 						'is a rewrite copy' => true,
 					],
 				),
 				'duplicate_post_cannot_edit',
 				'translated: You aren\'t allowed to duplicate this post',
+			],
+			'the right to create comes before the rules about the post' => [
+				\array_merge(
+					$book,
+					[
+						'can create'        => false,
+						'is a rewrite copy' => true,
+					],
+				),
+				'duplicate_post_cannot_create',
+				'translated: You aren\'t allowed to create posts of this type',
 			],
 			'a rewrite copy of a post type that is not enabled' => [
 				\array_merge( $book, [ 'is a rewrite copy' => true ] ),
@@ -243,21 +302,43 @@ final class Copy_Permissions_Test extends TestCase {
 	}
 
 	/**
-	 * Makes WordPress answer the two questions about the user. A question about another post gets a no.
+	 * Makes WordPress answer the questions about the user. A question about another post gets a no.
 	 *
-	 * @param bool $can_copy Whether the role of the user is allowed to copy.
-	 * @param bool $can_edit Whether the user is allowed to edit the post with the ID 123.
+	 * @param bool               $can_copy           Whether the role of the user is allowed to copy.
+	 * @param bool               $can_edit           Whether the user is allowed to edit the post with the ID 123.
+	 * @param array<int, string> $other_capabilities The other capabilities that the user has.
 	 *
 	 * @return void
 	 */
-	private function stub_rights_of_the_user( $can_copy, $can_edit ) {
+	private function stub_rights_of_the_user( $can_copy, $can_edit, array $other_capabilities = [] ) {
 		Functions\when( 'current_user_can' )->alias(
-			static function ( $capability, $post_id = null ) use ( $can_copy, $can_edit ) {
+			static function ( $capability, $post_id = null ) use ( $can_copy, $can_edit, $other_capabilities ) {
 				if ( $capability === 'copy_posts' ) {
 					return $can_copy;
 				}
 
-				return ( $capability === 'edit_post' && $post_id === 123 && $can_edit );
+				if ( $capability === 'edit_post' ) {
+					return ( $post_id === 123 && $can_edit );
+				}
+
+				return \in_array( $capability, $other_capabilities, true );
+			},
+		);
+	}
+
+	/**
+	 * Makes WordPress know every post type apart from "not_registered", each with a capability of its own to create posts.
+	 *
+	 * @return void
+	 */
+	private function stub_post_types_with_their_own_capability() {
+		Functions\when( 'get_post_type_object' )->alias(
+			static function ( $post_type ) {
+				if ( $post_type === 'not_registered' ) {
+					return null;
+				}
+
+				return (object) [ 'cap' => (object) [ 'create_posts' => 'create_' . $post_type . 's' ] ];
 			},
 		);
 	}
