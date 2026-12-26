@@ -29,6 +29,7 @@ class Plugin_Options {
 		'duplicate_post_copyattachments'              => '0',
 		'duplicate_post_copychildren'                 => '0',
 		'duplicate_post_copycomments'                 => '0',
+		'duplicate_post_copynotes'                    => '0',
 		'duplicate_post_copymenuorder'                => '1',
 		'duplicate_post_title_prefix'                 => '',
 		'duplicate_post_title_suffix'                 => '',

@@ -292,6 +292,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 				'duplicate_post_copyexcerpt',
 				'duplicate_post_copyformat',
 				'duplicate_post_copymenuorder',
+				'duplicate_post_copynotes',
 				'duplicate_post_copypassword',
 				'duplicate_post_copyslug',
 				'duplicate_post_copystatus',
