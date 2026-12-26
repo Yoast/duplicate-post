@@ -40,6 +40,15 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Does what WordPress does when the plugin is activated, after it loaded the main file of the plugin.
+	 *
+	 * @return void
+	 */
+	protected function activate_plugin() {
+		$this->let_wordpress_announce( 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), false );
+	}
+
+	/**
 	 * Does what WordPress does when a request ends.
 	 *
 	 * @return void

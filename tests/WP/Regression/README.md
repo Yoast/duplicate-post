@@ -22,6 +22,7 @@ What is put back after a test: every setting that was changed for the test, with
 | --- | --- |
 | `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the settings page and the bulk actions. |
 | `Upgrade_Test` | What the first wp-admin page stores after an install or an update. |
+| `Activation_Test` | What the plugin stores when it is activated in a request that is not a wp-admin page, and that the user of that request can copy posts right away. |
 | `Saved_Roles_Test` | Which roles can copy posts after the Permissions tab is saved. |
 | `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test` | What a copy contains for each setting of the "What to copy" tab. |
 | `Copy_Details_Function_Test`, `Copy_Details_Bulk_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
