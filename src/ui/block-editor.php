@@ -3,12 +3,13 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the block editor UI.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Block_Editor {
 
@@ -20,11 +21,11 @@ class Block_Editor {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -51,14 +52,14 @@ class Block_Editor {
 	 * Initializes the class.
 	 *
 	 * @param Link_Builder   $link_builder   The link builder.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
 	 * @param Asset_Manager  $asset_manager  The asset manager.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
 		$this->link_builder   = $link_builder;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
 		$this->edit_screen    = $edit_screen;
 		$this->asset_manager  = $asset_manager;
 		$this->plugin_options = $plugin_options;
@@ -101,7 +102,7 @@ class Block_Editor {
 	public function hide_elementor_post_status() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 		\wp_add_inline_style(
@@ -123,8 +124,8 @@ class Block_Editor {
 			if (
 				$post instanceof WP_Post
 				&& (
-					$this->rewrite_copies->is_copy( $post )
-					|| $this->rewrite_copies->has_copy( $post )
+					$this->copy_links->is_rewrite_copy( $post )
+					|| $this->copy_links->has_rewrite_copy( $post )
 				)
 			) {
 				\add_filter( 'wpseo_previously_used_keyword_active', '__return_false' );
@@ -153,9 +154,9 @@ class Block_Editor {
 		$edit_js_object = $this->generate_js_object( $post );
 		$this->asset_manager->enqueue_edit_script( $edit_js_object );
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			$string_js_object = [
-				'checkLink' => $this->get_check_permalink(),
+				'checkLink' => $this->get_check_changes_url(),
 			];
 			$this->asset_manager->enqueue_strings_script( $string_js_object );
 		}
@@ -166,7 +167,7 @@ class Block_Editor {
 	 *
 	 * @return string The permalink. Returns empty if the post can't be copied.
 	 */
-	public function get_new_draft_permalink() {
+	private function get_new_draft_url() {
 		$post = \get_post();
 
 		if ( ! $post instanceof WP_Post || ! $this->link_builder->should_links_be_displayed( $post ) ) {
@@ -181,13 +182,13 @@ class Block_Editor {
 	 *
 	 * @return string The permalink. Returns empty if the post cannot be copied for Rewrite & Republish.
 	 */
-	public function get_rewrite_republish_permalink() {
+	private function get_rewrite_url() {
 		$post = \get_post();
 
 		if (
 			! $post instanceof WP_Post
-			|| $this->rewrite_copies->is_copy( $post )
-			|| $this->rewrite_copies->has_copy( $post )
+			|| $this->copy_links->is_rewrite_copy( $post )
+			|| $this->copy_links->has_rewrite_copy( $post )
 			|| ! $this->link_builder->should_links_be_displayed( $post )
 		) {
 			return '';
@@ -201,10 +202,10 @@ class Block_Editor {
 	 *
 	 * @return string The permalink. Returns empty if the post does not exist or it's not a Rewrite & Republish copy.
 	 */
-	public function get_check_permalink() {
+	private function get_check_changes_url() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return '';
 		}
 
@@ -216,14 +217,14 @@ class Block_Editor {
 	 *
 	 * @return string The URL. Empty if the copy post doesn't have an original.
 	 */
-	public function get_original_post_edit_url() {
+	private function get_original_edit_url() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return '';
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		if ( ! $original_post_id ) {
 			return '';
@@ -247,8 +248,8 @@ class Block_Editor {
 	 * @return array<string, mixed> The data to pass to JavaScript.
 	 */
 	protected function generate_js_object( WP_Post $post ) {
-		$is_rewrite_and_republish_copy = $this->rewrite_copies->is_copy( $post );
-		$original_item                 = Utils::get_original( $post );
+		$is_rewrite_and_republish_copy = $this->copy_links->is_rewrite_copy( $post );
+		$original_item                 = $this->copy_links->get_original( $post );
 		$original_data                 = null;
 
 		if ( $original_item instanceof WP_Post ) {
@@ -265,12 +266,12 @@ class Block_Editor {
 
 		return [
 			'postId'                  => $post->ID,
-			'newDraftLink'            => $this->get_new_draft_permalink(),
-			'rewriteAndRepublishLink' => $this->get_rewrite_republish_permalink(),
+			'newDraftLink'            => $this->get_new_draft_url(),
+			'rewriteAndRepublishLink' => $this->get_rewrite_url(),
 			'showLinks'               => $this->plugin_options->get( 'duplicate_post_show_link' ),
 			'showLinksIn'             => $this->plugin_options->get( 'duplicate_post_show_link_in' ),
 			'rewriting'               => ( $is_rewrite_and_republish_copy ) ? 1 : 0,
-			'originalEditURL'         => $this->get_original_post_edit_url(),
+			'originalEditURL'         => $this->get_original_edit_url(),
 			'showOriginalMetaBox'     => (int) $this->plugin_options->get( 'duplicate_post_show_original_meta_box' ) === 1,
 			'originalItem'            => $original_data,
 		];
@@ -296,11 +297,11 @@ class Block_Editor {
 		// WordPress get_post already checks if the passed ID is valid and returns null if it's not.
 		$post = \get_post( $object_id );
 
-		if ( ! $post instanceof WP_Post || ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return $suggestions;
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		return \array_filter(
 			$suggestions,
@@ -308,5 +309,63 @@ class Block_Editor {
 				return $suggestion->object_id !== $original_post_id;
 			},
 		);
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates a New Draft permalink for the current post.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The permalink. Returns empty if the post can't be copied.
+	 */
+	public function get_new_draft_permalink() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_new_draft_url();
+	}
+
+	/**
+	 * Generates a Rewrite & Republish permalink for the current post.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The permalink. Returns empty if the post cannot be copied for Rewrite & Republish.
+	 */
+	public function get_rewrite_republish_permalink() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_rewrite_url();
+	}
+
+	/**
+	 * Generates a Check Changes permalink for the current post, if it's intended for Rewrite & Republish.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The permalink. Returns empty if the post does not exist or it's not a Rewrite & Republish copy.
+	 */
+	public function get_check_permalink() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_check_changes_url();
+	}
+
+	/**
+	 * Generates a URL to the original post edit screen.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The URL. Empty if the copy post doesn't have an original.
+	 */
+	public function get_original_post_edit_url() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_original_edit_url();
 	}
 }

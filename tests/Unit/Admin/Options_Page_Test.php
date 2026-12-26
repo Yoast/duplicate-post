@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Admin;
 
 use Brain\Monkey;
 use Mockery;
+use WP_Role;
+use WP_Roles;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
@@ -64,10 +66,7 @@ final class Options_Page_Test extends TestCase {
 		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$parameters     = [ $this->options, $this->form_generator, $this->asset_manager, $this->plugin_options ];
-		$this->instance = Mockery::mock( Options_Page::class, $parameters )
-			->makePartial()
-			->shouldAllowMockingProtectedMethods();
+		$this->instance = new Options_Page( $this->options, $this->form_generator, $this->asset_manager, $this->plugin_options );
 	}
 
 	/**
@@ -78,8 +77,6 @@ final class Options_Page_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_constructor() {
-		$this->instance->__construct( $this->options, $this->form_generator, $this->asset_manager, $this->plugin_options );
-
 		$this->assertInstanceOf(
 			Options::class,
 			$this->getPropertyValue( $this->instance, 'options' ),
@@ -179,48 +176,145 @@ final class Options_Page_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the registering of the capabilities.
+	 * Tests that showing the page gives and takes the right to copy, after the settings were saved.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::register_capabilities
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::generate_page
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::update_role_capabilities
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::settings_updated
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options_Page::get_duplicate_post_roles
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
+	 * @dataProvider provide_requests_for_the_page
+	 *
+	 * @param bool                 $can_promote_users Whether the user is allowed to change the roles of users.
+	 * @param string|null          $settings_updated  The value of the query argument that WordPress adds after a save.
+	 * @param array<string>|string $saved_roles       The saved list of roles that are allowed to copy.
+	 * @param array<string>        $expected_added    The roles that get the right to copy.
+	 * @param array<string>        $expected_removed  The roles that lose the right to copy.
+	 *
 	 * @return void
 	 */
-	public function test_register_capabilities() {
-		$this->stub_wp_roles();
+	public function test_generate_page( $can_promote_users, $settings_updated, $saved_roles, $expected_added, $expected_removed ) {
+		$this->stubTranslationFunctions();
+		$this->stubEscapeFunctions();
 
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
+		\define( 'DUPLICATE_POST_PATH', \dirname( __DIR__, 3 ) . '/' );
 
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'promote_users' )
-			->once()
-			->andReturnTrue();
+		if ( $settings_updated !== null ) {
+			$_GET['settings-updated'] = $settings_updated;
+		}
 
-		$this->instance
-			->expects( 'settings_updated' )
-			->once()
-			->andReturnTrue();
+		Monkey\Functions\when( '\current_user_can' )->alias(
+			static function ( $capability ) use ( $can_promote_users ) {
+				return ( $capability === 'promote_users' && $can_promote_users );
+			},
+		);
 
-		$expected_roles = [
-			'editor'        => 'Editor',
-			'administrator' => 'Administrator',
-			'subscriber'    => 'Subscriber',
+		$this->plugin_options
+			->allows( 'get' )
+			->with( 'duplicate_post_roles' )
+			->andReturn( $saved_roles );
+
+		$roles_with_the_right = [
+			'editor'        => true,
+			'administrator' => false,
+			'subscriber'    => false,
 		];
 
-		$utils
-			->expects( 'get_roles' )
-			->once()
-			->andReturn( $expected_roles );
+		$roles = [];
+		foreach ( $roles_with_the_right as $name => $has_the_right ) {
+			$roles[ $name ] = Mockery::mock( WP_Role::class );
+			$roles[ $name ]->allows( 'has_cap' )->with( 'copy_posts' )->andReturn( $has_the_right );
+			$roles[ $name ]
+				->expects( 'add_cap' )
+				->times( (int) \in_array( $name, $expected_added, true ) )
+				->with( 'copy_posts' );
+			$roles[ $name ]
+				->expects( 'remove_cap' )
+				->times( (int) \in_array( $name, $expected_removed, true ) )
+				->with( 'copy_posts' );
+		}
 
-		$this->instance->expects( 'get_duplicate_post_roles' )
+		$wp_roles = Mockery::mock( WP_Roles::class );
+		$wp_roles
+			->allows( 'get_names' )
 			->andReturn(
 				[
-					'administrator',
-					'editor',
+					'editor'        => 'Editor',
+					'administrator' => 'Administrator',
+					'subscriber'    => 'Subscriber',
 				],
 			);
+		Monkey\Functions\when( '\wp_roles' )->justReturn( $wp_roles );
 
-		$this->instance->register_capabilities();
+		Monkey\Functions\when( '\get_role' )->alias(
+			static function ( $name ) use ( $roles ) {
+				return $roles[ $name ];
+			},
+		);
+
+		Monkey\Functions\when( '\settings_fields' )->justReturn( null );
+		$this->options->allows( 'get_options_for_tab' )->andReturn( [] );
+		$this->options->allows( 'get_option' )->andReturn( [] );
+		$this->form_generator->allows( 'generate_options_input' )->andReturn( '' );
+
+		$this->expectOutputRegex( '/<form id="duplicate_post_settings_form" method="post" action="options.php"/' );
+
+		$this->instance->generate_page();
+	}
+
+	/**
+	 * Provides requests for the settings page.
+	 *
+	 * Before each request the Editor has the right to copy, and the Administrator and the Subscriber do not.
+	 *
+	 * @return array<string, array<string, bool|string|array<string>|null>>
+	 */
+	public static function provide_requests_for_the_page() {
+		return [
+			'after a save that names the Administrator only' => [
+				'can_promote_users' => true,
+				'settings_updated'  => 'true',
+				'saved_roles'       => [ 'administrator' ],
+				'expected_added'    => [ 'administrator' ],
+				'expected_removed'  => [ 'editor' ],
+			],
+			'after a save that names both roles' => [
+				'can_promote_users' => true,
+				'settings_updated'  => 'true',
+				'saved_roles'       => [ 'administrator', 'editor' ],
+				'expected_added'    => [ 'administrator' ],
+				'expected_removed'  => [],
+			],
+			'after a save that names no role' => [
+				'can_promote_users' => true,
+				'settings_updated'  => 'true',
+				'saved_roles'       => '',
+				'expected_added'    => [],
+				'expected_removed'  => [ 'editor' ],
+			],
+			'without a save' => [
+				'can_promote_users' => true,
+				'settings_updated'  => null,
+				'saved_roles'       => [ 'administrator' ],
+				'expected_added'    => [],
+				'expected_removed'  => [],
+			],
+			'after a save that failed' => [
+				'can_promote_users' => true,
+				'settings_updated'  => 'false',
+				'saved_roles'       => [ 'administrator' ],
+				'expected_added'    => [],
+				'expected_removed'  => [],
+			],
+			'for a user who is not allowed to change roles' => [
+				'can_promote_users' => false,
+				'settings_updated'  => 'true',
+				'saved_roles'       => [ 'administrator' ],
+				'expected_added'    => [],
+				'expected_removed'  => [],
+			],
+		];
 	}
 }

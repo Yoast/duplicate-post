@@ -5,9 +5,21 @@ namespace Yoast\WP\Duplicate_Post;
 /**
  * Removes invalid block-level Note references from a duplicated post.
  *
- * @since 4.7
+ * @since 4.8
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Notes_Cleaner {
+
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		// After the comments are copied, so copied Notes count as valid.
+		\add_action( 'duplicate_post_after_duplicated', [ $this, 'clean' ], 46, 1 );
+	}
 
 	/**
 	 * Removes Note references that do not belong to the duplicated post.

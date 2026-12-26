@@ -78,10 +78,11 @@ function __duplicate_post_main() {
 }
 // phpcs:enable
 
-add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'duplicate_post_plugin_actions', 10 );
-
 /**
  * Adds 'Settings' link to plugin entry in the Plugins list.
+ *
+ * @deprecated 4.8 The plugin attaches a method of the Plugin_Links class to the filter instead.
+ * @codeCoverageIgnore
  *
  * @see 'plugin_action_links_$plugin_file'
  *
@@ -89,6 +90,8 @@ add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'duplicate_pos
  * @return array<string, string>
  */
 function duplicate_post_plugin_actions( $actions ) {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	return Service_Provider::get_container()->get( Plugin_Links::class )->add_settings_link( $actions );
 }
 

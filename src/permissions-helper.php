@@ -22,11 +22,11 @@ class Permissions_Helper {
 	private $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	private $rewrite_copies;
+	private $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -42,7 +42,7 @@ class Permissions_Helper {
 	 */
 	public function __construct( ?Plugin_Options $plugin_options = null ) {
 		$this->post_types       = new Post_Types( ( $plugin_options ?? new Plugin_Options() ) );
-		$this->rewrite_copies   = new Rewrite_Copies();
+		$this->copy_links       = new Copy_Links();
 		$this->copy_permissions = new Copy_Permissions();
 	}
 
@@ -103,7 +103,7 @@ class Permissions_Helper {
 	public function is_rewrite_and_republish_copy( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		return $this->rewrite_copies->is_copy( $post );
+		return $this->copy_links->is_rewrite_copy( $post );
 	}
 
 	/**
@@ -135,7 +135,7 @@ class Permissions_Helper {
 	public function get_rewrite_and_republish_copy( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		return $this->rewrite_copies->get_copy( $post );
+		return $this->copy_links->get_rewrite_copy( $post );
 	}
 
 	/**
@@ -151,7 +151,7 @@ class Permissions_Helper {
 	public function has_rewrite_and_republish_copy( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		return $this->rewrite_copies->has_copy( $post );
+		return $this->copy_links->has_rewrite_copy( $post );
 	}
 
 	/**
@@ -167,7 +167,7 @@ class Permissions_Helper {
 	public function has_scheduled_rewrite_and_republish_copy( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		$copy = $this->rewrite_copies->get_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( ! empty( $copy ) && $copy->post_status === 'future' ) {
 			return $copy;
@@ -240,11 +240,11 @@ class Permissions_Helper {
 	public function has_original_changed( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return false;
 		}
 
-		$original               = Utils::get_original( $post );
+		$original               = $this->copy_links->get_original( $post );
 		$copy_creation_date_gmt = \get_post_meta( $post->ID, '_dp_creation_date_gmt', true );
 
 		if ( $original && $copy_creation_date_gmt ) {
@@ -272,7 +272,7 @@ class Permissions_Helper {
 		/** This filter is documented in src/ui/link-builder.php */
 		$display_links = \apply_filters( 'duplicate_post_show_link', $this->copy_permissions->can_user_copy() && $this->post_types->is_enabled( $post->post_type ), $post );
 
-		return ! $this->rewrite_copies->is_copy( $post ) && $display_links;
+		return ! $this->copy_links->is_rewrite_copy( $post ) && $display_links;
 	}
 
 	/**
@@ -288,7 +288,7 @@ class Permissions_Helper {
 	public function should_rewrite_and_republish_be_allowed( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		return $this->rewrite_copies->can_be_rewritten( $post );
+		return $this->copy_links->can_be_rewritten( $post );
 	}
 
 	/**
@@ -342,7 +342,7 @@ class Permissions_Helper {
 	public function has_trashed_rewrite_and_republish_copy( WP_Post $post ) {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		$copy = $this->rewrite_copies->get_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		return ( $copy && $copy->post_status === 'trash' );
 	}

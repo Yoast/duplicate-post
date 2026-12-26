@@ -4,8 +4,30 @@ namespace Yoast\WP\Duplicate_Post\UI;
 
 /**
  * Shows the notice that welcomes the user after the plugin is installed.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Welcome_Notice {
+
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		if ( (int) \get_site_option( 'duplicate_post_show_notice' ) !== 1 ) {
+			return;
+		}
+
+		if ( \is_multisite() ) {
+			\add_action( 'network_admin_notices', [ $this, 'show' ] );
+		}
+		else {
+			\add_action( 'admin_notices', [ $this, 'show' ] );
+		}
+
+		\add_action( 'wp_ajax_duplicate_post_dismiss_notice', [ $this, 'dismiss' ] );
+	}
 
 	/**
 	 * Shows the welcome notice.

@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Admin;
 
 /**
  * Class Options_Inputs.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options_Inputs {
 

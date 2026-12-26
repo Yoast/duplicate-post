@@ -3,7 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Notes_Cleaner;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -226,7 +228,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copythumbnail', '1' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 
 		$original      = $this->create_original_post();
 		$attachment_id = $this->create_real_attachment( $original->ID );
@@ -271,7 +273,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copyattachments', '0' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 		$this->assertFalse( \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_attachments' ) );
 
 		$original = $this->create_original_post();
@@ -351,7 +353,7 @@ final class Legacy_Duplication_Test extends TestCase {
 	 * Tests that stale Note metadata is removed from cloned content.
 	 *
 	 * @covers ::duplicate_post_create_duplicate
-	 * @covers ::duplicate_post_clean_note_metadata
+	 * @covers \Yoast\WP\Duplicate_Post\Notes_Cleaner::register_hooks
 	 * @covers \Yoast\WP\Duplicate_Post\Notes_Cleaner::clean
 	 *
 	 * @return void
@@ -376,9 +378,8 @@ final class Legacy_Duplication_Test extends TestCase {
 		\clean_post_cache( $original->ID );
 		$original = \get_post( $original->ID );
 
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_clean_note_metadata', 46, 1 );
+		Service_Provider::get_container()->get( Notes_Cleaner::class )->register_hooks();
 		$new_id = \duplicate_post_create_duplicate( $original );
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_clean_note_metadata', 46 );
 		\clean_post_cache( $new_id );
 		$blocks = \parse_blocks( \get_post_field( 'post_content', $new_id ) );
 

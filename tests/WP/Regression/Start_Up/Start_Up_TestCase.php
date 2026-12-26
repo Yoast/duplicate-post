@@ -111,33 +111,16 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	/**
 	 * The functions with a name of their own that the plugin is expected to attach: hook, priority and function.
 	 *
-	 * Other code can detach these by name. On a site that is part of a network the
-	 * welcome notice is not attached.
+	 * Other code can detach these by name.
 	 *
 	 * @return array<int, array{0: string, 1: int, 2: string}>
 	 */
 	protected function get_expected_attached_functions() {
-		$functions = [
-			[ 'admin_init', 10, 'duplicate_post_admin_init' ],
-			[ 'admin_init', 10, 'duplicate_post_jetpack_init' ],
-			[ 'admin_init', 10, 'duplicate_post_wpml_init' ],
+		return [
 			[ 'duplicate_post_after_duplicated', 10, 'duplicate_post_copy_post_meta_info' ],
-			[ 'duplicate_post_after_duplicated', 46, 'duplicate_post_clean_note_metadata' ],
 			[ 'duplicate_post_after_duplicated', 50, 'duplicate_post_copy_post_taxonomies' ],
-			[ 'duplicate_post_excludelist_filter', 10, 'duplicate_post_jetpack_add_to_excludelist' ],
-			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10, 'duplicate_post_plugin_actions' ],
-			[ 'plugin_row_meta', 10, 'duplicate_post_add_plugin_links' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
-
-		if ( \is_multisite() ) {
-			return $functions;
-		}
-
-		$functions[] = [ 'admin_notices', 10, 'duplicate_post_show_update_notice' ];
-		$functions[] = [ 'wp_ajax_duplicate_post_dismiss_notice', 10, 'duplicate_post_dismiss_notice' ];
-
-		return $functions;
 	}
 
 	/**
@@ -152,10 +135,12 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	/**
 	 * The hooks and priorities that the plugin uses on every wp-admin page, whatever the settings.
 	 *
+	 * On a site that is part of a network the welcome notice is not attached.
+	 *
 	 * @return array<int, array{0: string, 1: int}>
 	 */
 	protected function get_hooks_on_every_wp_admin_page() {
-		return [
+		$hooks = [
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],
@@ -168,8 +153,10 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'admin_notices', 10 ],
 			[ 'before_delete_post', 10 ],
 			[ 'display_post_states', 10 ],
+			[ 'duplicate_post_after_duplicated', 46 ],
 			[ 'duplicate_post_after_rewriting', 10 ],
 			[ 'duplicate_post_copy_options', 1 ],
+			[ 'duplicate_post_excludelist_filter', 10 ],
 			[ 'elementor/editor/after_enqueue_styles', 10 ],
 			[ 'elementor/editor/before_enqueue_scripts', 9 ],
 			[ 'enqueue_block_editor_assets', 10 ],
@@ -181,6 +168,8 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
+			[ 'plugin_row_meta', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
 			[ 'post_updated_messages', 10 ],
 			[ 'removable_query_args', 10 ],
@@ -188,10 +177,17 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
 			[ 'settings_page_duplicatepost', 10 ],
+			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
 			[ 'wp_insert_post', \PHP_INT_MAX ],
 			[ 'wp_insert_post_data', 1 ],
 			[ 'wpseo_link_suggestions_indexables', 10 ],
 		];
+
+		if ( ! \is_multisite() ) {
+			$hooks[] = [ 'wp_ajax_duplicate_post_dismiss_notice', 10 ];
+		}
+
+		return $hooks;
 	}
 
 	/**
@@ -224,7 +220,6 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 				'duplicate_post_addslashes_deep',
 				'duplicate_post_addslashes_to_strings_only',
 				'duplicate_post_admin_init',
-				'duplicate_post_clean_note_metadata',
 				'duplicate_post_copy_attachments',
 				'duplicate_post_copy_children',
 				'duplicate_post_copy_comments',
