@@ -12,12 +12,12 @@ use WPDieException;
  * Every case is one wp-admin request to a site that was prepared earlier: the settings,
  * the rights of the roles and the role of the user.
  *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `Copy_Details_Function_Test` and `Copy_Details_Bulk_Test` run these tests: the first with the copies made
+ * by the documented function, the second with the copies made by the bulk action "Clone".
  *
  * @coversNothing
  */
-final class Copy_Details_Test extends Separate_Request_TestCase {
+abstract class Copy_Details_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * What the plugin told or asked other code during the copy: the name of each hook and what it passed along.
@@ -74,7 +74,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 		\update_post_meta( $original->ID, '_dp_original', '998' );
 		\update_post_meta( $original->ID, '_other_plugin_field', 'kept' );
 
-		$copy = $this->copy( $original );
+		$copy = \get_post( $this->copy_post_with_documented_function( $original ) );
 
 		$this->assertSame(
 			[
@@ -197,7 +197,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 
 		$refusal = '';
 		try {
-			$this->copy_post( $original );
+			$this->copy_post_with_documented_function( $original );
 		} catch ( WPDieException $exception ) {
 			$refusal = $exception->getMessage();
 		}
@@ -924,7 +924,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 		$this->listen_to_the_copy();
 		\add_filter( 'wp_insert_post_empty_content', '__return_true' );
 
-		$result = $this->copy_post( $original );
+		$result = $this->copy_post_with_documented_function( $original );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( $posts_before, \array_sum( (array) \wp_count_posts( 'post' ) ) );
@@ -972,6 +972,68 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests what the plugin tells and asks other code when a page is copied together with the page under it, and in which order.
+	 *
+	 * @dataProvider provide_children_ticked
+	 *
+	 * @param array<string, mixed> $request The request: what is stored.
+	 *
+	 * @return void
+	 */
+	public function test_other_code_is_told_about_the_copy_of_a_page_with_a_child( array $request ) {
+		$this->assertSame( $request['settings']['duplicate_post_copychildren'], \get_option( 'duplicate_post_copychildren' ) );
+
+		$parent = self::factory()->post->create_and_get(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'The parent',
+			],
+		);
+		$child  = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $parent->ID,
+			],
+		);
+
+		$this->listen_to_the_copy();
+		$this->setExpectedDeprecated( 'dp_duplicate_page' );
+
+		$copy_id = $this->copy_post( $parent );
+
+		$this->assertIsInt( $copy_id );
+
+		$copied_children = \get_posts(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'any',
+				'post_parent' => $copy_id,
+				'fields'      => 'ids',
+			],
+		);
+
+		$this->assertCount( 1, $copied_children );
+		$this->assertSame(
+			[
+				[ 'duplicate_post_pre_copy', $parent->ID, '', '' ],
+				[ 'duplicate_post_allow', true, $parent->ID, '', '' ],
+				[ 'duplicate_post_new_post', 'The parent', $parent->ID ],
+				[ 'duplicate_post_pre_copy', $child->ID, '', $copy_id ],
+				[ 'duplicate_post_allow', true, $child->ID, '', $copy_id ],
+				[ 'duplicate_post_new_post', 'The child', $child->ID ],
+				[ 'duplicate_post_after_duplicated', $copied_children[0], $child->ID, '', 'page' ],
+				[ 'dp_duplicate_page', $copied_children[0], $child->ID, '' ],
+				[ 'duplicate_post_post_copy', $copied_children[0], $child->ID, '', $copy_id ],
+				[ 'duplicate_post_after_duplicated', $copy_id, $parent->ID, '', 'page' ],
+				[ 'dp_duplicate_page', $copy_id, $parent->ID, '' ],
+				[ 'duplicate_post_post_copy', $copy_id, $parent->ID, '', '' ],
+			],
+			$this->announced,
+		);
+	}
+
+	/**
 	 * Tests that no copy is made when other code refuses it, or when the post type is not enabled, and that an attachment is always copied.
 	 *
 	 * @dataProvider provide_copies_that_can_be_refused
@@ -993,7 +1055,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 
 		$was_refused = false;
 		try {
-			$this->copy_post( $original );
+			$this->copy_post_with_documented_function( $original );
 		} catch ( WPDieException $refusal ) {
 			$was_refused = true;
 		}

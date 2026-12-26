@@ -98,6 +98,15 @@ abstract class Separate_Request_TestCase extends TestCase {
 	}
 
 	/**
+	 * The way in which the tests of the class make a copy: "the documented function" or "the bulk action".
+	 *
+	 * @return string
+	 */
+	protected function get_way_to_copy() {
+		return 'the documented function';
+	}
+
+	/**
 	 * Stores the state of the site before PHPUnit starts the process of the test, and puts the site back afterwards.
 	 *
 	 * PHPUnit calls this method in the main process, and again inside the process of the test.
