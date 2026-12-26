@@ -5,8 +5,9 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Watchers;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher;
 
 /**
@@ -15,11 +16,18 @@ use Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher;
 final class Original_Post_Watcher_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * The instance.
@@ -36,12 +44,43 @@ final class Original_Post_Watcher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->copy_links  = Mockery::mock( Copy_Links::class );
+		$this->edit_screen = Mockery::mock( Edit_Screen::class );
 
-		$this->instance = Mockery::mock(
-			Original_Post_Watcher::class,
-		)->makePartial();
-		$this->instance->__construct( $this->permissions_helper );
+		$this->instance = new Original_Post_Watcher( $this->copy_links, $this->edit_screen );
+	}
+
+	/**
+	 * Makes the post a Rewrite & Republish copy that was created on 1 December 2020 at 12:35:55.
+	 *
+	 * @param WP_Post|Mockery\MockInterface $post              The copy.
+	 * @param string                        $original_modified When the original was changed for the last time.
+	 *
+	 * @return void
+	 */
+	private function stub_copy_of_an_original( $post, $original_modified ) {
+		$post->ID = 123;
+
+		$original                    = Mockery::mock( WP_Post::class );
+		$original->post_modified_gmt = $original_modified;
+
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
+			->with( $post )
+			->andReturnTrue();
+
+		$this->copy_links
+			->expects( 'get_original' )
+			->with( $post )
+			->andReturn( $original );
+
+		Monkey\Functions\when( 'get_post' )->justReturn( $post );
+
+		Monkey\Functions\when( 'get_post_meta' )->alias(
+			static function ( $post_id, $key, $single ) {
+				return ( $post_id === 123 && $key === '_dp_creation_date_gmt' && $single === true ) ? '2020-12-01 12:35:55' : null;
+			},
+		);
 	}
 
 	/**
@@ -53,8 +92,13 @@ final class Original_Post_Watcher_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 	}
 
@@ -73,52 +117,29 @@ final class Original_Post_Watcher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the get_notice_text function.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::get_notice_text
-	 *
-	 * @return void
-	 */
-	public function test_get_notice_text() {
-		$this->stubTranslationFunctions();
-
-		$this->assertSame(
-			'The original post has been edited in the meantime. If you click "Republish", this rewritten post will replace the original post.',
-			$this->instance->get_notice_text(),
-		);
-	}
-
-	/**
 	 * Tests the add_admin_notice function on the Classic Editor.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::add_admin_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::build_notice_text
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::has_original_changed
 	 *
 	 * @return void
 	 */
 	public function test_add_admin_notice_classic() {
 		$this->stubEscapeFunctions();
+		$this->stubTranslationFunctions();
 
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'has_original_changed' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_notice_text' )
-			->andReturn( 'notice' );
+		$this->stub_copy_of_an_original( $post, '2020-12-02 11:30:45' );
 
 		$this->instance->add_admin_notice();
 
-		$this->expectOutputString( '<div id="message" class="notice notice-warning is-dismissible fade"><p>notice</p></div>' );
+		$this->expectOutputString( '<div id="message" class="notice notice-warning is-dismissible fade"><p>The original post has been edited in the meantime. If you click "Republish", this rewritten post will replace the original post.</p></div>' );
 	}
 
 	/**
@@ -129,7 +150,7 @@ final class Original_Post_Watcher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_add_admin_notice_not_classic() {
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnFalse();
 
@@ -141,22 +162,23 @@ final class Original_Post_Watcher_Test extends TestCase {
 	/**
 	 * Tests the add_admin_notice function when the original has not changed.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::add_admin_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::add_admin_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::has_original_changed
 	 *
 	 * @return void
 	 */
 	public function test_add_admin_notice_original_not_changed() {
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'has_original_changed' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -166,38 +188,72 @@ final class Original_Post_Watcher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests the add_admin_notice function when the original was changed for the last time before the copy was made.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::add_admin_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::has_original_changed
+	 *
+	 * @dataProvider provide_times_without_a_change
+	 *
+	 * @param string $original_modified When the original was changed for the last time.
+	 *
+	 * @return void
+	 */
+	public function test_add_admin_notice_original_older_than_the_copy( $original_modified ) {
+		$post = Mockery::mock( WP_Post::class );
+
+		$this->edit_screen
+			->expects( 'is_classic_editor' )
+			->andReturnTrue();
+
+		$this->stub_copy_of_an_original( $post, $original_modified );
+
+		$this->instance->add_admin_notice();
+
+		$this->expectOutputString( '' );
+	}
+
+	/**
+	 * Provides times at which the original was changed, none of them after the copy was made.
+	 *
+	 * @return array<string, array<string>>
+	 */
+	public static function provide_times_without_a_change() {
+		return [
+			'the day before'  => [ '2020-11-30 11:30:45' ],
+			'the same second' => [ '2020-12-01 12:35:55' ],
+		];
+	}
+
+	/**
 	 * Tests the add_block_editor_notice function.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::add_block_editor_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::add_block_editor_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::build_notice_text
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::has_original_changed
 	 *
 	 * @return void
 	 */
 	public function test_add_block_editor_notice() {
+		$this->stubTranslationFunctions();
+
 		$post = Mockery::mock( WP_Post::class );
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'has_original_changed' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_notice_text' )
-			->andReturn( 'notice' );
+		$this->stub_copy_of_an_original( $post, '2020-12-02 11:30:45' );
 
 		$notice = [
-			'text'          => 'notice',
+			'text'          => 'The original post has been edited in the meantime. If you click "Republish", this rewritten post will replace the original post.',
 			'status'        => 'warning',
 			'isDismissible' => true,
 		];
 
 		Monkey\Functions\expect( '\wp_json_encode' )
+			->once()
 			->with( $notice )
 			->andReturn( '{"text":"notice","status":"warning","isDismissible":true}' );
 
 		Monkey\Functions\expect( '\wp_add_inline_script' )
+			->once()
 			->with(
 				'duplicate_post_edit_script',
 				'duplicatePostNotices.has_original_changed_notice = {"text":"notice","status":"warning","isDismissible":true};',
@@ -210,24 +266,15 @@ final class Original_Post_Watcher_Test extends TestCase {
 	/**
 	 * Tests the add_block_editor_notice function when the original has not changed.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Copied_Post_Watcher::add_block_editor_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::add_block_editor_notice
+	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Original_Post_Watcher::has_original_changed
 	 *
 	 * @return void
 	 */
 	public function test_add_block_editor_notice_original_not_changed() {
 		$post = Mockery::mock( WP_Post::class );
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'has_original_changed' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->instance
-			->expects( 'get_notice_text' )
-			->never();
+		$this->stub_copy_of_an_original( $post, '2020-12-01 12:35:55' );
 
 		Monkey\Functions\expect( '\wp_json_encode' )
 			->never();

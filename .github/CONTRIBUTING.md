@@ -16,7 +16,8 @@ This file is the canonical contributor guide for this repository. It is written 
   - [Repository layout](#repository-layout)
   - [Where to put new code](#where-to-put-new-code)
     - [Legacy procedural files](#legacy-procedural-files)
-  - [No dependency-injection container](#no-dependency-injection-container)
+  - [Public surface](#public-surface)
+  - [Dependency-injection container](#dependency-injection-container)
   - [PHP workflow](#php-workflow)
   - [JavaScript workflow](#javascript-workflow)
   - [Testing](#testing)
@@ -87,8 +88,8 @@ The top-level paths you will touch (or explicitly avoid):
 | `tests/` | PHPUnit tests (`tests/Unit`, `tests/WP`). | Yes |
 | `config/` | Grunt, webpack, wp-env, composer actions, build scripts. | Yes, with care |
 | `compat/` | Compatibility shims for third-party plugins. | Yes, with care |
-| `admin-functions.php`, `common-functions.php`, `options.php` | Legacy procedural PHP. | **Maintenance only** — see below |
-| `duplicate-post.php` | Plugin bootstrap and manual service wiring. | With care |
+| `admin-functions.php`, `common-functions.php` | Legacy procedural PHP. | **Maintenance only** — see below |
+| `duplicate-post.php` | Plugin bootstrap. | With care |
 | `vendor/`, `node_modules/` | Composer / Yarn dependencies. | Never hand-edit |
 | `js/dist/`, `artifact/`, `languages/` | Generated or distribution artifacts. | Never hand-edit — regenerate via Grunt |
 | `readme.txt`, `changelog.md` | wordpress.org readme and the generated changelog. | See [Changelog entry and label](#changelog-entry-and-label) |
@@ -100,21 +101,43 @@ The top-level paths you will touch (or explicitly avoid):
 ```
 src/
 ├── admin/        Admin screens, settings, and their views.
+├── compat/       Code that makes the plugin work together with other plugins (WPML, Jetpack).
 ├── handlers/     Request handlers (bulk, REST, save-post, links, …).
 ├── ui/           User-facing surfaces (metabox, block editor, columns, row actions, …).
 ├── watchers/     Hook listeners that react to post lifecycle events.
-└── *.php         Shared services (post-duplicator, post-republisher, permissions-helper, utils, …).
+└── *.php         Shared services (post-duplicator, post-republisher, post-types, copy-links, …).
 ```
 
 When you extend an existing feature, keep the new code in the matching folder and follow the surrounding patterns. New files are a last resort — prefer extending an existing class. PHP files are kebab-case (`link-handler.php`); class names follow Yoast's convention of snake_case with underscores (e.g. `Link_Handler`).
 
 #### Legacy procedural files
 
-`admin-functions.php`, `common-functions.php`, and `options.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
+`admin-functions.php` and `common-functions.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
 
-### No dependency-injection container
+### Public surface
 
-Unlike Yoast SEO, Duplicate Post does **not** use a compiled DI container. Services are instantiated and wired by hand in the `duplicate-post.php` bootstrap. There is no `compile-di` step — when you add a service, wire it explicitly in the bootstrap and pass its dependencies through the constructor.
+The public surface of the plugin is what other code can rely on:
+
+* the actions and the filters of the plugin;
+* the documented functions `duplicate_post_create_duplicate()`, `duplicate_post_get_original()`, `duplicate_post_get_clone_post_link()`, `duplicate_post_clone_post_link()` and `duplicate_post_is_post_type_enabled()`.
+
+Changing or removing one of these needs a deprecation period of at least one year.
+
+* A class marked `@internal` is not part of the public surface. It can change or go away in any release.
+* A public method that release 4.7 had still gets the deprecation period when it changes or goes away. A method that was added later does not.
+* Mark a class that you add under `src/` as `@internal`, unless it is meant for other code.
+* Keep a method private when only its own class calls it.
+* A class in the root of `src/` never names a class from `src/admin/`, `src/compat/`, `src/handlers/`, `src/ui/` or `src/watchers/`. Only `src/duplicate-post.php` and `src/service-provider.php` do, because they create the objects of the plugin. A unit test fails when another file does.
+
+### Dependency-injection container
+
+Duplicate Post creates its objects through a small container that lives in this repository: [`src/container.php`](../src/container.php). It is not the compiled container of Yoast SEO, and there is no `compile-di` step.
+
+* [`src/service-provider.php`](../src/service-provider.php) lists every class of the plugin, each with the classes that its constructor receives. When you add a class, add a line for it to that list. A unit test fails for a class in `src/` that has no line.
+* A class receives the objects it needs through its constructor. A class never asks the container for an object.
+* Only the plugin bootstrap in `duplicate-post.php` and the legacy procedural files call `Service_Provider::get_container()`.
+* A constructor only stores what it receives. It does not register hooks and it does not call WordPress functions. Hooks belong in a `register_hooks()` method.
+* `src/` is classmap-autoloaded, so run `composer dump-autoload` after you add a class.
 
 ### PHP workflow
 
@@ -151,7 +174,10 @@ The block-editor JavaScript is built through Grunt (which drives webpack). `pack
 
 - **Every PR that changes PHP behaviour should ship unit tests.** Place them under `tests/Unit/…`, mirroring the path of the class under test.
 - **Integration tests** (those that boot WordPress) live under `tests/WP/…` and run via `composer test-wp-env`, which starts an isolated WP in Docker through `@wordpress/env`.
-- Test one method per test class where practical; share setup via abstract base classes or traits (examples already exist under `tests/Unit`).
+- A unit test creates the real class, with stand-ins only for the other classes that it receives. It does not replace a method of the class under test. The only exception is a method that loads a WordPress file that a unit test cannot load.
+- A unit test calls the class the way the plugin does: through a method that a hook is attached to, or through a method that another class calls. It does not call a private method.
+- A unit test checks what comes out: what is printed, stored or returned, and which WordPress function is called with which values.
+- The cases of a private method are cases of the public method that uses it, in a data provider where that fits. Share setup via abstract base classes, traits or private helper methods (examples already exist under `tests/Unit`).
 - If you cannot run the integration tests in your environment, say so explicitly in the PR description rather than skipping them silently.
 
 ### Code style

@@ -3,11 +3,13 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the admin bar.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Admin_Bar {
 
@@ -19,11 +21,18 @@ class Admin_Bar {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the asset manager.
@@ -33,16 +42,27 @@ class Admin_Bar {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Link_Builder       $link_builder       The link builder.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Link_Builder   $link_builder   The link builder.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
-		$this->link_builder       = $link_builder;
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->link_builder   = $link_builder;
+		$this->copy_links     = $copy_links;
+		$this->edit_screen    = $edit_screen;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -51,7 +71,7 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'adminbar' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'adminbar' ) === 1 ) {
 			\add_action( 'wp_before_admin_bar_render', [ $this, 'admin_bar_render' ] );
 			\add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_styles' ] );
 			\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_styles' ] );
@@ -72,15 +92,15 @@ class Admin_Bar {
 			return;
 		}
 
-		$post = $this->get_current_post();
+		$post = $this->find_current_post();
 
 		if ( ! $post ) {
 			return;
 		}
 
-		$show_new_draft             = ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1 );
-		$show_rewrite_and_republish = ( (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
-									&& $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post );
+		$show_new_draft             = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 );
+		$show_rewrite_and_republish = ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 )
+									&& $this->copy_links->can_be_rewritten( $post );
 
 		if ( $show_new_draft && $show_rewrite_and_republish ) {
 			$wp_admin_bar->add_menu(
@@ -142,7 +162,7 @@ class Admin_Bar {
 			return;
 		}
 
-		$post = $this->get_current_post();
+		$post = $this->find_current_post();
 
 		if ( ! $post ) {
 			return;
@@ -158,7 +178,7 @@ class Admin_Bar {
 	 *
 	 * @return false|WP_Post The Post object, false if we are not on a post.
 	 */
-	public function get_current_post() {
+	private function find_current_post() {
 		global $wp_the_query;
 
 		if ( \is_admin() ) {
@@ -173,16 +193,51 @@ class Admin_Bar {
 		}
 
 		if (
-			( ! $this->permissions_helper->is_edit_post_screen() && ! \is_singular( $post->post_type ) )
-			|| ! $this->permissions_helper->post_type_has_admin_bar( $post->post_type )
+			( ! $this->edit_screen->is_edit_post() && ! \is_singular( $post->post_type ) )
+			|| ! $this->post_type_has_admin_bar( $post->post_type )
 		) {
 			return false;
 		}
 
-		if ( ! $this->permissions_helper->should_links_be_displayed( $post ) ) {
+		if ( ! $this->link_builder->should_links_be_displayed( $post ) ) {
 			return false;
 		}
 
 		return $post;
+	}
+
+	/**
+	 * Determines whether the passed post type is public and shows an admin bar.
+	 *
+	 * @param string $post_type The post type.
+	 *
+	 * @return bool Whether the post type is public and shows an admin bar.
+	 */
+	private function post_type_has_admin_bar( $post_type ) {
+		$post_type_object = \get_post_type_object( $post_type );
+
+		if ( empty( $post_type_object ) ) {
+			return false;
+		}
+
+		return $post_type_object->public && $post_type_object->show_in_admin_bar;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Returns the current post object (both if it's displayed or being edited).
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @global \WP_Query $wp_the_query
+	 *
+	 * @return false|WP_Post The Post object, false if we are not on a post.
+	 */
+	public function get_current_post() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->find_current_post();
 	}
 }

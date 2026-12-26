@@ -8,6 +8,8 @@ use WP_Post;
  * Duplicate Post class to republish a rewritten post.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Post_Republisher {
 
@@ -19,21 +21,39 @@ class Post_Republisher {
 	protected $post_duplicator;
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	protected $copy_links;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
-		$this->post_duplicator    = $post_duplicator;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
+		$this->post_duplicator  = $post_duplicator;
+		$this->post_types       = $post_types;
+		$this->copy_links       = $copy_links;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -45,7 +65,7 @@ class Post_Republisher {
 		\add_action( 'init', [ $this, 'register_post_statuses' ] );
 		\add_filter( 'wp_insert_post_data', [ $this, 'change_post_copy_status' ], 1, 2 );
 
-		$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+		$enabled_post_types = $this->post_types->get_enabled();
 		foreach ( $enabled_post_types as $enabled_post_type ) {
 			/**
 			 * Called in the REST API when submitting the post copy in the Block Editor.
@@ -109,7 +129,7 @@ class Post_Republisher {
 
 		$post = \get_post( $postarr['ID'] );
 
-		if ( ! $post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return $data;
 		}
 
@@ -127,12 +147,12 @@ class Post_Republisher {
 	 *
 	 * @return void
 	 */
-	public function republish_request( $post ) {
-		if ( ! $post instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+	private function handle_republish_request( $post ) {
+		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
-		$is_republishing = $this->permissions_helper->is_copy_allowed_to_be_republished( $post );
+		$is_republishing = $this->is_copy_allowed_to_be_republished( $post );
 		$is_scheduling   = ( $post->post_status === 'future' );
 
 		// Only act on a republish submission or the scheduling of a republish.
@@ -140,13 +160,13 @@ class Post_Republisher {
 			return;
 		}
 
-		$original_post = Utils::get_original( $post->ID );
+		$original_post = $this->copy_links->get_original( $post->ID );
 
 		if ( ! $original_post ) {
 			return;
 		}
 
-		if ( ! \current_user_can( 'edit_post', $original_post->ID ) ) {
+		if ( ! $this->copy_permissions->can_user_republish( $original_post ) ) {
 			// Undo the republish or scheduling but keep the copy's content, so the original is never overwritten.
 			$this->revert_unauthorized_copy( $post );
 
@@ -162,7 +182,7 @@ class Post_Republisher {
 			$this->republish( $post, $original_post );
 
 			// Trigger the redirect in the Classic Editor.
-			if ( $this->is_classic_editor_post_request() ) {
+			if ( $this->is_classic_editor_request() ) {
 				$this->redirect( $original_post->ID, $post->ID );
 			}
 		}
@@ -176,7 +196,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_after_rest_api_request( $post ) {
-		$this->republish_request( $post );
+		$this->handle_republish_request( $post );
 	}
 
 	/**
@@ -191,11 +211,11 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_after_post_request( $post_id, $post ) {
-		if ( $this->is_rest_request() ) {
+		if ( $this->is_rest_api_request() ) {
 			return;
 		}
 
-		$this->republish_request( $post );
+		$this->handle_republish_request( $post );
 	}
 
 	/**
@@ -206,11 +226,11 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_scheduled_post( $copy ) {
-		if ( ! $copy instanceof WP_Post || ! $this->permissions_helper->is_rewrite_and_republish_copy( $copy ) ) {
+		if ( ! $copy instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $copy ) ) {
 			return;
 		}
 
-		$original_post = Utils::get_original( $copy->ID );
+		$original_post = $this->copy_links->get_original( $copy->ID );
 
 		// If the original post was permanently deleted, we don't want to republish, so trash instead.
 		if ( ! $original_post ) {
@@ -241,12 +261,12 @@ class Post_Republisher {
 		$post_id = \intval( \wp_unslash( $_GET['post'] ) );
 		$post    = \get_post( $post_id );
 
-		if ( ! $post || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $post || $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
 		// Check if this post has an orphaned R&R copy.
-		$copy = $this->permissions_helper->get_rewrite_and_republish_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( ! $copy ) {
 			return;
@@ -284,8 +304,8 @@ class Post_Republisher {
 	 *
 	 * @return bool Whether the request is the Classic Editor POST request.
 	 */
-	public function is_classic_editor_post_request() {
-		if ( $this->is_rest_request() || \wp_doing_ajax() ) {
+	private function is_classic_editor_request() {
+		if ( $this->is_rest_api_request() || \wp_doing_ajax() ) {
 			return false;
 		}
 
@@ -297,7 +317,7 @@ class Post_Republisher {
 	 *
 	 * @return bool Whether or not the request is a REST request.
 	 */
-	public function is_rest_request() {
+	private function is_rest_api_request() {
 		return \defined( 'REST_REQUEST' ) && \REST_REQUEST;
 	}
 
@@ -424,7 +444,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	protected function republish_post_taxonomies( $post ) {
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		$copy_taxonomies_options = [
 			'taxonomies_excludelist' => [],
@@ -442,10 +462,10 @@ class Post_Republisher {
 	 * @return void
 	 */
 	protected function republish_post_meta( $post ) {
-		$original_post_id = Utils::get_original_post_id( $post->ID );
+		$original_post_id = $this->copy_links->get_original_id( $post->ID );
 
 		$copy_meta_options = [
-			'meta_excludelist' => Utils::get_default_filtered_meta_names(),
+			'meta_excludelist' => [],
 			'use_filters'      => true,
 			'copy_thumbnail'   => true,
 			'copy_template'    => true,
@@ -524,11 +544,68 @@ class Post_Republisher {
 	public function clean_up_when_copy_manually_deleted( $post_id ) {
 		$post = \get_post( $post_id );
 
-		if ( ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
-		$original_post_id = Utils::get_original_post_id( $post_id );
+		$original_post_id = $this->copy_links->get_original_id( $post_id );
 		\delete_post_meta( $original_post_id, '_dp_has_rewrite_republish_copy' );
+	}
+
+	/**
+	 * Determines whether a Rewrite & Republish copy can be republished.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return bool Whether the Rewrite & Republish copy can be republished.
+	 */
+	private function is_copy_allowed_to_be_republished( WP_Post $post ) {
+		return \in_array( $post->post_status, [ 'dp-rewrite-republish', 'private' ], true );
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Executes the republish request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The copy's post object.
+	 *
+	 * @return void
+	 */
+	public function republish_request( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$this->handle_republish_request( $post );
+	}
+
+	/**
+	 * Checks whether a request is the Classic Editor POST request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return bool Whether the request is the Classic Editor POST request.
+	 */
+	public function is_classic_editor_post_request() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_classic_editor_request();
+	}
+
+	/**
+	 * Determines whether the current request is a REST request.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return bool Whether or not the request is a REST request.
+	 */
+	public function is_rest_request() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_rest_api_request();
 	}
 }

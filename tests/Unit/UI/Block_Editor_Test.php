@@ -5,16 +5,44 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
  * Test the Block_Editor class.
  */
 final class Block_Editor_Test extends TestCase {
+
+	/**
+	 * The data that the scripts receive for a post that is no copy and has no copy.
+	 *
+	 * @var array<string, int|string|bool|array<string, string>|null>
+	 */
+	private const JS_OBJECT = [
+		'postId'                  => 123,
+		'newDraftLink'            => 'http://fakeu.rl/new_draft',
+		'rewriteAndRepublishLink' => 'http://fakeu.rl/rewrite_and_republish',
+		'showLinks'               => [
+			'new_draft'         => '1',
+			'clone'             => '1',
+			'rewrite_republish' => '1',
+		],
+		'showLinksIn'             => [
+			'row'         => '1',
+			'adminbar'    => '1',
+			'submitbox'   => '1',
+			'bulkactions' => '1',
+		],
+		'rewriting'               => 0,
+		'originalEditURL'         => '',
+		'showOriginalMetaBox'     => false,
+		'originalItem'            => null,
+	];
 
 	/**
 	 * Holds the object to create the action link to duplicate.
@@ -24,11 +52,18 @@ final class Block_Editor_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen|Mockery\MockInterface
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the asset manager.
@@ -45,6 +80,13 @@ final class Block_Editor_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -52,18 +94,114 @@ final class Block_Editor_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
-		$this->asset_manager      = Mockery::mock( Asset_Manager::class );
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->instance = Mockery::mock(
-			Block_Editor::class,
-			[
-				$this->link_builder,
-				$this->permissions_helper,
-				$this->asset_manager,
-			],
-		)->makePartial();
+		$this->link_builder  = Mockery::mock( Link_Builder::class );
+		$this->copy_links    = Mockery::mock( Copy_Links::class );
+		$this->edit_screen   = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager = Mockery::mock( Asset_Manager::class );
+
+		$this->instance = new Block_Editor(
+			$this->link_builder,
+			$this->copy_links,
+			$this->edit_screen,
+			$this->asset_manager,
+			$this->plugin_options,
+		);
+	}
+
+	/**
+	 * Stubs what the class reads about the current post.
+	 *
+	 * Without changes it is the edit screen of the post 123. The post is no copy and has no copy, and the links
+	 * are displayed for it.
+	 *
+	 * @param array<string, bool|string|int> $changes What is different from that.
+	 *
+	 * @return void
+	 */
+	private function stub_current_post( array $changes = [] ) {
+		$state = ( $changes + [
+			'is_edit_post'           => true,
+			'is_new_post'            => false,
+			'has_post'               => true,
+			'is_copy'                => false,
+			'has_copy'               => false,
+			'show_links'             => true,
+			'original_id'            => '',
+			'can_edit_original'      => true,
+			'show_original_meta_box' => '0',
+		] );
+
+		$post = null;
+		if ( $state['has_post'] ) {
+			$post     = Mockery::mock( WP_Post::class );
+			$post->ID = 123;
+		}
+
+		$original     = Mockery::mock( WP_Post::class );
+		$original->ID = 64;
+
+		$this->edit_screen->allows( 'is_edit_post' )->andReturn( $state['is_edit_post'] );
+		$this->edit_screen->allows( 'is_new_post' )->andReturn( $state['is_new_post'] );
+
+		Monkey\Functions\when( '\get_post' )->alias(
+			static function ( $post_or_id = null ) use ( $post, $original ) {
+				return ( $post_or_id === 64 ) ? $original : $post;
+			},
+		);
+
+		$this->copy_links->allows( 'is_rewrite_copy' )->with( $post )->andReturn( $state['is_copy'] );
+		$this->copy_links->allows( 'has_rewrite_copy' )->with( $post )->andReturn( $state['has_copy'] );
+		$this->copy_links->allows( 'get_original_id' )->with( 123 )->andReturn( (int) $state['original_id'] );
+		$this->copy_links->allows( 'get_original' )->with( $post )->andReturn( ( $state['original_id'] === '' ) ? null : $original );
+
+		$this->link_builder->allows( 'should_links_be_displayed' )->with( $post )->andReturn( $state['show_links'] );
+		$this->link_builder->allows( 'build_new_draft_link' )->with( $post )->andReturn( 'http://fakeu.rl/new_draft' );
+		$this->link_builder->allows( 'build_rewrite_and_republish_link' )->with( $post )->andReturn( 'http://fakeu.rl/rewrite_and_republish' );
+		$this->link_builder->allows( 'build_check_link' )->with( $post )->andReturn( 'http://fakeu.rl/check' );
+
+		$this->plugin_options->allows( 'get' )->with( 'duplicate_post_show_link' )->andReturn( self::JS_OBJECT['showLinks'] );
+		$this->plugin_options->allows( 'get' )->with( 'duplicate_post_show_link_in' )->andReturn( self::JS_OBJECT['showLinksIn'] );
+		$this->plugin_options->allows( 'get' )->with( 'duplicate_post_show_original_meta_box' )->andReturn( $state['show_original_meta_box'] );
+
+		Monkey\Functions\when( '\get_edit_post_link' )->alias(
+			static function ( $post_id, $context ) use ( $state ) {
+				// The answer is null when the current user cannot edit the post.
+				return ( $post_id === 64 && $context === 'raw' && $state['can_edit_original'] ) ? 'http://fakeu.rl/original-edit' : null;
+			},
+		);
+
+		Monkey\Functions\when( '\current_user_can' )->alias(
+			static function ( $capability, $post_id ) use ( $state ) {
+				return ( $capability === 'edit_post' && $post_id === 64 && $state['can_edit_original'] );
+			},
+		);
+
+		Monkey\Functions\when( '\get_permalink' )->justReturn( 'http://fakeu.rl/original-view' );
+		Monkey\Functions\when( '\_draft_or_post_title' )->justReturn( 'Tom &amp; Jerry' );
+		Monkey\Functions\when( '\esc_url_raw' )->returnArg();
+		Monkey\Functions\when( '\wp_create_nonce' )->alias(
+			static function ( $action ) {
+				return ( $action === 'dp-republish' ) ? '12345678' : 'a nonce for another action';
+			},
+		);
+
+		Monkey\Functions\when( '\admin_url' )->alias(
+			static function ( $path ) {
+				return 'http://basic.wordpress.test/wp-admin/' . $path;
+			},
+		);
+
+		Monkey\Functions\when( '\add_query_arg' )->alias(
+			static function ( $arguments, $url ) {
+				foreach ( $arguments as $key => $value ) {
+					$url .= '&' . $key . '=' . $value;
+				}
+
+				return $url;
+			},
+		);
 	}
 
 	/**
@@ -80,8 +218,13 @@ final class Block_Editor_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
+		);
+
+		$this->assertInstanceOf(
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 	}
 
@@ -165,24 +308,24 @@ final class Block_Editor_Test extends TestCase {
 	public function test_should_previously_used_keyword_assessment_run( $original, $expected ) {
 		$post = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturn( $original['is_edit_post_screen'] );
 
-		$this->permissions_helper
-			->allows( 'is_new_post_screen' )
+		$this->edit_screen
+			->allows( 'is_new_post' )
 			->andReturn( $original['is_new_post_screen'] );
 
 		Monkey\Functions\when( '\get_post' )
 			->justReturn( $post );
 
-		$this->permissions_helper
-			->allows( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( $original['is_rewrite_and_republish_copy'] );
 
-		$this->permissions_helper
-			->allows( 'has_rewrite_and_republish_copy' )
+		$this->copy_links
+			->allows( 'has_rewrite_copy' )
 			->with( $post )
 			->andReturn( $original['has_rewrite_and_republish_copy'] );
 
@@ -255,362 +398,183 @@ final class Block_Editor_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the enqueueing of the scripts on a post that is not a Rewrite &
-	 * Republish copy.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_enqueue_block_editor_scripts() {
-		$utils                      = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$post                       = Mockery::mock( WP_Post::class );
-		$post->ID                   = 123;
-		$new_draft_link             = 'http://fakeu.rl/new_draft';
-		$rewrite_and_republish_link = 'http://fakeu.rl/rewrite_and_republish';
-		$rewriting                  = 0;
-		$original_edit_url          = 'http://fakeu.rl/original';
-
-		$show_links = [
-			'new_draft'         => '1',
-			'clone'             => '1',
-			'rewrite_republish' => '1',
-		];
-
-		$show_links_in = [
-			'row'         => '1',
-			'adminbar'    => '1',
-			'submitbox'   => '1',
-			'bulkactions' => '1',
-		];
-
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
-			->andReturnTrue();
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->twice()
-			->andReturnFalse();
-
-		$this->instance
-			->expects( 'get_new_draft_permalink' )
-			->andReturn( $new_draft_link );
-
-		$this->instance
-			->expects( 'get_rewrite_republish_permalink' )
-			->andReturn( $rewrite_and_republish_link );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links_in );
-
-		$this->instance
-			->expects( 'get_original_post_edit_url' )
-			->andReturn( $original_edit_url );
-
-		Monkey\Functions\expect( '\get_option' )
-			->with( 'duplicate_post_show_original_meta_box' )
-			->andReturn( '0' );
-
-		$utils
-			->expects( 'get_original' )
-			->with( $post )
-			->andReturnNull();
-
-		$edit_js_object = [
-			'postId'                  => 123,
-			'newDraftLink'            => $new_draft_link,
-			'rewriteAndRepublishLink' => $rewrite_and_republish_link,
-			'showLinks'               => $show_links,
-			'showLinksIn'             => $show_links_in,
-			'rewriting'               => $rewriting,
-			'originalEditURL'         => $original_edit_url,
-			'showOriginalMetaBox'     => false,
-			'originalItem'            => null,
-		];
-
-		$this->asset_manager
-			->expects( 'enqueue_styles' );
-
-		$this->asset_manager
-			->expects( 'enqueue_edit_script' )
-			->with( $edit_js_object );
-
-		$this->instance
-			->expects( 'get_check_permalink' )
-			->never();
-
-		$this->instance->enqueue_block_editor_scripts();
-	}
-
-	/**
-	 * Tests the enqueueing of the scripts on a post that is a Rewrite &
-	 * Republish copy.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_get_enqueue_block_editor_scripts_rewrite_and_republish() {
-		$utils                      = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$post                       = Mockery::mock( WP_Post::class );
-		$post->ID                   = 123;
-		$new_draft_link             = 'http://fakeu.rl/new_draft';
-		$rewrite_and_republish_link = 'http://fakeu.rl/rewrite_and_republish';
-		$rewriting                  = 1;
-		$original_edit_url          = 'http://fakeu.rl/original';
-		$check_link                 = 'http://fakeu.rl/check';
-
-		$show_links = [
-			'new_draft'         => '1',
-			'clone'             => '1',
-			'rewrite_republish' => '1',
-		];
-
-		$show_links_in = [
-			'row'         => '1',
-			'adminbar'    => '1',
-			'submitbox'   => '1',
-			'bulkactions' => '1',
-		];
-
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
-			->andReturnTrue();
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->twice()
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_new_draft_permalink' )
-			->andReturn( $new_draft_link );
-
-		$this->instance
-			->expects( 'get_rewrite_republish_permalink' )
-			->andReturn( $rewrite_and_republish_link );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links_in );
-
-		$this->instance
-			->expects( 'get_original_post_edit_url' )
-			->andReturn( $original_edit_url );
-
-		Monkey\Functions\expect( '\get_option' )
-			->with( 'duplicate_post_show_original_meta_box' )
-			->andReturn( '0' );
-
-		$utils
-			->expects( 'get_original' )
-			->with( $post )
-			->andReturnNull();
-
-		$edit_js_object = [
-			'postId'                  => 123,
-			'newDraftLink'            => $new_draft_link,
-			'rewriteAndRepublishLink' => $rewrite_and_republish_link,
-			'showLinks'               => $show_links,
-			'showLinksIn'             => $show_links_in,
-			'rewriting'               => $rewriting,
-			'originalEditURL'         => $original_edit_url,
-			'showOriginalMetaBox'     => false,
-			'originalItem'            => null,
-		];
-
-		$this->asset_manager
-			->expects( 'enqueue_styles' );
-
-		$this->asset_manager
-			->expects( 'enqueue_edit_script' )
-			->with( $edit_js_object );
-
-		$this->instance
-			->expects( 'get_check_permalink' )
-			->andReturn( $check_link );
-
-		$string_js_object = [
-			'checkLink' => $check_link,
-		];
-
-		$this->asset_manager
-			->expects( 'enqueue_strings_script' )
-			->with( $string_js_object );
-
-		$this->instance->enqueue_block_editor_scripts();
-	}
-
-	/**
-	 * Tests that the original item data falls back to an empty edit URL when the
-	 * current user cannot edit the original post.
-	 *
-	 * `get_edit_post_link()` returns null when the user lacks `edit_post` on the
-	 * original; passing that null to `esc_url_raw()` triggers a deprecation on PHP 8.1+.
+	 * Tests which data the scripts of the block editor receive for each state of the current post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::generate_js_object
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_changes_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
+	 *
+	 * @dataProvider provide_post_states
+	 *
+	 * @param array<string, bool|string|int>                            $changes          What is different from a post that is no copy and has no copy.
+	 * @param array<string, int|string|bool|array<string, string>|null> $expected         What is different in the data for the edit script.
+	 * @param array<string, string>|null                                $expected_strings The data for the strings script, null when it is not loaded.
 	 *
 	 * @return void
 	 */
-	public function test_enqueue_block_editor_scripts_when_original_cannot_be_edited() {
-		$utils                      = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$post                       = Mockery::mock( WP_Post::class );
-		$post->ID                   = 123;
-		$original                   = Mockery::mock( WP_Post::class );
-		$original->ID               = 456;
-		$new_draft_link             = 'http://fakeu.rl/new_draft';
-		$rewrite_and_republish_link = 'http://fakeu.rl/rewrite_and_republish';
-		$original_edit_url          = 'http://fakeu.rl/original';
-		$check_link                 = 'http://fakeu.rl/check';
+	public function test_enqueue_block_editor_scripts( $changes, $expected, $expected_strings ) {
+		$this->stub_current_post( $changes );
 
-		$show_links = [
-			'new_draft'         => '1',
-			'clone'             => '1',
-			'rewrite_republish' => '1',
+		$this->asset_manager
+			->expects( 'enqueue_styles' )
+			->once();
+
+		$this->asset_manager
+			->expects( 'enqueue_edit_script' )
+			->once()
+			->andReturnUsing(
+				function ( $edit_js_object ) use ( $expected ) {
+					$this->assertSame( \array_merge( self::JS_OBJECT, $expected ), $edit_js_object );
+				},
+			);
+
+		if ( $expected_strings === null ) {
+			$this->asset_manager
+				->expects( 'enqueue_strings_script' )
+				->never();
+		}
+		else {
+			$this->asset_manager
+				->expects( 'enqueue_strings_script' )
+				->once()
+				->with( $expected_strings );
+		}
+
+		$this->instance->enqueue_block_editor_scripts();
+	}
+
+	/**
+	 * Provides states of the current post, with the data that the scripts receive.
+	 *
+	 * @return array<string, array<string, array<string, int|string|bool|array<string, string>|null>|null>>
+	 */
+	public static function provide_post_states() {
+		$original_item     = [
+			'editUrl' => 'http://fakeu.rl/original-edit',
+			'viewUrl' => 'http://fakeu.rl/original-view',
+			'title'   => 'Tom & Jerry',
+			'canEdit' => true,
 		];
+		$original_edit_url = 'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678';
+		$check_link        = [ 'checkLink' => 'http://fakeu.rl/check' ];
 
-		$show_links_in = [
-			'row'         => '1',
-			'adminbar'    => '1',
-			'submitbox'   => '1',
-			'bulkactions' => '1',
-		];
-
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
-			->andReturnTrue();
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->twice()
-			->andReturnTrue();
-
-		$this->instance
-			->expects( 'get_new_draft_permalink' )
-			->andReturn( $new_draft_link );
-
-		$this->instance
-			->expects( 'get_rewrite_republish_permalink' )
-			->andReturn( $rewrite_and_republish_link );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links );
-
-		$utils
-			->expects( 'get_option' )
-			->andReturn( $show_links_in );
-
-		$this->instance
-			->expects( 'get_original_post_edit_url' )
-			->andReturn( $original_edit_url );
-
-		Monkey\Functions\expect( '\get_option' )
-			->with( 'duplicate_post_show_original_meta_box' )
-			->andReturn( '0' );
-
-		$utils
-			->expects( 'get_original' )
-			->with( $post )
-			->andReturn( $original );
-
-		// The user cannot edit the original, so get_edit_post_link returns null.
-		Monkey\Functions\expect( '\get_edit_post_link' )
-			->with( $original->ID, 'raw' )
-			->andReturnNull();
-		Monkey\Functions\expect( '\get_permalink' )
-			->with( $original->ID )
-			->andReturn( 'http://fakeu.rl/original-view' );
-		Monkey\Functions\expect( '\_draft_or_post_title' )
-			->with( $original )
-			->andReturn( 'Original Title' );
-		Monkey\Functions\expect( '\current_user_can' )
-			->with( 'edit_post', $original->ID )
-			->andReturnFalse();
-		Monkey\Functions\when( '\esc_url_raw' )->returnArg();
-
-		$edit_js_object = [
-			'postId'                  => 123,
-			'newDraftLink'            => $new_draft_link,
-			'rewriteAndRepublishLink' => $rewrite_and_republish_link,
-			'showLinks'               => $show_links,
-			'showLinksIn'             => $show_links_in,
-			'rewriting'               => 1,
-			'originalEditURL'         => $original_edit_url,
-			'showOriginalMetaBox'     => false,
-			'originalItem'            => [
-				'editUrl' => '',
-				'viewUrl' => 'http://fakeu.rl/original-view',
-				'title'   => 'Original Title',
-				'canEdit' => false,
+		return [
+			'a post' => [
+				'changes'          => [],
+				'expected'         => [],
+				'expected_strings' => null,
+			],
+			'the screen for a new post' => [
+				'changes'          => [
+					'is_edit_post' => false,
+					'is_new_post'  => true,
+				],
+				'expected'         => [],
+				'expected_strings' => null,
+			],
+			'a post without links' => [
+				'changes'          => [ 'show_links' => false ],
+				'expected'         => [
+					'newDraftLink'            => '',
+					'rewriteAndRepublishLink' => '',
+				],
+				'expected_strings' => null,
+			],
+			'a post that has a Rewrite & Republish copy' => [
+				'changes'          => [ 'has_copy' => true ],
+				'expected'         => [ 'rewriteAndRepublishLink' => '' ],
+				'expected_strings' => null,
+			],
+			'a copy that is not for Rewrite & Republish' => [
+				'changes'          => [ 'original_id' => '64' ],
+				'expected'         => [ 'originalItem' => $original_item ],
+				'expected_strings' => null,
+			],
+			'the setting for the metabox with the original is on' => [
+				'changes'          => [ 'show_original_meta_box' => '1' ],
+				'expected'         => [ 'showOriginalMetaBox' => true ],
+				'expected_strings' => null,
+			],
+			'a Rewrite & Republish copy' => [
+				'changes'          => [
+					'is_copy'     => true,
+					'show_links'  => false,
+					'original_id' => '64',
+				],
+				'expected'         => [
+					'newDraftLink'            => '',
+					'rewriteAndRepublishLink' => '',
+					'rewriting'               => 1,
+					'originalEditURL'         => $original_edit_url,
+					'originalItem'            => $original_item,
+				],
+				'expected_strings' => $check_link,
+			],
+			'a Rewrite & Republish copy for which the links are displayed' => [
+				'changes'          => [
+					'is_copy'     => true,
+					'original_id' => '64',
+				],
+				'expected'         => [
+					'rewriteAndRepublishLink' => '',
+					'rewriting'               => 1,
+					'originalEditURL'         => $original_edit_url,
+					'originalItem'            => $original_item,
+				],
+				'expected_strings' => $check_link,
+			],
+			'a Rewrite & Republish copy without a stored original' => [
+				'changes'          => [
+					'is_copy'    => true,
+					'show_links' => false,
+				],
+				'expected'         => [
+					'newDraftLink'            => '',
+					'rewriteAndRepublishLink' => '',
+					'rewriting'               => 1,
+				],
+				'expected_strings' => $check_link,
+			],
+			'a Rewrite & Republish copy of an original that the user cannot edit' => [
+				'changes'          => [
+					'is_copy'           => true,
+					'show_links'        => false,
+					'original_id'       => '64',
+					'can_edit_original' => false,
+				],
+				'expected'         => [
+					'newDraftLink'            => '',
+					'rewriteAndRepublishLink' => '',
+					'rewriting'               => 1,
+					'originalEditURL'         => $original_edit_url,
+					'originalItem'            => [
+						'editUrl' => '',
+						'viewUrl' => 'http://fakeu.rl/original-view',
+						'title'   => 'Tom & Jerry',
+						'canEdit' => false,
+					],
+				],
+				'expected_strings' => $check_link,
 			],
 		];
-
-		$this->asset_manager
-			->expects( 'enqueue_styles' );
-
-		$this->asset_manager
-			->expects( 'enqueue_edit_script' )
-			->with( $edit_js_object );
-
-		$this->instance
-			->expects( 'get_check_permalink' )
-			->andReturn( $check_link );
-
-		$this->asset_manager
-			->expects( 'enqueue_strings_script' )
-			->with( [ 'checkLink' => $check_link ] );
-
-		$this->instance->enqueue_block_editor_scripts();
 	}
 
 	/**
-	 * Tests the enqueueing of the scripts when no post is displayed.
+	 * Tests that no script and no style is loaded without a post, and outside the two screens of the editor.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
 	 *
+	 * @dataProvider provide_requests_without_scripts
+	 *
+	 * @param array<string, bool> $changes What is different from the edit screen of a post.
+	 *
 	 * @return void
 	 */
-	public function test_enqueue_block_editor_scripts_no_post() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
-			->andReturnTrue();
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturnNull();
+	public function test_enqueue_block_editor_scripts_loads_nothing( $changes ) {
+		$this->stub_current_post( $changes );
 
 		$this->asset_manager
 			->expects( 'enqueue_styles' )
@@ -628,425 +592,67 @@ final class Block_Editor_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the enqueueing of the scripts when no post is displayed.
+	 * Provides requests on which the block editor scripts are not loaded.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_block_editor_scripts
+	 * @return array<string, array<array<string, bool>>>
+	 */
+	public static function provide_requests_without_scripts() {
+		return [
+			'no post' => [ [ 'has_post' => false ] ],
+			'neither the edit screen nor the new post screen' => [ [ 'is_edit_post' => false ] ],
+		];
+	}
+
+	/**
+	 * Tests which data the Elementor script receives.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_elementor_script
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::generate_js_object
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_changes_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
 	 *
 	 * @return void
 	 */
-	public function test_enqueue_block_editor_scripts_not_editor() {
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'is_new_post_screen' )
-			->andReturnFalse();
+	public function test_enqueue_elementor_script() {
+		$this->stub_current_post(
+			[
+				'is_copy'     => true,
+				'show_links'  => false,
+				'original_id' => '64',
+			],
+		);
 
 		$this->asset_manager
-			->expects( 'enqueue_styles' )
-			->never();
-
-		$this->asset_manager
-			->expects( 'enqueue_edit_script' )
-			->never();
-
-		$this->asset_manager
-			->expects( 'enqueue_strings_script' )
-			->never();
-
-		$this->instance->enqueue_block_editor_scripts();
-	}
-
-	/**
-	 * Tests the get_new_draft_permalink function when a link is returned.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_new_draft_permalink_successful() {
-		$post = Mockery::mock( WP_Post::class );
-		$url  = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&post=201&_wpnonce=94038b7dee';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->link_builder
-			->expects( 'build_new_draft_link' )
-			->with( $post )
-			->andReturn( $url );
-
-		$this->assertSame( $url, $this->instance->get_new_draft_permalink() );
-	}
-
-	/**
-	 * Tests the get_new_draft_permalink function when a link should not be
-	 * displayed.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_new_draft_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_new_draft_permalink_unsuccessful() {
-		$post = Mockery::mock( WP_Post::class );
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->link_builder
-			->expects( 'build_new_draft_link' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( '', $this->instance->get_new_draft_permalink() );
-	}
-
-	/**
-	 * Tests the get_rewrite_republish_permalink function when a link is
-	 * returned.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_rewrite_republish_permalink_successful() {
-		$post = Mockery::mock( WP_Post::class );
-		$url  = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&post=201&_wpnonce=5e7abf68c9';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->link_builder
-			->expects( 'build_rewrite_and_republish_link' )
-			->with( $post )
-			->andReturn( $url );
-
-		$this->assertSame( $url, $this->instance->get_rewrite_republish_permalink() );
-	}
-
-	/**
-	 * Tests the get_rewrite_republish_permalink function when the post is a Rewrite & Republish copy.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_rewrite_republish_permalink_unsuccessful_is_rewrite_and_republish() {
-		$post = Mockery::mock( WP_Post::class );
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
-			->with( $post )
-			->never();
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->never();
-
-		$this->link_builder
-			->expects( 'build_rewrite_and_republish_link' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( '', $this->instance->get_rewrite_republish_permalink() );
-		$this->assertTrue( Monkey\Filters\applied( 'duplicate_post_show_link' ) === 0 );
-	}
-
-	/**
-	 * Tests the get_rewrite_republish_permalink function when the post has a Rewrite & Republish copy.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_rewrite_republish_permalink_unsuccessful_has_a_rewrite_and_republish() {
-		$post = Mockery::mock( WP_Post::class );
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->never();
-
-		$this->link_builder
-			->expects( 'build_rewrite_and_republish_link' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( '', $this->instance->get_rewrite_republish_permalink() );
-	}
-
-	/**
-	 * Tests the get_rewrite_republish_permalink function when the links should not be displayed.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_republish_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_rewrite_republish_permalink_unsuccessful_links_should_not_be_displayed() {
-		$post              = Mockery::mock( WP_Post::class );
-		$post->post_status = 'publish';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'has_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->link_builder
-			->expects( 'build_rewrite_and_republish_link' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( '', $this->instance->get_rewrite_republish_permalink() );
-	}
-
-	/**
-	 * Tests the get_check_permalink function when a link is returned.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_check_permalink_successful() {
-		$post = Mockery::mock( WP_Post::class );
-		$url  = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_check_changes&post=201&_wpnonce=5e7abf68c9';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$this->link_builder
-			->expects( 'build_check_link' )
-			->with( $post )
-			->andReturn( $url );
-
-		$this->assertSame( $url, $this->instance->get_check_permalink() );
-	}
-
-	/**
-	 * Tests the get_check_permalink function when the post is not intended for
-	 * Rewrite & Republish.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_check_permalink
-	 *
-	 * @return void
-	 */
-	public function test_get_check_permalink_not_rewrite_and_republish() {
-		$post = Mockery::mock( WP_Post::class );
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->link_builder
-			->expects( 'build_check_link' )
-			->with( $post )
-			->never();
-
-		$this->assertSame( '', $this->instance->get_check_permalink() );
-	}
-
-	/**
-	 * Tests the successful get_original_post_edit_url.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_get_original_post_edit_url_successful() {
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$post        = Mockery::mock( WP_Post::class );
-		$post->ID    = 128;
-		$original_id = 64;
-		$nonce       = '12345678';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$utils
-			->expects( 'get_original_post_id' )
-			->with( $post->ID )
-			->andReturn( $original_id );
-
-		Monkey\Functions\expect( '\admin_url' )
+			->expects( 'enqueue_elementor_script' )
+			->once()
 			->andReturnUsing(
-				static function ( $query_string ) {
-					return 'http://basic.wordpress.test/wp-admin/' . $query_string;
+				function ( $edit_js_object ) {
+					$this->assertSame( 123, $edit_js_object['postId'] );
+					$this->assertSame( 1, $edit_js_object['rewriting'] );
+					$this->assertSame( 'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678', $edit_js_object['originalEditURL'] );
 				},
 			);
 
-		Monkey\Functions\expect( '\wp_create_nonce' )
-			->with( 'dp-republish' )
-			->andReturn( $nonce );
-
-		Monkey\Functions\expect( '\add_query_arg' )
-			->andReturnUsing(
-				static function ( $arguments, $query_string ) {
-					foreach ( $arguments as $key => $value ) {
-						$query_string .= '&' . $key . '=' . $value;
-					}
-
-					return $query_string;
-				},
-			);
-
-		$this->assertSame(
-			'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=128&dpnonce=12345678',
-			$this->instance->get_original_post_edit_url(),
-		);
+		$this->instance->enqueue_elementor_script();
 	}
 
 	/**
-	 * Tests the unsuccessful get_original_post_edit_url when the post is not a Rewrite & Republish copy.
+	 * Tests that the Elementor script is not loaded without a post.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_elementor_script
 	 *
 	 * @return void
 	 */
-	public function test_get_original_post_edit_url_not_rewrite_and_republish() {
-		$post     = Mockery::mock( WP_Post::class );
-		$post->ID = 128;
+	public function test_enqueue_elementor_script_without_a_post() {
+		$this->stub_current_post( [ 'has_post' => false ] );
 
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
+		$this->asset_manager
+			->expects( 'enqueue_elementor_script' )
+			->never();
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnFalse();
-
-		$this->assertSame(
-			'',
-			$this->instance->get_original_post_edit_url(),
-		);
-	}
-
-	/**
-	 * Tests the get_original_post_edit_url when there is no post.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
-	 *
-	 * @return void
-	 */
-	public function test_get_original_post_edit_url_no_post() {
-		Monkey\Functions\expect( '\get_post' )
-			->andReturnNull();
-
-		$this->assertSame(
-			'',
-			$this->instance->get_original_post_edit_url(),
-		);
-	}
-
-	/**
-	 * Tests the get_original_post_edit_url function when there is no original.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_get_original_post_edit_url_no_original() {
-		$utils       = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-		$post        = Mockery::mock( WP_Post::class );
-		$post->ID    = 128;
-		$original_id = '';
-
-		Monkey\Functions\expect( '\get_post' )
-			->andReturn( $post );
-
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnTrue();
-
-		$utils
-			->expects( 'get_original_post_id' )
-			->with( $post->ID )
-			->andReturn( $original_id );
-
-		$this->assertSame(
-			'',
-			$this->instance->get_original_post_edit_url(),
-		);
+		$this->instance->enqueue_elementor_script();
 	}
 
 	/**
@@ -1062,8 +668,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1090,8 +696,8 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\expect( '\get_post' )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->expects( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnFalse();

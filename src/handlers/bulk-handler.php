@@ -2,14 +2,18 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Duplicate Post handler class for duplication bulk actions.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Bulk_Handler {
 
@@ -21,21 +25,39 @@ class Bulk_Handler {
 	protected $post_duplicator;
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	protected $copy_links;
+
+	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Post_Duplicator    $post_duplicator    The Post_Duplicator object.
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
+	 * @param Post_Types       $post_types       The post types that the plugin works on.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Permissions_Helper $permissions_helper ) {
-		$this->post_duplicator    = $post_duplicator;
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Post_Duplicator $post_duplicator, Post_Types $post_types, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
+		$this->post_duplicator  = $post_duplicator;
+		$this->post_types       = $post_types;
+		$this->copy_links       = $copy_links;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -53,7 +75,7 @@ class Bulk_Handler {
 	 * @return void
 	 */
 	public function add_bulk_handlers() {
-		$duplicate_post_types_enabled = $this->permissions_helper->get_enabled_post_types();
+		$duplicate_post_types_enabled = $this->post_types->get_enabled();
 
 		foreach ( $duplicate_post_types_enabled as $duplicate_post_type_enabled ) {
 			\add_filter( "handle_bulk_actions-edit-{$duplicate_post_type_enabled}", [ $this, 'bulk_action_handler' ], 10, 3 );
@@ -70,20 +92,20 @@ class Bulk_Handler {
 	 * @return string The URL to redirect to.
 	 */
 	public function bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
-		$redirect_to = $this->clone_bulk_action_handler( $redirect_to, $doaction, $post_ids );
-		return $this->rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids );
+		$redirect_to = $this->handle_bulk_clone( $redirect_to, $doaction, $post_ids );
+		return $this->handle_bulk_rewrite( $redirect_to, $doaction, $post_ids );
 	}
 
 	/**
 	 * Handles the bulk action for the Rewrite & Republish feature.
 	 *
-	 * @param string $redirect_to The URL to redirect to.
-	 * @param string $doaction    The action that has been called.
-	 * @param array  $post_ids    The array of marked post IDs.
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
 	 *
 	 * @return string The URL to redirect to.
 	 */
-	public function rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+	private function handle_bulk_rewrite( $redirect_to, $doaction, $post_ids ) {
 		if ( $doaction !== 'duplicate_post_bulk_rewrite_republish' ) {
 			return $redirect_to;
 		}
@@ -93,10 +115,10 @@ class Bulk_Handler {
 		if ( \is_array( $post_ids ) ) {
 			foreach ( $post_ids as $post_id ) {
 				$post = \get_post( $post_id );
-				if ( empty( $post ) || ! $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post ) ) {
+				if ( empty( $post ) || ! $this->copy_links->can_be_rewritten( $post ) ) {
 					continue;
 				}
-				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
+				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
 					++$skipped;
 					continue;
 				}
@@ -116,13 +138,13 @@ class Bulk_Handler {
 	/**
 	 * Handles the bulk action for the Clone feature.
 	 *
-	 * @param string $redirect_to The URL to redirect to.
-	 * @param string $doaction    The action that has been called.
-	 * @param array  $post_ids    The array of marked post IDs.
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
 	 *
 	 * @return string The URL to redirect to.
 	 */
-	public function clone_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+	private function handle_bulk_clone( $redirect_to, $doaction, $post_ids ) {
 		if ( $doaction !== 'duplicate_post_bulk_clone' ) {
 			return $redirect_to;
 		}
@@ -132,20 +154,23 @@ class Bulk_Handler {
 		if ( \is_array( $post_ids ) ) {
 			foreach ( $post_ids as $post_id ) {
 				$post = \get_post( $post_id );
-				if ( empty( $post ) || $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+				if ( empty( $post ) || $this->copy_links->is_rewrite_copy( $post ) ) {
 					continue;
 				}
-				if ( (int) \get_option( 'duplicate_post_copychildren' ) === 1
-					&& \is_post_type_hierarchical( $post->post_type )
-					&& Utils::has_ancestors_marked( $post, $post_ids )
-				) {
-					continue;
-				}
-				if ( ! \current_user_can( 'edit_post', $post_id ) ) {
+				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
 					++$skipped;
 					continue;
 				}
-				if ( ! \is_wp_error( \duplicate_post_create_duplicate( $post ) ) ) {
+				if ( \is_post_type_hierarchical( $post->post_type ) && $this->is_copied_by_an_ancestor( $post, $post_ids ) ) {
+					continue;
+				}
+				$new_id = $this->post_duplicator->create_duplicate_from_settings( $post );
+
+				if ( $this->post_duplicator->is_refusal( $new_id ) ) {
+					\wp_die( \esc_html( $new_id->get_error_message() ) );
+				}
+
+				if ( ! \is_wp_error( $new_id ) ) {
 					++$counter;
 				}
 			}
@@ -155,5 +180,70 @@ class Bulk_Handler {
 			$redirect_to = \add_query_arg( 'bulk_cloned_skipped', $skipped, $redirect_to );
 		}
 		return $redirect_to;
+	}
+
+	/**
+	 * Tells whether a selected ancestor of a post copies the post along as one of its descendants.
+	 *
+	 * @param WP_Post    $post     The post.
+	 * @param array<int> $post_ids The IDs of the selected posts.
+	 *
+	 * @return bool Whether a selected ancestor copies the post along.
+	 */
+	private function is_copied_by_an_ancestor( WP_Post $post, array $post_ids ) {
+		$ancestor_id = \wp_get_post_parent_id( $post->ID );
+		while ( $ancestor_id ) {
+			$ancestor = \get_post( $ancestor_id );
+			if ( ! $ancestor instanceof WP_Post
+				|| ! $this->copy_permissions->can_user_copy_post( $ancestor )
+				|| ! $this->post_duplicator->get_copy_options( $ancestor )['copy_children']
+			) {
+				return false;
+			}
+			if ( \in_array( $ancestor_id, $post_ids, true ) ) {
+				return true;
+			}
+			$ancestor_id = \wp_get_post_parent_id( $ancestor_id );
+		}
+
+		return false;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Handles the bulk action for the Rewrite & Republish feature.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function rewrite_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->handle_bulk_rewrite( $redirect_to, $doaction, $post_ids );
+	}
+
+	/**
+	 * Handles the bulk action for the Clone feature.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string     $redirect_to The URL to redirect to.
+	 * @param string     $doaction    The action that has been called.
+	 * @param array<int> $post_ids    The array of marked post IDs.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function clone_bulk_action_handler( $redirect_to, $doaction, $post_ids ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->handle_bulk_clone( $redirect_to, $doaction, $post_ids );
 	}
 }

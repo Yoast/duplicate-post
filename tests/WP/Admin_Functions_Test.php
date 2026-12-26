@@ -63,15 +63,6 @@ final class Admin_Functions_Test extends TestCase {
 		if ( ! \function_exists( 'duplicate_post_create_duplicate' ) ) {
 			require_once \DUPLICATE_POST_PATH . 'admin-functions.php';
 		}
-
-		// Register the hooks that are normally registered in admin_init.
-		// These are always needed for duplication to work properly.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
-		}
 	}
 
 	/**
@@ -490,15 +481,13 @@ final class Admin_Functions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that editor cannot copy author without edit_others_posts capability.
+	 * Tests that a logged-in user gets no copy of a post that the user cannot edit.
 	 *
 	 * @covers ::duplicate_post_create_duplicate
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_editor_cannot_copy_author_of_others_posts() {
-		\update_option( 'duplicate_post_copyauthor', '1' );
-
+	public function test_create_duplicate_is_refused_for_a_post_that_the_user_cannot_edit() {
 		// Create a contributor user (no edit_others_posts capability).
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
 		\wp_set_current_user( $contributor_id );
@@ -507,12 +496,10 @@ final class Admin_Functions_Test extends TestCase {
 		$other_author_id = $this->factory->user->create( [ 'role' => 'editor' ] );
 		$original        = $this->create_original_post( [ 'post_author' => $other_author_id ] );
 
-		$new_id     = \duplicate_post_create_duplicate( $original );
-		$duplicated = \get_post( $new_id );
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'You aren&#039;t allowed to duplicate this post' );
 
-		$this->assertIsInt( $new_id );
-		// Should use current user (contributor), not original author.
-		$this->assertSame( $contributor_id, (int) $duplicated->post_author );
+		\duplicate_post_create_duplicate( $original );
 	}
 
 	/**
@@ -525,8 +512,9 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_contributor_cannot_publish() {
 		\update_option( 'duplicate_post_copystatus', '1' );
 
-		// Create a contributor user (no publish_posts capability).
+		// Create a contributor user (no publish_posts capability) who can edit their own published posts.
 		$contributor_id = $this->factory->user->create( [ 'role' => 'contributor' ] );
+		\get_userdata( $contributor_id )->add_cap( 'edit_published_posts' );
 		\wp_set_current_user( $contributor_id );
 
 		$original   = $this->create_original_post( [ 'post_status' => 'publish' ] );
@@ -783,10 +771,6 @@ final class Admin_Functions_Test extends TestCase {
 		\update_option( 'duplicate_post_copychildren', '1' );
 		\update_option( 'duplicate_post_types_enabled', [ 'post', 'page' ] );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
-
 		$parent = $this->factory->post->create_and_get(
 			[
 				'post_type'   => 'page',
@@ -805,9 +789,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_parent_id = \duplicate_post_create_duplicate( $parent );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20 );
 
 		// Get children of the new parent.
 		$new_children = \get_children(
@@ -873,10 +854,6 @@ final class Admin_Functions_Test extends TestCase {
 	public function test_create_duplicate_copies_comments_when_enabled() {
 		\update_option( 'duplicate_post_copycomments', '1' );
 
-		// The hook is registered in admin_init based on the option value at that time.
-		// Since we changed the option after admin_init, we need to add the hook manually.
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
-
 		$original = $this->create_original_post();
 
 		$this->factory->comment->create(
@@ -887,9 +864,6 @@ final class Admin_Functions_Test extends TestCase {
 		);
 
 		$new_id = \duplicate_post_create_duplicate( $original );
-
-		// Remove the hook to avoid affecting other tests.
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40 );
 
 		$new_comments = \get_comments( [ 'post_id' => $new_id ] );
 
@@ -1264,75 +1238,49 @@ final class Admin_Functions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that duplicate_post_dismiss_notice() dismisses the notice for an authorized user with a valid nonce.
+	 * Tests that the slash functions add slashes to texts and leave every other kind of value as it is.
 	 *
-	 * @covers ::duplicate_post_dismiss_notice
-	 *
-	 * @return void
-	 */
-	public function test_dismiss_notice_succeeds_with_valid_nonce_and_capability() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
-
-		// The set_up() already logs in an administrator (has manage_options).
-		$_REQUEST['nonce'] = \wp_create_nonce( 'duplicate_post_dismiss_notice' );
-
-		$result = \duplicate_post_dismiss_notice();
-
-		$this->assertTrue( $result );
-		$this->assertSame( 0, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
-	}
-
-	/**
-	 * Tests that duplicate_post_dismiss_notice() does nothing for a user without the manage_options capability.
-	 *
-	 * @covers ::duplicate_post_dismiss_notice
+	 * @covers ::duplicate_post_addslashes_to_strings_only
+	 * @covers ::duplicate_post_addslashes_deep
+	 * @covers ::duplicate_post_wp_slash
 	 *
 	 * @return void
 	 */
-	public function test_dismiss_notice_fails_without_capability() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
+	public function test_slash_functions_only_change_texts() {
+		$this->assertSame( 'a \\\' quote and a \\\\ sign', \duplicate_post_addslashes_to_strings_only( 'a \' quote and a \\ sign' ) );
+		$this->assertSame( 7, \duplicate_post_addslashes_to_strings_only( 7 ) );
+		$this->assertNull( \duplicate_post_addslashes_to_strings_only( null ) );
 
-		// Switch to a subscriber, who does not have manage_options.
-		$subscriber_id = $this->factory->user->create( [ 'role' => 'subscriber' ] );
-		\wp_set_current_user( $subscriber_id );
+		$expected_array = [
+			'text'   => 'a \\"quote\\"',
+			'number' => 7,
+			'float'  => 1.5,
+			'yes'    => true,
+			'empty'  => null,
+			'list'   => [ 'it\\\'s', 0, false ],
+		];
 
-		// Even with a valid nonce the capability check must block the action.
-		$_REQUEST['nonce'] = \wp_create_nonce( 'duplicate_post_dismiss_notice' );
+		foreach ( [ 'duplicate_post_addslashes_deep', 'duplicate_post_wp_slash' ] as $function ) {
+			$value = [
+				'text'   => 'a "quote"',
+				'number' => 7,
+				'float'  => 1.5,
+				'yes'    => true,
+				'empty'  => null,
+				'list'   => [ 'it\'s', 0, false ],
+				'object' => (object) [
+					'text'   => 'back\\slash',
+					'number' => 3,
+				],
+			];
 
-		$result = \duplicate_post_dismiss_notice();
+			$result = $function( $value );
+			$object = $result['object'];
+			unset( $result['object'] );
 
-		$this->assertFalse( $result );
-		$this->assertSame( 1, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
-	}
-
-	/**
-	 * Tests that duplicate_post_dismiss_notice() does nothing when the nonce is missing or invalid.
-	 *
-	 * @covers ::duplicate_post_dismiss_notice
-	 *
-	 * @return void
-	 */
-	public function test_dismiss_notice_fails_with_invalid_nonce() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
-
-		// The set_up() already logs in an administrator (has manage_options).
-		$_REQUEST['nonce'] = 'invalid-nonce';
-
-		$result = \duplicate_post_dismiss_notice();
-
-		$this->assertFalse( $result );
-		$this->assertSame( 1, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
+			$this->assertSame( $expected_array, $result, $function );
+			$this->assertSame( 'back\\\\slash', $object->text, $function );
+			$this->assertSame( 3, $object->number, $function );
+		}
 	}
 }

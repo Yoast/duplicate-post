@@ -3,11 +3,13 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post class to manage the classic editor UI.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Classic_Editor {
 
@@ -19,11 +21,18 @@ class Classic_Editor {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
+
+	/**
+	 * The edit screen of a post.
+	 *
+	 * @var Edit_Screen
+	 */
+	protected $edit_screen;
 
 	/**
 	 * Holds the asset manager.
@@ -33,16 +42,27 @@ class Classic_Editor {
 	protected $asset_manager;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Link_Builder       $link_builder       The link builder.
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
+	 * @param Link_Builder   $link_builder   The link builder.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Link_Builder $link_builder, Permissions_Helper $permissions_helper, Asset_Manager $asset_manager ) {
-		$this->link_builder       = $link_builder;
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
+	public function __construct( Link_Builder $link_builder, Copy_Links $copy_links, Edit_Screen $edit_screen, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->link_builder   = $link_builder;
+		$this->copy_links     = $copy_links;
+		$this->edit_screen    = $edit_screen;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -53,12 +73,12 @@ class Classic_Editor {
 	public function register_hooks() {
 		\add_action( 'post_submitbox_misc_actions', [ $this, 'add_check_changes_link' ], 90 );
 
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1 ) {
 				\add_action( 'post_submitbox_start', [ $this, 'add_new_draft_post_button' ] );
 			}
 
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1 ) {
 				\add_action( 'post_submitbox_start', [ $this, 'add_rewrite_and_republish_post_button' ] );
 			}
 		}
@@ -67,9 +87,9 @@ class Classic_Editor {
 		\add_filter( 'post_updated_messages', [ $this, 'change_scheduled_notice_classic_editor' ] );
 
 		\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_classic_editor_scripts' ] );
-		if ( (int) Utils::get_option( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
-			if ( (int) Utils::get_option( 'duplicate_post_show_link', 'new_draft' ) === 1
-				|| (int) Utils::get_option( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link_in', 'submitbox' ) === 1 ) {
+			if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'new_draft' ) === 1
+				|| (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'rewrite_republish' ) === 1
 			) {
 				\add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_classic_editor_styles' ] );
 			}
@@ -96,11 +116,11 @@ class Classic_Editor {
 	 * @return void
 	 */
 	public function enqueue_classic_editor_scripts() {
-		if ( $this->permissions_helper->is_classic_editor() && isset( $_GET['post'] ) ) {
+		if ( $this->edit_screen->is_classic_editor() && isset( $_GET['post'] ) ) {
 			$id   = \intval( \wp_unslash( $_GET['post'] ) );
 			$post = \get_post( $id );
 
-			if ( $post !== null && $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+			if ( $post !== null && $this->copy_links->is_rewrite_copy( $post ) ) {
 				$this->asset_manager->enqueue_strings_script();
 			}
 		}
@@ -112,12 +132,12 @@ class Classic_Editor {
 	 * @return void
 	 */
 	public function enqueue_classic_editor_styles() {
-		if ( $this->permissions_helper->is_classic_editor()
+		if ( $this->edit_screen->is_classic_editor()
 			&& isset( $_GET['post'] ) ) {
 			$id   = \intval( \wp_unslash( $_GET['post'] ) );
 			$post = \get_post( $id );
 
-			if ( $post !== null && $this->permissions_helper->should_links_be_displayed( $post ) ) {
+			if ( $post !== null && $this->link_builder->should_links_be_displayed( $post ) ) {
 				$this->asset_manager->enqueue_styles();
 			}
 		}
@@ -138,7 +158,7 @@ class Classic_Editor {
 			}
 		}
 
-		if ( $post instanceof WP_Post && $this->permissions_helper->should_links_be_displayed( $post ) ) {
+		if ( $post instanceof WP_Post && $this->link_builder->should_links_be_displayed( $post ) ) {
 			?>
 			<div id="duplicate-action">
 				<a class="submitduplicate duplication"
@@ -166,8 +186,8 @@ class Classic_Editor {
 
 		if (
 			$post instanceof WP_Post
-			&& $this->permissions_helper->should_rewrite_and_republish_be_allowed( $post )
-			&& $this->permissions_helper->should_links_be_displayed( $post )
+			&& $this->copy_links->can_be_rewritten( $post )
+			&& $this->link_builder->should_links_be_displayed( $post )
 		) {
 			?>
 			<div id="rewrite-republish-action">
@@ -193,7 +213,7 @@ class Classic_Editor {
 			}
 		}
 
-		if ( $post instanceof WP_Post && $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $post instanceof WP_Post && $this->copy_links->is_rewrite_copy( $post ) ) {
 			?>
 				<div id="check-changes-action" class="misc-pub-section">
 					<?php \esc_html_e( 'Do you want to compare your changes with the original version before merging? Please save any changes first.', 'duplicate-post' ); ?>
@@ -221,11 +241,11 @@ class Classic_Editor {
 		}
 
 		if ( $text === 'Publish'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 				return \__( 'Republish', 'duplicate-post' );
 		}
 		elseif ( $text === 'Publish on: %s'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 			/* translators: %s: Date on which the post is to be republished. */
 			return \__( 'Republish on: %s', 'duplicate-post' );
 		}
@@ -249,7 +269,7 @@ class Classic_Editor {
 		}
 
 		if ( $text === 'Schedule'
-			&& $this->should_change_rewrite_republish_copy( \get_post() ) ) {
+			&& $this->is_editing_rewrite_copy( \get_post() ) ) {
 			return \__( 'Schedule republish', 'duplicate-post' );
 		}
 
@@ -265,7 +285,7 @@ class Classic_Editor {
 	 */
 	public function change_scheduled_notice_classic_editor( $messages ) {
 		$post = \get_post();
-		if ( ! $this->should_change_rewrite_republish_copy( $post ) ) {
+		if ( ! $this->is_editing_rewrite_copy( $post ) ) {
 			return $messages;
 		}
 
@@ -309,7 +329,7 @@ class Classic_Editor {
 	 *
 	 * @return bool True if the Rewrite & Republish copies should be used.
 	 */
-	public function should_change_rewrite_republish_copy( $post ) {
+	private function is_editing_rewrite_copy( $post ) {
 		global $pagenow;
 		if ( ! \in_array( $pagenow, [ 'post.php', 'post-new.php' ], true ) ) {
 			return false;
@@ -319,7 +339,7 @@ class Classic_Editor {
 			return false;
 		}
 
-		return $this->permissions_helper->is_rewrite_and_republish_copy( $post );
+		return $this->copy_links->is_rewrite_copy( $post );
 	}
 
 	/**
@@ -331,7 +351,7 @@ class Classic_Editor {
 	 * @return void
 	 */
 	public function remove_slug_meta_box( $post_type, $post ) {
-		if ( $post instanceof WP_Post && $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $post instanceof WP_Post && $this->copy_links->is_rewrite_copy( $post ) ) {
 			\remove_meta_box( 'slugdiv', $post_type, 'normal' );
 		}
 	}
@@ -352,10 +372,28 @@ class Classic_Editor {
 			return $html;
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			return '';
 		}
 
 		return $html;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Determines if the Rewrite & Republish copies for the post should be used.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The current post object.
+	 *
+	 * @return bool True if the Rewrite & Republish copies should be used.
+	 */
+	public function should_change_rewrite_republish_copy( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_editing_rewrite_copy( $post );
 	}
 }

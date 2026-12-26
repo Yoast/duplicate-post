@@ -2,29 +2,41 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Duplicate Post handler class for save_post action.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Save_Post_Handler {
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
+
+	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options
+	 */
+	protected $plugin_options;
 
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The Permissions Helper object.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper ) {
-		$this->permissions_helper = $permissions_helper;
+	public function __construct( Copy_Links $copy_links, Plugin_Options $plugin_options ) {
+		$this->copy_links     = $copy_links;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -33,8 +45,8 @@ class Save_Post_Handler {
 	 * @return void
 	 */
 	public function register_hooks() {
-		if ( (int) \get_option( 'duplicate_post_show_original_meta_box' ) === 1
-			|| (int) \get_option( 'duplicate_post_show_original_column' ) === 1
+		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_meta_box' ) === 1
+			|| (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1
 		) {
 			\add_action( 'save_post', [ $this, 'delete_on_save_post' ] );
 		}
@@ -63,7 +75,7 @@ class Save_Post_Handler {
 			return;
 		}
 
-		if ( $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 
