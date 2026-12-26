@@ -1048,6 +1048,139 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that create_copy() makes a draft of a copy that would be published or scheduled without the password of its original.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::keep_copy_without_password_unpublished
+	 *
+	 * @dataProvider provide_copies_of_a_post_with_a_password
+	 *
+	 * @param array<string, string> $post_values    The status and the password of the original.
+	 * @param string                $setting        The value of the setting for the password.
+	 * @param array<string, bool>   $caller_options The options of the caller.
+	 * @param bool                  $can_publish    Whether the current user can publish.
+	 * @param array<string, string> $expected       The status and the password of the copy.
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_does_not_publish_a_copy_that_loses_its_password( $post_values, $setting, $caller_options, $can_publish, $expected ) {
+		$this->stub_wordpress_for_a_copy_from_settings(
+			[
+				'duplicate_post_copystatus'   => '1',
+				'duplicate_post_copypassword' => $setting,
+			],
+		);
+
+		Monkey\Functions\when( '\current_user_can' )->justReturn( $can_publish );
+
+		$received = null;
+		Monkey\Filters\expectApplied( 'duplicate_post_new_post' )
+			->once()
+			->andReturnUsing(
+				static function ( $new_post ) use ( &$received ) {
+					$received = $new_post;
+
+					return $new_post;
+				},
+			);
+
+		$this->assertSame( 999, $this->instance->create_copy( $this->mock_post( $post_values ), $caller_options ) );
+		$this->assertSame(
+			$expected,
+			[
+				'post_status'   => $received['post_status'],
+				'post_password' => $received['post_password'],
+			],
+		);
+	}
+
+	/**
+	 * Provides originals with and without a password, and the status and the password of the copy.
+	 *
+	 * @return array<string, array<int, array<string, string|bool>|string|bool>> The cases.
+	 */
+	public static function provide_copies_of_a_post_with_a_password() {
+		$published = [
+			'post_status'   => 'publish',
+			'post_password' => 'secret',
+		];
+
+		return [
+			'A published original, the password is not copied' => [
+				$published,
+				'0',
+				[],
+				true,
+				[
+					'post_status'   => 'draft',
+					'post_password' => '',
+				],
+			],
+			'A scheduled original, the password is not copied' => [
+				( [ 'post_status' => 'future' ] + $published ),
+				'0',
+				[],
+				true,
+				[
+					'post_status'   => 'draft',
+					'post_password' => '',
+				],
+			],
+			'A private original, the password is not copied' => [
+				( [ 'post_status' => 'private' ] + $published ),
+				'0',
+				[],
+				true,
+				[
+					'post_status'   => 'private',
+					'post_password' => '',
+				],
+			],
+			'A published original, the user cannot publish' => [
+				$published,
+				'0',
+				[],
+				false,
+				[
+					'post_status'   => 'pending',
+					'post_password' => '',
+				],
+			],
+			'A published original, the password is copied' => [
+				$published,
+				'1',
+				[],
+				true,
+				[
+					'post_status'   => 'publish',
+					'post_password' => 'secret',
+				],
+			],
+			'A published original, the caller leaves the password out' => [
+				$published,
+				'1',
+				[ 'copy_password' => false ],
+				true,
+				[
+					'post_status'   => 'draft',
+					'post_password' => '',
+				],
+			],
+			'A published original without a password' => [
+				( [ 'post_password' => '' ] + $published ),
+				'0',
+				[],
+				true,
+				[
+					'post_status'   => 'publish',
+					'post_password' => '',
+				],
+			],
+		];
+	}
+
+	/**
 	 * Tests which value an option gets when the settings, the caller and the filter name it,
 	 * and that the comments are copied or not accordingly.
 	 *

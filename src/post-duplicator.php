@@ -271,6 +271,8 @@ class Post_Duplicator {
 	 * The child posts are copied with the same options and the same status.
 	 * The featured image and the page template follow their own options when copy_meta is off,
 	 * and so does the post format when copy_taxonomies is off.
+	 * The author and the status of the copy follow the capabilities of the current user for the post type of the copy.
+	 * A copy that would be published or scheduled without the password of the original is a draft.
 	 * The copy is refused when Copy_Permissions::check_copy() refuses the post. Each child post is
 	 * checked on its own, and a child post that is refused is left out.
 	 *
@@ -355,6 +357,7 @@ class Post_Duplicator {
 	private function store_copy( WP_Post $post, $status, $parent_id, array $options ) {
 		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id, $options );
 		$new_post = $this->limit_new_post_to_post_type_capabilities( $new_post, $post, $status, $options );
+		$new_post = $this->keep_copy_without_password_unpublished( $new_post, $post );
 
 		/** This filter is documented in src/post-duplicator.php */
 		$new_post    = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
@@ -396,6 +399,24 @@ class Post_Duplicator {
 			if ( \in_array( $new_post['post_status'], [ 'publish', 'future', 'private' ], true ) && ! \current_user_can( $publish ) ) {
 				$new_post['post_status'] = 'pending';
 			}
+		}
+
+		return $new_post;
+	}
+
+	/**
+	 * Makes a new post a draft when it would be published or scheduled without the password of the original.
+	 *
+	 * @param array<string, int|string> $new_post The values for the new post.
+	 * @param WP_Post                   $post     The original post object.
+	 *
+	 * @return array<string, int|string> The values for the new post.
+	 */
+	private function keep_copy_without_password_unpublished( array $new_post, WP_Post $post ) {
+		if ( $post->post_password !== '' && $new_post['post_password'] === ''
+			&& \in_array( $new_post['post_status'], [ 'publish', 'future' ], true )
+		) {
+			$new_post['post_status'] = 'draft';
 		}
 
 		return $new_post;

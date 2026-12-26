@@ -488,6 +488,65 @@ abstract class Copy_Details_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests the status of the copy of a page under a page, when that page has a password and the copy does not get it.
+	 *
+	 * The bulk action does not publish a copy that lost the password of its original. The documented function does.
+	 *
+	 * @dataProvider provide_status_and_children_ticked
+	 *
+	 * @param array<string, mixed>  $request  The request: what is stored.
+	 * @param array<string, string> $expected The status of the copy of the page under the page, by the way in which the copy is made.
+	 *
+	 * @return void
+	 */
+	public function test_copied_child_that_loses_its_password_is_not_published( array $request, array $expected ) {
+		$parent = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		self::factory()->post->create(
+			[
+				'post_type'     => 'page',
+				'post_parent'   => $parent->ID,
+				'post_password' => 'secret',
+			],
+		);
+
+		$copy     = $this->copy( $parent );
+		$children = \get_posts(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'any',
+				'post_parent' => $copy->ID,
+			],
+		);
+
+		$this->assertSame( 'publish', $copy->post_status );
+		$this->assertCount( 1, $children );
+		$this->assertSame( '', $children[0]->post_password );
+		$this->assertSame( $expected[ $this->get_way_to_copy() ], $children[0]->post_status );
+	}
+
+	/**
+	 * Provides a site with "Status" and "Children" ticked, and the status of the copy of a child that loses its password.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, string>}>
+	 */
+	public static function provide_status_and_children_ticked() {
+		return [
+			'"Status" and "Children" ticked, "Password" not ticked' => [
+				[
+					'settings' => [
+						'duplicate_post_copystatus'   => '1',
+						'duplicate_post_copychildren' => '1',
+					],
+				],
+				[
+					'the documented function' => 'publish',
+					'the bulk action'         => 'draft',
+				],
+			],
+		];
+	}
+
+	/**
 	 * Tests that every page under a page is copied along, also when there are more of them than WordPress lists by default.
 	 *
 	 * @dataProvider provide_children_ticked
