@@ -41,6 +41,18 @@ class Copy_Permissions {
 	private const POST_TYPE_NOT_ENABLED_ERROR_CODE = 'duplicate_post_post_type_not_enabled';
 
 	/**
+	 * The codes of the errors that check_copy() answers with.
+	 *
+	 * @var array<string>
+	 */
+	public const ERROR_CODES = [
+		self::CANNOT_COPY_ERROR_CODE,
+		self::CANNOT_EDIT_ERROR_CODE,
+		self::IS_REWRITE_COPY_ERROR_CODE,
+		self::POST_TYPE_NOT_ENABLED_ERROR_CODE,
+	];
+
+	/**
 	 * The post types that the plugin works on.
 	 *
 	 * @var Post_Types

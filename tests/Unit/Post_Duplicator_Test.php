@@ -4,8 +4,10 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
 use Brain\Monkey;
 use Mockery;
+use WP_Error;
 use WP_Post;
 use WP_User;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 
 /**
@@ -21,6 +23,13 @@ final class Post_Duplicator_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * What the user may copy. It allows every copy, unless a test says otherwise.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	private $copy_permissions;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -28,7 +37,13 @@ final class Post_Duplicator_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->instance = new Post_Duplicator();
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
+		$this->copy_permissions
+			->allows( 'check_copy' )
+			->andReturn( true )
+			->byDefault();
+
+		$this->instance = new Post_Duplicator( null, $this->copy_permissions );
 	}
 
 	/**
@@ -432,8 +447,13 @@ final class Post_Duplicator_Test extends TestCase {
 	 */
 	public static function provide_error_codes() {
 		return [
-			'The copy was refused'     => [ 'duplicate_post_refused', true ],
-			'The post was not created' => [ 'db_insert_error', false ],
+			'The copy was refused by other code'    => [ 'duplicate_post_refused', true ],
+			'The user may not copy posts'           => [ 'duplicate_post_cannot_copy', true ],
+			'The user may not edit the post'        => [ 'duplicate_post_cannot_edit', true ],
+			'The post is a rewrite copy'            => [ 'duplicate_post_is_rewrite_copy', true ],
+			'The post type is not enabled'          => [ 'duplicate_post_post_type_not_enabled', true ],
+			'The status is not accepted'            => [ 'duplicate_post_invalid_status', false ],
+			'The post was not created'              => [ 'db_insert_error', false ],
 		];
 	}
 
@@ -626,15 +646,194 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that a copy that Copy_Permissions refuses gives its error back, before other code is told or asked anything.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_refusal
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_is_refused_by_the_rules_before_any_hook() {
+		$post  = $this->mock_post();
+		$error = new WP_Error( 'duplicate_post_cannot_edit', 'The reason' );
+
+		$this->copy_permissions
+			->expects( 'check_copy' )
+			->once()
+			->with( $post )
+			->andReturn( $error );
+
+		Monkey\Actions\expectDone( 'duplicate_post_pre_copy' )->never();
+		Monkey\Filters\expectApplied( 'duplicate_post_allow' )->never();
+		Monkey\Filters\expectApplied( 'duplicate_post_new_post' )->never();
+		Monkey\Actions\expectDone( 'duplicate_post_post_copy' )->never();
+
+		$result = $this->instance->create_copy( $post );
+
+		$this->assertSame( $error, $result );
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+	}
+
+	/**
+	 * Tests that a copy that other code refuses is not stored, and that the error has the code of a refusal by other code.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_refusal
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_is_refused_by_other_code() {
+		$this->stub_wordpress_for_a_copy_from_settings();
+		$this->stub_translations_of_the_plugin();
+
+		$post = $this->mock_post();
+
+		Monkey\Actions\expectDone( 'duplicate_post_pre_copy' )
+			->once()
+			->with( $post, '', '' );
+		Monkey\Filters\expectApplied( 'duplicate_post_allow' )
+			->once()
+			->with( true, $post, '', '' )
+			->andReturn( false );
+		Monkey\Filters\expectApplied( 'duplicate_post_new_post' )->never();
+		Monkey\Actions\expectDone( 'duplicate_post_post_copy' )->never();
+
+		$result = $this->instance->create_copy( $post );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'duplicate_post_refused', $result->get_error_code() );
+		$this->assertSame( 'translated: You aren\'t allowed to duplicate this post', $result->get_error_message() );
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+	}
+
+	/**
+	 * Tests that each child post is asked about on its own, that a child post that is refused is left out without a word
+	 * to other code, and that the child posts are copied after the parts of their parent and before other code is told
+	 * that the parent is copied.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::finish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_child_posts
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_asks_about_each_child_post() {
+		$this->stub_wordpress_for_a_copy_from_settings(
+			[
+				'duplicate_post_copychildren' => '1',
+				'duplicate_post_copycomments' => '1',
+			],
+		);
+
+		$parent     = $this->mock_post( [ 'post_title' => 'The parent' ] );
+		$allowed    = $this->mock_post(
+			[
+				'ID'          => 124,
+				'post_title'  => 'The child that is allowed',
+				'post_parent' => 123,
+			],
+		);
+		$refused    = $this->mock_post(
+			[
+				'ID'          => 125,
+				'post_title'  => 'The child that is refused',
+				'post_parent' => 123,
+			],
+		);
+		$attachment = $this->mock_post(
+			[
+				'ID'          => 126,
+				'post_type'   => 'attachment',
+				'post_parent' => 123,
+			],
+		);
+
+		$steps = [];
+
+		$this->copy_permissions
+			->allows( 'check_copy' )
+			->andReturnUsing(
+				static function ( $post ) use ( &$steps ) {
+					$steps[] = 'asked about ' . $post->ID;
+
+					return ( $post->ID === 125 ) ? new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) : true;
+				},
+			);
+
+		Monkey\Functions\when( '\get_posts' )->alias(
+			static function ( $query ) use ( $allowed, $refused, $attachment ) {
+				return ( $query['post_parent'] === 123 ) ? [ $allowed, $refused, $attachment ] : [];
+			},
+		);
+		Monkey\Functions\when( '\get_comments' )->alias(
+			static function ( $query ) use ( &$steps ) {
+				$steps[] = 'comments of ' . $query['post_id'] . ' read';
+
+				return [];
+			},
+		);
+
+		$new_ids = [ 999, 1000 ];
+		Monkey\Functions\when( '\wp_insert_post' )->alias(
+			static function ( $values ) use ( &$steps, &$new_ids ) {
+				$new_id  = \array_shift( $new_ids );
+				$steps[] = $values['post_title'] . ' stored as ' . $new_id . ' under ' . $values['post_parent'];
+
+				return $new_id;
+			},
+		);
+
+		foreach ( [ 'duplicate_post_pre_copy', 'duplicate_post_after_duplicated', 'duplicate_post_post_copy' ] as $hook_name ) {
+			Monkey\Actions\expectDone( $hook_name )
+				->twice()
+				->whenHappen(
+					static function ( $first ) use ( &$steps, $hook_name ) {
+						$steps[] = $hook_name . ' ' . ( ( $first instanceof WP_Post ) ? $first->ID : $first );
+					},
+				);
+		}
+
+		$this->assertSame( 999, $this->instance->create_copy( $parent ) );
+		$this->assertSame(
+			[
+				'asked about 123',
+				'duplicate_post_pre_copy 123',
+				'The parent stored as 999 under 0',
+				'comments of 123 read',
+				'asked about 124',
+				'duplicate_post_pre_copy 124',
+				'The child that is allowed stored as 1000 under 999',
+				'comments of 124 read',
+				'duplicate_post_after_duplicated 1000',
+				'duplicate_post_post_copy 1000',
+				'asked about 125',
+				'duplicate_post_after_duplicated 999',
+				'duplicate_post_post_copy 999',
+			],
+			$steps,
+		);
+	}
+
+	/**
 	 * Tests that create_copy() returns the ID of the new post, as the old method does for the same copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::finish_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::merge_copy_options
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_options_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_parts
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
 	 *
 	 * @return void
 	 */
@@ -652,9 +851,12 @@ final class Post_Duplicator_Test extends TestCase {
 	 * and that the comments are copied or not accordingly.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::finish_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::merge_copy_options
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_parts
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
 	 *
 	 * @dataProvider provide_sources_of_an_option
 	 *
@@ -749,7 +951,9 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests that the actions and the filters receive the status that the caller asks for, and no parent.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::finish_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::merge_copy_options
 	 *
 	 * @dataProvider provide_accepted_statuses
@@ -801,7 +1005,9 @@ final class Post_Duplicator_Test extends TestCase {
 	 * are not copied, and that the filters receive what they receive for a copy with all custom fields.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_parts
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
@@ -956,7 +1162,9 @@ final class Post_Duplicator_Test extends TestCase {
 	 * and that the filter on the taxonomies to leave out runs only when something can be copied.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_parts
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_taxonomies_of_post_type
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_terms
