@@ -52,7 +52,7 @@ final class Options_Test extends TestCase {
 		$registered = [];
 
 		Monkey\Functions\expect( '\register_setting' )
-			->times( 28 )
+			->times( 29 )
 			->andReturnUsing(
 				static function ( $group, $name ) use ( &$registered ) {
 					$registered[ $name ] = $group;
