@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Admin;
 use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Admin\Options;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -20,13 +21,6 @@ final class Options_Test extends TestCase {
 	protected $instance;
 
 	/**
-	 * The fake options array.
-	 *
-	 * @var array<string, array<string, string|int>>
-	 */
-	protected $fake_options;
-
-	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -34,150 +28,150 @@ final class Options_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->fake_options = [
-			'option_1' => [
-				'tab'      => 'tab1',
-				'fieldset' => 'fieldset1',
-				'type'     => 'checkbox',
-				'label'    => 'Title',
-				'value'    => 1,
-			],
-			'option_2' => [
-				'tab'      => 'tab1',
-				'type'     => 'checkbox',
-				'label'    => 'Title',
-				'value'    => 1,
-			],
-			'option_3' => [
-				'tab'      => 'tab2',
-				'type'     => 'checkbox',
-				'label'    => 'Title',
-				'value'    => 1,
-			],
-		];
+		$this->stubTranslationFunctions();
 
-		$this->instance = Mockery::mock( Options::class )->makePartial();
-		$this->instance->allows()->get_options()->andReturn( $this->fake_options );
+		$plugin_options = Mockery::mock( Plugin_Options::class );
+		$plugin_options->allows( 'get' )->andReturnUsing(
+			static function ( $name ) {
+				return 'the saved value of ' . $name;
+			},
+		);
+
+		$this->instance = new Options( $plugin_options );
 	}
 
 	/**
-	 * Tests the registration of the settings.
+	 * Tests that every setting of the plugin is registered.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::register_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
 	public function test_register_settings() {
-		foreach ( \array_keys( $this->fake_options ) as $fake_option ) {
-			Monkey\Functions\expect( '\register_setting' )
-				->once()
-				->with( 'duplicate_post_group', $fake_option );
-		}
+		$registered = [];
+
+		Monkey\Functions\expect( '\register_setting' )
+			->times( 28 )
+			->andReturnUsing(
+				static function ( $group, $name ) use ( &$registered ) {
+					$registered[ $name ] = $group;
+				},
+			);
 
 		$this->instance->register_settings();
-	}
-
-	/**
-	 * Tests that only options for the first tab are retrieved.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
-	 *
-	 * @return void
-	 */
-	public function test_get_options_for_first_tab() {
-		$options = $this->instance->get_options_for_tab( 'tab1' );
 
 		$this->assertSame(
 			[
-				'option_1' => [
-					'tab'      => 'tab1',
-					'fieldset' => 'fieldset1',
-					'type'     => 'checkbox',
-					'label'    => 'Title',
-					'value'    => 1,
-				],
-				'option_2' => [
-					'tab'      => 'tab1',
-					'type'     => 'checkbox',
-					'label'    => 'Title',
-					'value'    => 1,
-				],
+				'duplicate_post_copytitle',
+				'duplicate_post_copydate',
+				'duplicate_post_copystatus',
+				'duplicate_post_copyslug',
+				'duplicate_post_copyexcerpt',
+				'duplicate_post_copycontent',
+				'duplicate_post_copythumbnail',
+				'duplicate_post_copytemplate',
+				'duplicate_post_copyformat',
+				'duplicate_post_copyauthor',
+				'duplicate_post_copypassword',
+				'duplicate_post_copyattachments',
+				'duplicate_post_copychildren',
+				'duplicate_post_copycomments',
+				'duplicate_post_copymenuorder',
+				'duplicate_post_title_prefix',
+				'duplicate_post_title_suffix',
+				'duplicate_post_increase_menu_order_by',
+				'duplicate_post_blacklist',
+				'duplicate_post_taxonomies_blacklist',
+				'duplicate_post_roles',
+				'duplicate_post_types_enabled',
+				'duplicate_post_show_original_meta_box',
+				'duplicate_post_show_original_column',
+				'duplicate_post_show_original_in_post_states',
+				'duplicate_post_show_notice',
+				'duplicate_post_show_link',
+				'duplicate_post_show_link_in',
 			],
-			$options,
+			\array_keys( $registered ),
+		);
+		$this->assertSame( [ 'duplicate_post_group' ], \array_values( \array_unique( $registered ) ) );
+	}
+
+	/**
+	 * Tests that only the options of a tab are retrieved, with and without a fieldset.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
+	 *
+	 * @return void
+	 */
+	public function test_get_options_for_tab() {
+		$this->assertSame(
+			[
+				'duplicate_post_show_original_meta_box',
+				'duplicate_post_show_original_column',
+				'duplicate_post_show_original_in_post_states',
+				'duplicate_post_show_notice',
+				'duplicate_post_show_link',
+				'duplicate_post_show_link_in',
+			],
+			\array_keys( $this->instance->get_options_for_tab( 'display' ) ),
 		);
 	}
 
 	/**
-	 * Tests that only options for the first tab and fieldset are retrieved.
+	 * Tests that only the options of a tab and a fieldset are retrieved.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
-	public function test_get_options_for_first_tab_and_fieldset() {
-		$options = $this->instance->get_options_for_tab( 'tab1', 'fieldset1' );
-
+	public function test_get_options_for_tab_and_fieldset() {
 		$this->assertSame(
 			[
-				'option_1' => [
-					'tab'      => 'tab1',
-					'fieldset' => 'fieldset1',
-					'type'     => 'checkbox',
-					'label'    => 'Title',
-					'value'    => 1,
-				],
+				'duplicate_post_show_original_meta_box',
+				'duplicate_post_show_original_column',
+				'duplicate_post_show_original_in_post_states',
 			],
-			$options,
+			\array_keys( $this->instance->get_options_for_tab( 'display', 'show-original' ) ),
 		);
 	}
 
 	/**
-	 * Tests that no options are retrieved for a non-existent tab.
+	 * Tests that no options are retrieved for a tab or a fieldset that does not exist.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
-	public function test_get_options_for_non_existing_tab() {
-		$options = $this->instance->get_options_for_tab( 'tab3' );
-
-		$this->assertSame( [], $options );
+	public function test_get_options_for_non_existing_tab_or_fieldset() {
+		$this->assertSame( [], $this->instance->get_options_for_tab( 'tab3' ) );
+		$this->assertSame( [], $this->instance->get_options_for_tab( 'display', 'fieldset2' ) );
+		$this->assertSame( [], $this->instance->get_options_for_tab( 'permissions', 'show-original' ) );
 	}
 
 	/**
-	 * Tests that no options are retrieved for a non-existent fieldset.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_options_for_tab
-	 *
-	 * @return void
-	 */
-	public function test_get_options_for_non_existing_fieldset() {
-		$options = $this->instance->get_options_for_tab( 'tab1', 'fieldset2' );
-
-		$this->assertSame( [], $options );
-	}
-
-	/**
-	 * Tests that retrieving a single, existing option, returns the option.
+	 * Tests that retrieving a single, existing option, returns the option with its saved value.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
 	public function test_get_valid_option() {
-		$options = $this->instance->get_option( 'option_1' );
-
 		$this->assertSame(
 			[
-				'option_1' => [
-					'tab'      => 'tab1',
-					'fieldset' => 'fieldset1',
-					'type'     => 'checkbox',
-					'label'    => 'Title',
-					'value'    => 1,
+				'duplicate_post_title_prefix' => [
+					'tab'         => 'what-to-copy',
+					'type'        => 'text',
+					'label'       => 'Title prefix',
+					'value'       => 'the saved value of duplicate_post_title_prefix',
+					'description' => [ 'Prefix to be added before the title, e.g. "Copy of" (blank for no prefix)' ],
 				],
 			],
-			$options,
+			$this->instance->get_option( 'duplicate_post_title_prefix' ),
 		);
 	}
 
@@ -185,12 +179,11 @@ final class Options_Test extends TestCase {
 	 * Tests that retrieving a single, non-existent option, returns an empty array.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
 	 *
 	 * @return void
 	 */
 	public function test_get_invalid_option() {
-		$options = $this->instance->get_option( 'option_4' );
-
-		$this->assertSame( [], $options );
+		$this->assertSame( [], $this->instance->get_option( 'option_4' ) );
 	}
 }

@@ -30,31 +30,10 @@ final class Container_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the container knows only the identifiers that have a recipe.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Container::set
-	 * @covers \Yoast\WP\Duplicate_Post\Container::has
-	 *
-	 * @return void
-	 */
-	public function test_has() {
-		$this->assertFalse( $this->instance->has( 'the object' ) );
-
-		$this->instance->set(
-			'the object',
-			static function () {
-				return new stdClass();
-			},
-		);
-
-		$this->assertTrue( $this->instance->has( 'the object' ) );
-		$this->assertFalse( $this->instance->has( 'another object' ) );
-	}
-
-	/**
 	 * Tests that an object is created once, and only when it is asked for.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Container::get
+	 * @covers \Yoast\WP\Duplicate_Post\Container::has
 	 *
 	 * @return void
 	 */
@@ -84,6 +63,7 @@ final class Container_Test extends TestCase {
 	 * Tests that a recipe receives the container, so that it can ask for other objects.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Container::get
+	 * @covers \Yoast\WP\Duplicate_Post\Container::has
 	 *
 	 * @return void
 	 */
@@ -111,11 +91,19 @@ final class Container_Test extends TestCase {
 	 * Tests that asking for an object without a recipe fails.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Container::get
+	 * @covers \Yoast\WP\Duplicate_Post\Container::has
 	 *
 	 * @return void
 	 */
 	public function test_get_fails_without_a_recipe() {
 		$this->stubEscapeFunctions();
+
+		$this->instance->set(
+			'another object',
+			static function () {
+				return new stdClass();
+			},
+		);
 
 		$this->expectException( InvalidArgumentException::class );
 		$this->expectExceptionMessage( 'The container has no recipe for "the object".' );

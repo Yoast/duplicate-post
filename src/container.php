@@ -9,6 +9,8 @@ use InvalidArgumentException;
  * Creates the objects of the plugin and hands them out.
  *
  * Every object is created once, by the recipe that was set for its identifier, the first time it is asked for.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Container {
 
@@ -46,7 +48,7 @@ class Container {
 	 *
 	 * @return bool Whether the container can hand out the object.
 	 */
-	public function has( $id ) {
+	private function has( $id ) {
 		return isset( $this->recipes[ $id ] );
 	}
 

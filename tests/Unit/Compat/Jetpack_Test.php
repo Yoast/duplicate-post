@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\Compat;
 
+use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
@@ -27,6 +28,44 @@ final class Jetpack_Test extends TestCase {
 		parent::set_up();
 
 		$this->instance = new Jetpack();
+	}
+
+	/**
+	 * Tests that only the filter for the custom fields is attached on a site without the Markdown feature of Jetpack.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\Jetpack::register_hooks
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks_without_markdown() {
+		Monkey\Filters\expectAdded( 'duplicate_post_excludelist_filter' )
+			->once()
+			->with( [ $this->instance, 'add_to_excludelist' ], 10, 1 );
+
+		$this->instance->register_hooks();
+
+		$this->assertFalse( \has_action( 'duplicate_post_pre_copy', [ $this->instance, 'disable_markdown' ] ) );
+		$this->assertFalse( \has_action( 'duplicate_post_post_copy', [ $this->instance, 'enable_markdown' ] ) );
+	}
+
+	/**
+	 * Tests that Markdown is switched off before a copy and on again after it, on a site with the Markdown feature of Jetpack.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\Jetpack::register_hooks
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks_with_markdown() {
+		Mockery::mock( 'alias:WPCom_Markdown' );
+
+		$this->instance->register_hooks();
+
+		$this->assertSame( 10, \has_filter( 'duplicate_post_excludelist_filter', [ $this->instance, 'add_to_excludelist' ] ) );
+		$this->assertSame( 10, \has_action( 'duplicate_post_pre_copy', [ $this->instance, 'disable_markdown' ] ) );
+		$this->assertSame( 10, \has_action( 'duplicate_post_post_copy', [ $this->instance, 'enable_markdown' ] ) );
 	}
 
 	/**

@@ -3,8 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Handlers;
 
 use WP_REST_Request;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -43,7 +43,7 @@ final class Rest_API_Handler_Test extends TestCase {
 	public function set_up() {
 		parent::set_up();
 
-		$this->instance = new Rest_API_Handler( new Rewrite_Copies() );
+		$this->instance = new Rest_API_Handler( new Copy_Links() );
 
 		// Suppress the "doing it wrong" notice for registering routes outside of rest_api_init.
 		$this->setExpectedIncorrectUsage( 'register_rest_route' );

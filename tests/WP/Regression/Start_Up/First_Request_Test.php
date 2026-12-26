@@ -83,6 +83,25 @@ final class First_Request_Test extends Start_Up_TestCase {
 	}
 
 	/**
+	 * Tests that the Plugins screen of the first request shows the welcome notice already.
+	 *
+	 * The first request switches the notice on, so the notice has to be attached after that, in the same request.
+	 * On a site that is part of a network the notice is not switched on.
+	 *
+	 * @coversNothing
+	 *
+	 * @return void
+	 */
+	public function test_first_request_shows_the_welcome_notice() {
+		$notices = $this->get_admin_notices( 'plugins' );
+		if ( \is_multisite() ) {
+			$notices .= $this->get_admin_notices( 'plugins-network' );
+		}
+
+		$this->assertSame( ! \is_multisite(), ( \strpos( $notices, 'id="duplicate-post-notice"' ) !== false ) );
+	}
+
+	/**
 	 * Tests that the first request lets the roles copy posts that the other tests take as those of an installed site.
 	 *
 	 * @coversNothing
