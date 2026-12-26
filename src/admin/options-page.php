@@ -4,7 +4,6 @@ namespace Yoast\WP\Duplicate_Post\Admin;
 
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Class Options_Page.
@@ -136,7 +135,7 @@ class Options_Page {
 
 		$roles = $this->get_duplicate_post_roles();
 
-		foreach ( Utils::get_roles() as $name => $display_name ) {
+		foreach ( \wp_roles()->get_names() as $name => $display_name ) {
 			$role = \get_role( $name );
 
 			if ( ! $role->has_cap( 'copy_posts' ) && \in_array( $name, $roles, true ) ) {

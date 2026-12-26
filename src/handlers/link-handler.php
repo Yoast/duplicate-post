@@ -2,9 +2,9 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post handler class for duplication actions from links.
@@ -23,11 +23,11 @@ class Link_Handler {
 	protected $post_duplicator;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * What the user may copy.
@@ -40,12 +40,12 @@ class Link_Handler {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
-	 * @param Rewrite_Copies   $rewrite_copies   The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Rewrite_Copies $rewrite_copies, Copy_Permissions $copy_permissions ) {
+	public function __construct( Post_Duplicator $post_duplicator, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
 		$this->post_duplicator  = $post_duplicator;
-		$this->rewrite_copies   = $rewrite_copies;
+		$this->copy_links       = $copy_links;
 		$this->copy_permissions = $copy_permissions;
 	}
 
@@ -94,7 +94,7 @@ class Link_Handler {
 			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
 			);
@@ -158,7 +158,7 @@ class Link_Handler {
 			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
 			);
@@ -240,7 +240,7 @@ class Link_Handler {
 			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
 		}
 
-		if ( ! $this->rewrite_copies->can_be_rewritten( $post ) ) {
+		if ( ! $this->copy_links->can_be_rewritten( $post ) ) {
 			\wp_die(
 				\esc_html__( 'You cannot create a copy for Rewrite & Republish if the original is not published or if it already has a copy.', 'duplicate-post' ),
 			);

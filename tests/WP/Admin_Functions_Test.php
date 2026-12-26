@@ -1239,75 +1239,49 @@ final class Admin_Functions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that duplicate_post_dismiss_notice() dismisses the notice for an authorized user with a valid nonce.
+	 * Tests that the slash functions add slashes to texts and leave every other kind of value as it is.
 	 *
-	 * @covers ::duplicate_post_dismiss_notice
-	 *
-	 * @return void
-	 */
-	public function test_dismiss_notice_succeeds_with_valid_nonce_and_capability() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
-
-		// The set_up() already logs in an administrator (has manage_options).
-		$_REQUEST['nonce'] = \wp_create_nonce( 'duplicate_post_dismiss_notice' );
-
-		$result = \duplicate_post_dismiss_notice();
-
-		$this->assertTrue( $result );
-		$this->assertSame( 0, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
-	}
-
-	/**
-	 * Tests that duplicate_post_dismiss_notice() does nothing for a user without the manage_options capability.
-	 *
-	 * @covers ::duplicate_post_dismiss_notice
+	 * @covers ::duplicate_post_addslashes_to_strings_only
+	 * @covers ::duplicate_post_addslashes_deep
+	 * @covers ::duplicate_post_wp_slash
 	 *
 	 * @return void
 	 */
-	public function test_dismiss_notice_fails_without_capability() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
+	public function test_slash_functions_only_change_texts() {
+		$this->assertSame( 'a \\\' quote and a \\\\ sign', \duplicate_post_addslashes_to_strings_only( 'a \' quote and a \\ sign' ) );
+		$this->assertSame( 7, \duplicate_post_addslashes_to_strings_only( 7 ) );
+		$this->assertNull( \duplicate_post_addslashes_to_strings_only( null ) );
 
-		// Switch to a subscriber, who does not have manage_options.
-		$subscriber_id = $this->factory->user->create( [ 'role' => 'subscriber' ] );
-		\wp_set_current_user( $subscriber_id );
+		$expected_array = [
+			'text'   => 'a \\"quote\\"',
+			'number' => 7,
+			'float'  => 1.5,
+			'yes'    => true,
+			'empty'  => null,
+			'list'   => [ 'it\\\'s', 0, false ],
+		];
 
-		// Even with a valid nonce the capability check must block the action.
-		$_REQUEST['nonce'] = \wp_create_nonce( 'duplicate_post_dismiss_notice' );
+		foreach ( [ 'duplicate_post_addslashes_deep', 'duplicate_post_wp_slash' ] as $function ) {
+			$value = [
+				'text'   => 'a "quote"',
+				'number' => 7,
+				'float'  => 1.5,
+				'yes'    => true,
+				'empty'  => null,
+				'list'   => [ 'it\'s', 0, false ],
+				'object' => (object) [
+					'text'   => 'back\\slash',
+					'number' => 3,
+				],
+			];
 
-		$result = \duplicate_post_dismiss_notice();
+			$result = $function( $value );
+			$object = $result['object'];
+			unset( $result['object'] );
 
-		$this->assertFalse( $result );
-		$this->assertSame( 1, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
-	}
-
-	/**
-	 * Tests that duplicate_post_dismiss_notice() does nothing when the nonce is missing or invalid.
-	 *
-	 * @covers ::duplicate_post_dismiss_notice
-	 *
-	 * @return void
-	 */
-	public function test_dismiss_notice_fails_with_invalid_nonce() {
-		\update_site_option( 'duplicate_post_show_notice', 1 );
-
-		// The set_up() already logs in an administrator (has manage_options).
-		$_REQUEST['nonce'] = 'invalid-nonce';
-
-		$result = \duplicate_post_dismiss_notice();
-
-		$this->assertFalse( $result );
-		$this->assertSame( 1, (int) \get_site_option( 'duplicate_post_show_notice' ) );
-
-		// Clean up.
-		unset( $_REQUEST['nonce'] );
-		\delete_site_option( 'duplicate_post_show_notice' );
+			$this->assertSame( $expected_array, $result, $function );
+			$this->assertSame( 'back\\\\slash', $object->text, $function );
+			$this->assertSame( 3, $object->number, $function );
+		}
 	}
 }

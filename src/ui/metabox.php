@@ -3,10 +3,9 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post class to manage the metabox.
@@ -23,11 +22,18 @@ class Metabox {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder
+	 */
+	protected $link_builder;
 
 	/**
 	 * The options of the plugin.
@@ -40,12 +46,14 @@ class Metabox {
 	 * Initializes the class.
 	 *
 	 * @param Post_Types     $post_types     The post types that the plugin works on.
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Link_Builder   $link_builder   Builds the links of the plugin.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Post_Types $post_types, Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Link_Builder $link_builder, Plugin_Options $plugin_options ) {
 		$this->post_types     = $post_types;
-		$this->rewrite_copies = $rewrite_copies;
+		$this->copy_links     = $copy_links;
+		$this->link_builder   = $link_builder;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -78,7 +86,7 @@ class Metabox {
 
 		if ( \in_array( $post_type, $enabled_post_types, true )
 			&& $post instanceof WP_Post ) {
-			$original_item = Utils::get_original( $post );
+			$original_item = $this->copy_links->get_original( $post );
 
 			if ( $original_item instanceof WP_Post ) {
 				\add_meta_box(
@@ -104,7 +112,7 @@ class Metabox {
 	 */
 	public function custom_metabox_html( $post, $metabox ) {
 		$original_item = $metabox['args']['original'];
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			?>
 		<p>
 			<input type="checkbox"
@@ -134,7 +142,7 @@ class Metabox {
 						],
 					],
 				),
-				Utils::get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
+				$this->link_builder->get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
 			);
 			?>
 		</p>

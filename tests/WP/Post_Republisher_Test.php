@@ -4,12 +4,12 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
 use WPDieException;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Republisher;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -46,7 +46,7 @@ final class Post_Republisher_Test extends TestCase {
 		\update_option( 'duplicate_post_preserve_date_on_scheduled_republish', '0' );
 
 		$this->post_duplicator = new Post_Duplicator();
-		$this->instance        = new Post_Republisher( $this->post_duplicator, new Post_Types( new Plugin_Options() ), new Rewrite_Copies(), new Copy_Permissions() );
+		$this->instance        = new Post_Republisher( $this->post_duplicator, new Post_Types( new Plugin_Options() ), new Copy_Links(), new Copy_Permissions() );
 
 		// Remove the republish_after_post_request hook that causes redirects.
 		global $wp_filter;
@@ -1327,6 +1327,54 @@ final class Post_Republisher_Test extends TestCase {
 
 		// Verify the original also has the new meta.
 		$this->assertSame( 'new_value', \get_post_meta( $original->ID, 'new_meta_key', true ) );
+	}
+
+	/**
+	 * Tests that the fields of the plugin and of the editor stay with their own post on a republish.
+	 *
+	 * @covers ::republish
+	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 *
+	 * @return void
+	 */
+	public function test_republish_leaves_the_internal_fields_with_their_post() {
+		$original = $this->create_original_post();
+		\update_post_meta( $original->ID, '_edit_lock', 'the lock of the original' );
+		\update_post_meta( $original->ID, '_edit_last', '11' );
+
+		$copy = $this->create_rewrite_and_republish_copy( $original );
+		\update_post_meta( $copy->ID, '_edit_lock', 'the lock of the copy' );
+		\update_post_meta( $copy->ID, '_edit_last', '22' );
+		\update_post_meta( $copy->ID, 'colour', 'blue' );
+
+		$internal_fields = [
+			'_edit_lock',
+			'_edit_last',
+			'_dp_original',
+			'_dp_is_rewrite_republish_copy',
+			'_dp_has_rewrite_republish_copy',
+			'_dp_has_been_republished',
+			'_dp_creation_date_gmt',
+		];
+
+		$before = [];
+		foreach ( $internal_fields as $field ) {
+			$before[ $field ] = \get_post_meta( $original->ID, $field, false );
+		}
+
+		$this->assertSame( [ (string) $original->ID ], \get_post_meta( $copy->ID, '_dp_original', false ), 'The copy does not point to its original.' );
+		$this->assertSame( [ (string) $copy->ID ], $before['_dp_has_rewrite_republish_copy'], 'The original does not point to its copy.' );
+
+		$this->instance->republish( $copy, $original );
+
+		$after = [];
+		foreach ( $internal_fields as $field ) {
+			$after[ $field ] = \get_post_meta( $original->ID, $field, false );
+		}
+
+		$this->assertSame( $before, $after );
+		$this->assertSame( 'blue', \get_post_meta( $original->ID, 'colour', true ) );
 	}
 
 	/**

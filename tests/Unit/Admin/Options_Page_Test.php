@@ -236,8 +236,8 @@ final class Options_Page_Test extends TestCase {
 				->with( 'copy_posts' );
 		}
 
-		$GLOBALS['wp_roles'] = Mockery::mock( WP_Roles::class );
-		$GLOBALS['wp_roles']
+		$wp_roles = Mockery::mock( WP_Roles::class );
+		$wp_roles
 			->allows( 'get_names' )
 			->andReturn(
 				[
@@ -246,6 +246,7 @@ final class Options_Page_Test extends TestCase {
 					'subscriber'    => 'Subscriber',
 				],
 			);
+		Monkey\Functions\when( '\wp_roles' )->justReturn( $wp_roles );
 
 		Monkey\Functions\when( '\get_role' )->alias(
 			static function ( $name ) use ( $roles ) {

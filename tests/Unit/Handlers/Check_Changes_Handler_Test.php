@@ -5,8 +5,10 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
  * Test the Check_Changes_Handler class.
@@ -14,11 +16,25 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Check_Changes_Handler_Test extends TestCase {
 
 	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder|Mockery\MockInterface
+	 */
+	protected $link_builder;
+
+	/**
 	 * The instance.
 	 *
 	 * @var Check_Changes_Handler
 	 */
 	protected $instance;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links|Mockery\MockInterface
+	 */
+	protected $copy_links;
 
 	/**
 	 * Sets the instance.
@@ -31,7 +47,11 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 		$this->stubTranslationFunctions();
 
-		$this->instance = Mockery::mock( Check_Changes_Handler::class )->makePartial();
+		$this->copy_links = Mockery::mock( Copy_Links::class );
+
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+
+		$this->instance = Mockery::mock( Check_Changes_Handler::class, [ $this->copy_links, $this->link_builder ] )->makePartial();
 	}
 
 	/**
@@ -51,13 +71,10 @@ final class Check_Changes_Handler_Test extends TestCase {
 	 * Tests the successful check_changes_action_handler function.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler::check_changes_action_handler
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_check_changes_action_handler_successful() {
-		$utils                  = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$_GET['post']           = '123';
 		$_REQUEST['action']     = 'duplicate_post_check_changes';
 		$post                   = Mockery::mock( WP_Post::class );
@@ -81,7 +98,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( $original );
 
@@ -89,7 +106,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->with( $post->ID )
 			->andReturn( $post_link );
 
-		$utils->expects( 'get_edit_or_view_link' )
+		$this->link_builder->expects( 'get_edit_or_view_link' )
 			->with( $original )
 			->andReturn( $original_link );
 
@@ -195,13 +212,10 @@ final class Check_Changes_Handler_Test extends TestCase {
 	 * Tests the check_changes_action_handler function when there is no original post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Check_Changes_Handler::check_changes_action_handler
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_check_changes_action_handler_no_original() {
-		$utils              = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$_GET['post']       = '123';
 		$_REQUEST['action'] = 'duplicate_post_check_changes';
 		$post               = Mockery::mock( WP_Post::class );
@@ -213,7 +227,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturnNull();
 

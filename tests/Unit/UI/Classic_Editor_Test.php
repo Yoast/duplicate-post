@@ -5,8 +5,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Classic_Editor;
@@ -26,11 +26,11 @@ final class Classic_Editor_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -70,14 +70,14 @@ final class Classic_Editor_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder   = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
-		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+		$this->link_builder  = Mockery::mock( Link_Builder::class );
+		$this->copy_links    = Mockery::mock( Copy_Links::class );
+		$this->edit_screen   = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = new Classic_Editor(
 			$this->link_builder,
-			$this->rewrite_copies,
+			$this->copy_links,
 			$this->edit_screen,
 			$this->asset_manager,
 			$this->plugin_options,
@@ -122,8 +122,8 @@ final class Classic_Editor_Test extends TestCase {
 		Monkey\Functions\when( '\get_post' )
 			->justReturn( $post );
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( $state['is_copy'] );
 	}
@@ -169,8 +169,8 @@ final class Classic_Editor_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -252,7 +252,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -468,7 +468,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->rewrite_copies
+		$this->copy_links
 			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
@@ -515,7 +515,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->andReturnTrue();
 
-		$this->rewrite_copies
+		$this->copy_links
 			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
@@ -587,7 +587,7 @@ final class Classic_Editor_Test extends TestCase {
 			->with( $post )
 			->never();
 
-		$this->rewrite_copies
+		$this->copy_links
 			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
@@ -849,7 +849,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		$GLOBALS['pagenow'] = 'post.php';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -969,7 +969,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		$GLOBALS['pagenow'] = 'post.php';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1041,7 +1041,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		$GLOBALS['pagenow'] = 'post.php';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->once()
 			->andReturnTrue();
@@ -1090,7 +1090,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1113,7 +1113,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $post )
 			->andReturnFalse();
@@ -1139,7 +1139,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $post )
 			->andReturnTrue();
@@ -1162,7 +1162,7 @@ final class Classic_Editor_Test extends TestCase {
 		$post            = Mockery::mock( WP_Post::class );
 		$post->post_type = 'post';
 
-		$this->rewrite_copies->expects( 'is_copy' )
+		$this->copy_links->expects( 'is_rewrite_copy' )
 			->once()
 			->with( $post )
 			->andReturnFalse();

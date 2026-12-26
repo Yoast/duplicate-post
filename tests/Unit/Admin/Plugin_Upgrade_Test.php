@@ -115,35 +115,11 @@ final class Plugin_Upgrade_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the installed version is the version in the database, and false when there is none.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
-	 *
-	 * @return void
-	 */
-	public function test_get_installed_version() {
-		$this->assertFalse( $this->instance->get_installed_version() );
-
-		$this->options['duplicate_post_version'] = '3.2.6';
-
-		$this->assertSame( '3.2.6', $this->instance->get_installed_version() );
-	}
-
-	/**
-	 * Tests that the current version is the version of the code.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
-	 *
-	 * @return void
-	 */
-	public function test_get_current_version() {
-		$this->assertSame( \DUPLICATE_POST_CURRENT_VERSION, $this->instance->get_current_version() );
-	}
-
-	/**
 	 * Tests that nothing is changed when the version in the database is the version of the code.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -163,6 +139,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that a new install gives the default roles the right to copy, and stores the default settings.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::migrate_show_links_in_options
 	 *
 	 * @return void
@@ -209,6 +187,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that an update adds every setting that is missing with its default, also when the site is on version 4.0 or later.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -228,6 +208,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that a new install gives the right to copy to the two roles of Yoast SEO when they exist.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -253,6 +235,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that an update keeps the settings of the site, hides the welcome notice and stores the new version.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -273,6 +257,9 @@ final class Plugin_Upgrade_Test extends TestCase {
 			'duplicate_post_copychildren'                 => '1',
 			'duplicate_post_copycomments'                 => '1',
 			'duplicate_post_copymenuorder'                => '0',
+			'duplicate_post_title_prefix'                 => 'Copy of',
+			'duplicate_post_title_suffix'                 => '(copy)',
+			'duplicate_post_increase_menu_order_by'       => '3',
 			'duplicate_post_taxonomies_blacklist'         => [ 'category' ],
 			'duplicate_post_types_enabled'                => [ 'post' ],
 			'duplicate_post_show_original_column'         => '1',
@@ -308,6 +295,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * that change to a site where a role is allowed to copy and not allowed to edit the posts of other users.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::has_role_that_copies_without_editing
 	 *
 	 * @dataProvider provide_updates_for_the_permissions_notice
@@ -432,6 +421,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * and that the routine goes on to the end after that.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -452,6 +443,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that the template and the featured image move from the list of custom fields to leave out to their own settings.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @dataProvider provide_lists_of_custom_fields
 	 *
@@ -491,6 +484,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that a taxonomy list that is stored as text is read as a list with one entry.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 *
 	 * @return void
 	 */
@@ -510,6 +505,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * Tests that an update from a version before 4.0 moves the four old settings for the places of the links into one setting.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_current_version
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::migrate_show_links_in_options
 	 *
 	 * @return void
@@ -596,6 +593,9 @@ final class Plugin_Upgrade_Test extends TestCase {
 			'duplicate_post_copychildren'                 => '0',
 			'duplicate_post_copycomments'                 => '0',
 			'duplicate_post_copymenuorder'                => '1',
+			'duplicate_post_title_prefix'                 => '',
+			'duplicate_post_title_suffix'                 => '',
+			'duplicate_post_increase_menu_order_by'       => '',
 			'duplicate_post_taxonomies_blacklist'         => [],
 			'duplicate_post_blacklist'                    => '',
 			'duplicate_post_types_enabled'                => [ 'post', 'page' ],
