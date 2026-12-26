@@ -4,6 +4,8 @@ namespace Yoast\WP\Duplicate_Post;
 
 /**
  * Represents the options of the plugin.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Plugin_Options {
 
@@ -29,6 +31,9 @@ class Plugin_Options {
 		'duplicate_post_copycomments'                 => '0',
 		'duplicate_post_copynotes'                    => '0',
 		'duplicate_post_copymenuorder'                => '1',
+		'duplicate_post_title_prefix'                 => '',
+		'duplicate_post_title_suffix'                 => '',
+		'duplicate_post_increase_menu_order_by'       => '',
 		'duplicate_post_taxonomies_blacklist'         => [],
 		'duplicate_post_blacklist'                    => '',
 		'duplicate_post_types_enabled'                => [ 'post', 'page' ],

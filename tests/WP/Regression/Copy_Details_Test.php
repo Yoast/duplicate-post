@@ -110,10 +110,6 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 
 		$this->assertSame( $expected_author, ( $copy->post_author === $original->post_author ) ? 'of the original' : 'the user who copies' );
 		$this->assertSame( $expected_status, $copy->post_status );
-
-		if ( $expected_author === 'the user who copies' ) {
-			$this->assertSame( \get_current_user_id(), (int) $copy->post_author );
-		}
 	}
 
 	/**
@@ -157,23 +153,86 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 				'of the original',
 				'publish',
 			],
-			'a user who may edit and publish posts but not pages, a page' => [
-				$author_who_edits_posts_of_others,
-				'page',
-				'the user who copies',
-				'pending',
-			],
-			'a user who may not publish posts, a post' => [
+			'a user who may edit posts of others but not publish, a post' => [
 				[
 					'role of the user' => 'contributor',
 					'settings'         => $settings,
+					'rights'           => [
+						'contributor' => [
+							'copy_posts'           => true,
+							'edit_others_posts'    => true,
+							'edit_published_posts' => true,
+						],
+					],
+				],
+				'post',
+				'of the original',
+				'pending',
+			],
+		];
+	}
+
+	/**
+	 * Tests that a logged-in user gets no copy of a post that the user may not edit.
+	 *
+	 * @dataProvider provide_users_who_may_not_edit_the_post
+	 *
+	 * @param array<string, mixed> $request   The request: who makes it and what is stored.
+	 * @param string               $post_type The post type of the published post. Someone else wrote it.
+	 *
+	 * @return void
+	 */
+	public function test_post_that_the_user_may_not_edit_is_not_copied( array $request, $post_type ) {
+		$original = self::factory()->post->create_and_get(
+			[
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+				'post_author' => self::factory()->user->create( [ 'role' => 'editor' ] ),
+			],
+		);
+
+		$this->assertFalse( \current_user_can( 'edit_post', $original->ID ) );
+
+		$posts_before = $this->count_all_posts();
+
+		$refusal = '';
+		try {
+			$this->copy_post( $original );
+		} catch ( WPDieException $exception ) {
+			$refusal = $exception->getMessage();
+		}
+
+		$this->assertSame( 'You aren&#039;t allowed to duplicate this post', $refusal );
+		$this->assertSame( $posts_before, $this->count_all_posts() );
+	}
+
+	/**
+	 * Provides users who may copy, and a post type of which they may not edit the posts of others.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 */
+	public static function provide_users_who_may_not_edit_the_post() {
+		return [
+			'a user who may edit posts of others but not pages, a page' => [
+				[
+					'role of the user' => 'author',
+					'rights'           => [
+						'author' => [
+							'copy_posts'        => true,
+							'edit_others_posts' => true,
+						],
+					],
+				],
+				'page',
+			],
+			'a user who may edit only their own posts, a post' => [
+				[
+					'role of the user' => 'contributor',
 					'rights'           => [
 						'contributor' => [ 'copy_posts' => true ],
 					],
 				],
 				'post',
-				'the user who copies',
-				'pending',
 			],
 		];
 	}
@@ -225,7 +284,11 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 					'role of the user' => 'contributor',
 					'settings'         => $settings,
 					'rights'           => [
-						'contributor' => [ 'copy_posts' => true ],
+						'contributor' => [
+							'copy_posts'           => true,
+							'edit_others_posts'    => true,
+							'edit_published_posts' => true,
+						],
 					],
 				],
 				'pending',

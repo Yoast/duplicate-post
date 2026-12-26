@@ -22,6 +22,15 @@ use Yoast\WP\Duplicate_Post\Tests\WP\Doubles\WPML_Package_Double;
 final class WPML_Test extends Separate_Request_TestCase {
 
 	/**
+	 * The role of the user who makes the request.
+	 *
+	 * @return string
+	 */
+	protected function get_user_role() {
+		return ( $this->getName( false ) === 'test_translation_that_the_user_may_not_edit_is_not_copied_along' ) ? 'author' : 'administrator';
+	}
+
+	/**
 	 * The other plugins that are active during the request.
 	 *
 	 * @return array<int, string>
@@ -153,6 +162,44 @@ final class WPML_Test extends Separate_Request_TestCase {
 			],
 			$copies,
 		);
+	}
+
+	/**
+	 * Tests that a translation that the user may not edit is not copied along, and that the other translations are.
+	 *
+	 * @return void
+	 */
+	public function test_translation_that_the_user_may_not_edit_is_not_copied_along() {
+		$wpml    = $this->get_wpml();
+		$english = $this->create_post( 'The English text', 'post' );
+		$italian = self::factory()->post->create_and_get(
+			[
+				'post_title'  => 'The Italian text',
+				'post_author' => self::factory()->user->create( [ 'role' => 'editor' ] ),
+			],
+		);
+		$french  = $this->create_post( 'The French text', 'post' );
+		$wpml->make_translation_of( $italian->ID, $english->ID, 'it' );
+		$wpml->make_translation_of( $french->ID, $english->ID, 'fr' );
+
+		$this->assertSame( [ 'en', 'it', 'fr' ], \array_keys( $wpml->get_element_translations( $wpml->get_element_trid( $english->ID ) ) ) );
+
+		$this->assertTrue( \current_user_can( 'edit_post', $english->ID ) );
+		$this->assertTrue( \current_user_can( 'edit_post', $french->ID ) );
+		$this->assertFalse( \current_user_can( 'edit_post', $italian->ID ) );
+
+		$posts_before    = \array_keys( $wpml->posts );
+		$english_copy_id = $this->copy_post( $english );
+
+		$this->assertIsInt( $english_copy_id );
+
+		$titles = [];
+		foreach ( \array_diff( \array_keys( $wpml->posts ), $posts_before ) as $copy_id ) {
+			$titles[] = \get_post( $copy_id )->post_title;
+		}
+		\sort( $titles, \SORT_STRING );
+
+		$this->assertSame( [ 'The English text', 'The French text' ], $titles );
 	}
 
 	/**

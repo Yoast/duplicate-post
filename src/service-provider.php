@@ -25,6 +25,7 @@ use Yoast\WP\Duplicate_Post\UI\Column;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
+use Yoast\WP\Duplicate_Post\UI\Permissions_Notice;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Post_States;
 use Yoast\WP\Duplicate_Post\UI\Row_Actions;
@@ -42,6 +43,8 @@ use Yoast\WP\Duplicate_Post\Watchers\Watchers;
  * Tells the container how to create the objects of the plugin.
  *
  * To add a class, add a line for it to the list of this class.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Service_Provider {
 
@@ -55,32 +58,39 @@ class Service_Provider {
 		Notes_Copier::class             => [],
 		Permissions_Helper::class       => [ Plugin_Options::class ],
 		Post_Types::class               => [ Plugin_Options::class ],
-		Rewrite_Copies::class           => [],
+		Copy_Links::class               => [],
 		Copy_Permissions::class         => [],
-		Post_Duplicator::class          => [ Plugin_Options::class ],
+		Post_Duplicator::class          => [ Plugin_Options::class, Notes_Copier::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
 			Watchers::class,
 			Post_Republisher::class,
 			Revisions_Migrator::class,
+			Options_Page::class,
+			WPML_Translations::class,
+			Jetpack::class,
+			Plugin_Upgrade::class,
+			Welcome_Notice::class,
+			Legacy_Copy_Hooks::class,
+			Plugin_Links::class,
 		],
 
 		Edit_Screen::class              => [],
-		Link_Builder::class             => [ Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
+		Link_Builder::class             => [ Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Asset_Manager::class            => [],
 		Admin_Bar::class                => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Block_Editor::class             => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -88,20 +98,21 @@ class Service_Provider {
 		Bulk_Actions::class             => [ Post_Types::class, Copy_Permissions::class, Plugin_Options::class ],
 		Classic_Editor::class           => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Column::class                   => [
 			Post_Types::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
+			Link_Builder::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Metabox::class                  => [ Post_Types::class, Rewrite_Copies::class, Plugin_Options::class ],
-		Post_States::class              => [ Rewrite_Copies::class, Plugin_Options::class ],
-		Row_Actions::class              => [ Link_Builder::class, Rewrite_Copies::class, Plugin_Options::class ],
+		Metabox::class                  => [ Post_Types::class, Copy_Links::class, Link_Builder::class, Plugin_Options::class ],
+		Post_States::class              => [ Copy_Links::class, Link_Builder::class, Plugin_Options::class ],
+		Row_Actions::class              => [ Link_Builder::class, Copy_Links::class, Plugin_Options::class ],
 		User_Interface::class           => [
 			Asset_Manager::class,
 			Admin_Bar::class,
@@ -112,16 +123,18 @@ class Service_Provider {
 			Post_States::class,
 			Classic_Editor::class,
 			Row_Actions::class,
+			Permissions_Notice::class,
 		],
+		Permissions_Notice::class       => [],
 		Plugin_Links::class             => [],
 		Template_Tags::class            => [ Link_Builder::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class ],
-		Link_Handler::class             => [ Post_Duplicator::class, Rewrite_Copies::class, Copy_Permissions::class ],
-		Check_Changes_Handler::class    => [],
-		Save_Post_Handler::class        => [ Rewrite_Copies::class, Plugin_Options::class ],
-		Rest_API_Handler::class         => [ Rewrite_Copies::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
+		Link_Handler::class             => [ Post_Duplicator::class, Copy_Links::class, Copy_Permissions::class ],
+		Check_Changes_Handler::class    => [ Copy_Links::class, Link_Builder::class ],
+		Save_Post_Handler::class        => [ Copy_Links::class, Plugin_Options::class ],
+		Rest_API_Handler::class         => [ Copy_Links::class ],
 		Handler::class                  => [
 			Bulk_Handler::class,
 			Link_Handler::class,
@@ -131,9 +144,9 @@ class Service_Provider {
 		],
 
 		Bulk_Actions_Watcher::class     => [],
-		Copied_Post_Watcher::class      => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Copied_Post_Watcher::class      => [ Copy_Links::class, Edit_Screen::class ],
 		Link_Actions_Watcher::class     => [ Edit_Screen::class ],
-		Original_Post_Watcher::class    => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Original_Post_Watcher::class    => [ Copy_Links::class, Edit_Screen::class ],
 		Republished_Post_Watcher::class => [ Edit_Screen::class ],
 		Watchers::class                 => [
 			Copied_Post_Watcher::class,
@@ -145,7 +158,7 @@ class Service_Provider {
 
 		Options::class                  => [ Plugin_Options::class ],
 		Options_Inputs::class           => [],
-		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class ],
+		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class, Post_Types::class ],
 		Options_Page::class             => [
 			Options::class,
 			Options_Form_Generator::class,
@@ -190,7 +203,7 @@ class Service_Provider {
 	 *
 	 * @return void
 	 */
-	public static function register( Container $container ) {
+	private static function register( Container $container ) {
 		foreach ( self::CONSTRUCTOR_ARGUMENTS as $class_name => $argument_classes ) {
 			$container->set(
 				$class_name,

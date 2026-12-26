@@ -12,14 +12,10 @@ if ( ! is_admin() ) {
 
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
-use Yoast\WP\Duplicate_Post\Notes_Copier;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 use Yoast\WP\Duplicate_Post\UI\Welcome_Notice;
-use Yoast\WP\Duplicate_Post\Utils;
-
-require_once DUPLICATE_POST_PATH . 'options.php';
 
 require_once DUPLICATE_POST_PATH . 'compat/wpml-functions.php';
 require_once DUPLICATE_POST_PATH . 'compat/jetpack-functions.php';
@@ -27,87 +23,108 @@ require_once DUPLICATE_POST_PATH . 'compat/jetpack-functions.php';
 /**
  * Wrapper for the option 'duplicate_post_version'.
  *
+ * @deprecated 4.8 Use get_option( 'duplicate_post_version' ) instead.
+ * @codeCoverageIgnore
+ *
  * @return mixed
  */
 function duplicate_post_get_installed_version() {
-	return Service_Provider::get_container()->get( Plugin_Upgrade::class )->get_installed_version();
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', "get_option( 'duplicate_post_version' )" );
+
+	return get_option( 'duplicate_post_version' );
 }
 
 /**
  * Wrapper for the defined constant DUPLICATE_POST_CURRENT_VERSION.
  *
+ * @deprecated 4.8 Use the DUPLICATE_POST_CURRENT_VERSION constant instead.
+ * @codeCoverageIgnore
+ *
  * @return string
  */
 function duplicate_post_get_current_version() {
-	return Service_Provider::get_container()->get( Plugin_Upgrade::class )->get_current_version();
-}
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'the DUPLICATE_POST_CURRENT_VERSION constant' );
 
-add_action( 'admin_init', 'duplicate_post_admin_init' );
+	return DUPLICATE_POST_CURRENT_VERSION;
+}
 
 /**
  * Adds handlers depending on the options.
  *
+ * @deprecated 4.8 The plugin attaches a method of the Duplicate_Post class to the admin_init action instead.
+ * @codeCoverageIgnore
+ *
  * @return void
  */
 function duplicate_post_admin_init() {
-	duplicate_post_plugin_upgrade();
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
 
-	if ( (int) get_site_option( 'duplicate_post_show_notice' ) === 1 ) {
-		if ( is_multisite() ) {
-			add_action( 'network_admin_notices', 'duplicate_post_show_update_notice' );
-		}
-		else {
-			add_action( 'admin_notices', 'duplicate_post_show_update_notice' );
-		}
-		add_action( 'wp_ajax_duplicate_post_dismiss_notice', 'duplicate_post_dismiss_notice' );
-	}
+	$container = Service_Provider::get_container();
 
-	Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
-
-	if ( (int) get_option( 'duplicate_post_copynotes' ) === 1 ) {
-		add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_notes', 45, 2 );
-	}
-
-	add_filter( 'plugin_row_meta', 'duplicate_post_add_plugin_links', 10, 2 );
+	$container->get( Plugin_Upgrade::class )->upgrade();
+	$container->get( Welcome_Notice::class )->register_hooks();
+	$container->get( Legacy_Copy_Hooks::class )->register_hooks();
+	$container->get( Plugin_Links::class )->register_hooks();
 }
 
 /**
  * Plugin upgrade.
  *
+ * @deprecated 4.8 The plugin runs the upgrade routine itself.
+ * @codeCoverageIgnore
+ *
  * @return void
  */
 function duplicate_post_plugin_upgrade() {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	Service_Provider::get_container()->get( Plugin_Upgrade::class )->upgrade();
 }
 
 /**
  * Runs the upgrade routine for version 4.0 to update the options in the database.
  *
+ * @deprecated 4.8 The plugin runs the upgrade routine itself.
+ * @codeCoverageIgnore
+ *
  * @param array $defaults The default options to fall back on.
  *
  * @return void
  */
 function duplicate_post_migrate_show_links_in_options( $defaults ) {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	Service_Provider::get_container()->get( Plugin_Upgrade::class )->migrate_show_links_in_options( $defaults );
 }
 
 /**
  * Shows the welcome notice.
  *
+ * @deprecated 4.8 The plugin attaches a method of the Welcome_Notice class to the action instead.
+ *                 To switch the notice off, set the duplicate_post_show_notice site option to 0.
+ * @codeCoverageIgnore
+ *
  * @global string $wp_version The WordPress version string.
  *
  * @return void
  */
 function duplicate_post_show_update_notice() {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	Service_Provider::get_container()->get( Welcome_Notice::class )->show();
 }
 
 /**
  * Dismisses the notice.
  *
+ * @deprecated 4.8 The plugin attaches a method of the Welcome_Notice class to the action instead.
+ * @codeCoverageIgnore
+ *
  * @return bool
  */
 function duplicate_post_dismiss_notice() {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	return Service_Provider::get_container()->get( Welcome_Notice::class )->dismiss();
 }
 
@@ -169,7 +186,7 @@ function duplicate_post_copy_post_meta_info( $new_id = null, $post = null ) {
  * @return string|mixed
  */
 function duplicate_post_addslashes_deep( $value ) {
-	return Utils::recursively_slash_strings( $value );
+	return map_deep( $value, 'duplicate_post_addslashes_to_strings_only' );
 }
 
 /**
@@ -179,7 +196,7 @@ function duplicate_post_addslashes_deep( $value ) {
  * @return string|mixed
  */
 function duplicate_post_addslashes_to_strings_only( $value ) {
-	return Utils::addslashes_to_strings_only( $value );
+	return is_string( $value ) ? addslashes( $value ) : $value;
 }
 
 /**
@@ -244,18 +261,6 @@ function duplicate_post_copy_children( $new_id = null, $post = null, $status = '
 }
 
 /**
- * Copies Notes.
- *
- * @param int     $new_id The new post ID.
- * @param WP_Post $post   The original post object.
- *
- * @return void
- */
-function duplicate_post_copy_notes( $new_id, $post ) {
-	Service_Provider::get_container()->get( Notes_Copier::class )->copy( $new_id, $post, (int) get_option( 'duplicate_post_copydate' ) === 1 );
-}
-
-/**
  * Copies comments.
  *
  * The plugin attaches this function to the duplicate_post_after_duplicated action without arguments,
@@ -304,10 +309,15 @@ function duplicate_post_create_duplicate( $post, $status = '', $parent_id = '' )
 /**
  * Adds some links on the plugin page.
  *
+ * @deprecated 4.8 The plugin attaches a method of the Plugin_Links class to the filter instead.
+ * @codeCoverageIgnore
+ *
  * @param array<string> $links The links array.
  * @param string        $file  The file name.
  * @return array<string>
  */
 function duplicate_post_add_plugin_links( $links, $file ) {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8' );
+
 	return Service_Provider::get_container()->get( Plugin_Links::class )->add_documentation_link( $links, $file );
 }

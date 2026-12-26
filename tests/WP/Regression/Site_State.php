@@ -98,6 +98,7 @@ final class Site_State {
 			'duplicate_post_copytemplate'                 => '1',
 			'duplicate_post_copythumbnail'                => '1',
 			'duplicate_post_copytitle'                    => '1',
+			'duplicate_post_increase_menu_order_by'       => '',
 			'duplicate_post_show_link'                    => [
 				'new_draft'         => '1',
 				'clone'             => '1',
@@ -114,6 +115,8 @@ final class Site_State {
 			'duplicate_post_show_original_in_post_states' => '0',
 			'duplicate_post_show_original_meta_box'       => '0',
 			'duplicate_post_taxonomies_blacklist'         => [],
+			'duplicate_post_title_prefix'                 => '',
+			'duplicate_post_title_suffix'                 => '',
 			'duplicate_post_types_enabled'                => [ 'post', 'page' ],
 			'duplicate_post_version'                      => \DUPLICATE_POST_CURRENT_VERSION,
 		];

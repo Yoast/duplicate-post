@@ -22,7 +22,6 @@ final class Admin_Everything_On_Test extends Start_Up_TestCase {
 				[ 'duplicate_post_after_duplicated', 20, 'duplicate_post_copy_children' ],
 				[ 'duplicate_post_after_duplicated', 30, 'duplicate_post_copy_attachments' ],
 				[ 'duplicate_post_after_duplicated', 40, 'duplicate_post_copy_comments' ],
-				[ 'duplicate_post_after_duplicated', 45, 'duplicate_post_copy_notes' ],
 			],
 		);
 	}

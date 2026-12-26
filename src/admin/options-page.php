@@ -4,10 +4,11 @@ namespace Yoast\WP\Duplicate_Post\Admin;
 
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Class Options_Page.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options_Page {
 
@@ -127,14 +128,14 @@ class Options_Page {
 	 *
 	 * @return void
 	 */
-	public function register_capabilities() {
+	private function update_role_capabilities() {
 		if ( ! \current_user_can( 'promote_users' ) || ! $this->settings_updated() ) {
 			return;
 		}
 
 		$roles = $this->get_duplicate_post_roles();
 
-		foreach ( Utils::get_roles() as $name => $display_name ) {
+		foreach ( \wp_roles()->get_names() as $name => $display_name ) {
 			$role = \get_role( $name );
 
 			if ( ! $role->has_cap( 'copy_posts' ) && \in_array( $name, $roles, true ) ) {
@@ -157,7 +158,7 @@ class Options_Page {
 	 * @return void
 	 */
 	public function generate_page() {
-		$this->register_capabilities();
+		$this->update_role_capabilities();
 
 		require_once \DUPLICATE_POST_PATH . 'src/admin/views/options.php';
 	}
@@ -184,5 +185,21 @@ class Options_Page {
 		}
 
 		return $roles;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Registers the proper capabilities.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return void
+	 */
+	public function register_capabilities() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$this->update_role_capabilities();
 	}
 }

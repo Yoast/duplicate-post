@@ -9,6 +9,8 @@ use WP_Post;
  * Copies block-level Notes from one post to another.
  *
  * @since 4.7
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Notes_Copier {
 
@@ -115,7 +117,7 @@ class Notes_Copier {
 		$commentmeta = \get_comment_meta( $note->comment_ID );
 		foreach ( $commentmeta as $meta_key => $meta_values ) {
 			foreach ( $meta_values as $meta_value ) {
-				\add_comment_meta( $new_note_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
+				\add_comment_meta( $new_note_id, $meta_key, \map_deep( $meta_value, 'duplicate_post_addslashes_to_strings_only' ) );
 			}
 		}
 

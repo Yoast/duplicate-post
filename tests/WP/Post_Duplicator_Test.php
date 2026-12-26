@@ -34,10 +34,10 @@ final class Post_Duplicator_Test extends TestCase {
 	 * Tests whether the admin page is generated correctly.
 	 *
 	 * @covers ::create_duplicate
-	 * @covers ::get_default_options
-	 * @covers ::generate_copy_title
-	 * @covers ::generate_copy_status
-	 * @covers ::generate_copy_author
+	 * @covers ::get_default_copy_options
+	 * @covers ::get_copy_title
+	 * @covers ::get_copy_status
+	 * @covers ::get_copy_author
 	 * @covers ::set_modified
 	 *
 	 * @return void
@@ -49,5 +49,403 @@ final class Post_Duplicator_Test extends TestCase {
 		$id = $this->instance->create_duplicate( $post, [ 'copy_date' => true ] );
 
 		$this->assertIsInt( $id );
+	}
+
+	/**
+	 * Tests that an option of the caller decides for this one copy, and that the setting decides when the caller does not name it.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_from_settings
+	 * @covers ::merge_copy_options
+	 * @covers ::copy_parts
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_with_an_option_of_the_caller() {
+		\update_option( 'duplicate_post_copycomments', '1' );
+
+		$post = self::factory()->post->create_and_get();
+		self::factory()->comment->create( [ 'comment_post_ID' => $post->ID ] );
+
+		$as_the_setting_says = $this->instance->create_copy( $post );
+		$without_comments    = $this->instance->create_copy( $post, [ 'copy_comments' => false ] );
+
+		$this->assertIsInt( $as_the_setting_says );
+		$this->assertIsInt( $without_comments );
+		$this->assertNotSame( $as_the_setting_says, $without_comments );
+		$this->assertSame( [ $as_the_setting_says, $without_comments ], $this->get_copies_of( $post->ID ) );
+
+		$this->assertCount( 1, \get_comments( [ 'post_id' => $as_the_setting_says ] ) );
+		$this->assertCount( 0, \get_comments( [ 'post_id' => $without_comments ] ) );
+	}
+
+	/**
+	 * Tests that a status other than a draft is refused before anything is done.
+	 *
+	 * @covers ::create_copy
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_refuses_another_status() {
+		$post = self::factory()->post->create_and_get();
+
+		$actions_before = \did_action( 'duplicate_post_pre_copy' );
+		$posts_before   = $this->get_all_post_ids();
+
+		$result = $this->instance->create_copy( $post, [], 'publish' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'duplicate_post_invalid_status', $result->get_error_code() );
+		$this->assertFalse( $this->instance->is_refusal( $result ) );
+		$this->assertSame( $actions_before, \did_action( 'duplicate_post_pre_copy' ) );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Tests that a copy that is refused gives the same error from create_copy() and from the older method.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::create_duplicate_from_settings
+	 * @covers ::copy_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_of_a_post_type_that_is_not_enabled() {
+		\update_option( 'duplicate_post_types_enabled', [ 'page' ] );
+
+		$post         = self::factory()->post->create_and_get();
+		$posts_before = $this->get_all_post_ids();
+
+		$result     = $this->instance->create_copy( $post );
+		$old_result = $this->instance->create_duplicate_from_settings( $post );
+
+		$this->assertWPError( $result );
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+		$this->assertWPError( $old_result );
+		$this->assertSame( $result->get_error_code(), $old_result->get_error_code() );
+		$this->assertSame( $result->get_error_message(), $old_result->get_error_message() );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Tests the copy of a post with two child posts, one of which the user is not allowed to edit:
+	 * the child post that is copied gets the options and the status of the caller, and the other one is left out.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_from_settings
+	 * @covers ::copy_parts
+	 * @covers ::copy_children
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_with_child_posts_and_one_that_is_refused() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+		\update_option( 'duplicate_post_copycomments', '1' );
+		\update_option( 'duplicate_post_copystatus', '1' );
+
+		$author       = self::factory()->user->create( [ 'role' => 'author' ] );
+		$other_author = self::factory()->user->create( [ 'role' => 'author' ] );
+
+		$menu   = self::factory()->post->create_and_get( [ 'post_author' => $author ] );
+		$lunch  = self::factory()->post->create_and_get(
+			[
+				'post_author' => $author,
+				'post_parent' => $menu->ID,
+			],
+		);
+		$dinner = self::factory()->post->create_and_get(
+			[
+				'post_author' => $other_author,
+				'post_parent' => $menu->ID,
+			],
+		);
+		self::factory()->comment->create( [ 'comment_post_ID' => $lunch->ID ] );
+
+		\wp_set_current_user( $author );
+
+		$new_id = $this->instance->create_copy( $menu, [ 'copy_comments' => false ], 'draft' );
+
+		$this->assertSame( [ $new_id ], $this->get_copies_of( $menu->ID ) );
+		$this->assertSame( 'draft', \get_post_status( $new_id ) );
+
+		$copies_of_lunch = $this->get_copies_of( $lunch->ID );
+		$this->assertCount( 1, $copies_of_lunch );
+		$this->assertSame( $new_id, \get_post( $copies_of_lunch[0] )->post_parent );
+		$this->assertSame( 'draft', \get_post_status( $copies_of_lunch[0] ) );
+		$this->assertCount( 0, \get_comments( [ 'post_id' => $copies_of_lunch[0] ] ) );
+
+		$this->assertSame( [], $this->get_copies_of( $dinner->ID ) );
+	}
+
+	/**
+	 * Tests that a child post gets the options that the caller gave, also when the filter changed one of them
+	 * for its parent only.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_from_settings
+	 * @covers ::merge_copy_options
+	 * @covers ::copy_parts
+	 * @covers ::copy_children
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_gives_a_child_post_the_options_of_the_caller() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+
+		$parent = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		$child  = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $parent->ID,
+			],
+		);
+		self::factory()->comment->create( [ 'comment_post_ID' => $parent->ID ] );
+		self::factory()->comment->create( [ 'comment_post_ID' => $child->ID ] );
+
+		\add_filter(
+			'duplicate_post_copy_options',
+			static function ( $options, $post ) use ( $parent ) {
+				if ( $post->ID === $parent->ID ) {
+					$options['copy_comments'] = false;
+				}
+
+				return $options;
+			},
+			10,
+			2,
+		);
+
+		$new_id = $this->instance->create_copy( $parent, [ 'copy_comments' => true ] );
+
+		$copies_of_child = $this->get_copies_of( $child->ID );
+		$this->assertCount( 1, $copies_of_child );
+		$this->assertCount( 0, \get_comments( [ 'post_id' => $new_id ] ) );
+		$this->assertCount( 1, \get_comments( [ 'post_id' => $copies_of_child[0] ] ) );
+	}
+
+	/**
+	 * Tests that the child posts of a child post are copied below the copy of their parent, with the options
+	 * and the status of the caller, and that the older method copies them as the settings say.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::create_duplicate_from_settings
+	 * @covers ::copy_from_settings
+	 * @covers ::copy_children
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_with_child_posts_two_levels_deep() {
+		\update_option( 'duplicate_post_copychildren', '1' );
+		\update_option( 'duplicate_post_copycomments', '1' );
+		\update_option( 'duplicate_post_copystatus', '1' );
+
+		\wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$top    = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		$middle = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $top->ID,
+			],
+		);
+		$bottom = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $middle->ID,
+			],
+		);
+		self::factory()->comment->create( [ 'comment_post_ID' => $bottom->ID ] );
+
+		$new_id = $this->instance->create_copy( $top, [ 'copy_comments' => false ], 'draft' );
+
+		$copies_of_middle = $this->get_copies_of( $middle->ID );
+		$copies_of_bottom = $this->get_copies_of( $bottom->ID );
+		$this->assertCount( 1, $copies_of_middle );
+		$this->assertCount( 1, $copies_of_bottom );
+		$this->assertSame( $new_id, \get_post( $copies_of_middle[0] )->post_parent );
+		$this->assertSame( $copies_of_middle[0], \get_post( $copies_of_bottom[0] )->post_parent );
+		$this->assertSame( 'draft', \get_post_status( $copies_of_bottom[0] ) );
+		$this->assertCount( 0, \get_comments( [ 'post_id' => $copies_of_bottom[0] ] ) );
+
+		$other_new_id = $this->instance->create_duplicate_from_settings( $top );
+
+		$this->assertIsInt( $other_new_id );
+		$this->assertCount( 2, $this->get_copies_of( $middle->ID ) );
+		$this->assertCount( 2, $this->get_copies_of( $bottom->ID ) );
+
+		$other_copy_of_middle = \array_values( \array_diff( $this->get_copies_of( $middle->ID ), $copies_of_middle ) )[0];
+		$other_copy_of_bottom = \array_values( \array_diff( $this->get_copies_of( $bottom->ID ), $copies_of_bottom ) )[0];
+		$this->assertSame( $other_new_id, \get_post( $other_copy_of_middle )->post_parent );
+		$this->assertSame( $other_copy_of_middle, \get_post( $other_copy_of_bottom )->post_parent );
+		$this->assertSame( 'publish', \get_post_status( $other_copy_of_bottom ) );
+		$this->assertCount( 1, \get_comments( [ 'post_id' => $other_copy_of_bottom ] ) );
+	}
+
+	/**
+	 * Tests that the older method for the child posts copies them below the given post, with the given status.
+	 *
+	 * @covers ::copy_post_children
+	 * @covers ::copy_children
+	 *
+	 * @return void
+	 */
+	public function test_copy_post_children() {
+		\update_option( 'duplicate_post_copystatus', '1' );
+
+		\wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$parent     = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		$child      = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_parent' => $parent->ID,
+			],
+		);
+		$new_parent = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		$this->assertNull( $this->instance->copy_post_children( $new_parent, $parent, 'pending' ) );
+
+		$copies = $this->get_copies_of( $child->ID );
+		$this->assertCount( 1, $copies );
+		$this->assertSame( $new_parent, \get_post( $copies[0] )->post_parent );
+		$this->assertSame( 'pending', \get_post_status( $copies[0] ) );
+	}
+
+	/**
+	 * Tests that the caller gets a draft when it asks for one, also when the settings say that the status is copied,
+	 * and that the settings decide when the caller asks for no status.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_from_settings
+	 * @covers ::get_new_post_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_as_a_draft() {
+		\update_option( 'duplicate_post_copystatus', '1' );
+
+		\wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$post = self::factory()->post->create_and_get( [ 'post_status' => 'publish' ] );
+
+		$as_the_setting_says = $this->instance->create_copy( $post );
+		$as_a_draft          = $this->instance->create_copy( $post, [], 'draft' );
+
+		$this->assertSame( 'publish', \get_post_status( $as_the_setting_says ) );
+		$this->assertSame( 'draft', \get_post_status( $as_a_draft ) );
+	}
+
+	/**
+	 * Tests that a copy without custom fields has the featured image and the page template of the original,
+	 * and that it has neither when their own options are off too.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_parts
+	 * @covers ::copy_meta_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_without_custom_fields() {
+		$image = self::factory()->attachment->create();
+		$post  = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
+		\update_post_meta( $post->ID, '_thumbnail_id', $image );
+		\update_post_meta( $post->ID, '_wp_page_template', 'templates/wide.php' );
+		\update_post_meta( $post->ID, 'price', '12' );
+
+		$with_everything = $this->instance->create_copy( $post );
+		$without_fields  = $this->instance->create_copy( $post, [ 'copy_meta' => false ] );
+		$without_all     = $this->instance->create_copy(
+			$post,
+			[
+				'copy_meta'      => false,
+				'copy_thumbnail' => false,
+				'copy_template'  => false,
+			],
+		);
+
+		$this->assertSame( [ (string) $image ], \get_post_meta( $with_everything, '_thumbnail_id', false ) );
+		$this->assertSame( [ 'templates/wide.php' ], \get_post_meta( $with_everything, '_wp_page_template', false ) );
+		$this->assertSame( [ '12' ], \get_post_meta( $with_everything, 'price', false ) );
+
+		$this->assertSame( [ (string) $image ], \get_post_meta( $without_fields, '_thumbnail_id', false ) );
+		$this->assertSame( [ 'templates/wide.php' ], \get_post_meta( $without_fields, '_wp_page_template', false ) );
+		$this->assertSame( [], \get_post_meta( $without_fields, 'price', false ) );
+
+		$this->assertSame( [], \get_post_meta( $without_all, '_thumbnail_id', false ) );
+		$this->assertSame( [], \get_post_meta( $without_all, '_wp_page_template', false ) );
+		$this->assertSame( [], \get_post_meta( $without_all, 'price', false ) );
+	}
+
+	/**
+	 * Tests that a copy without taxonomies has the post format of the original, and no format when its own option is off too.
+	 *
+	 * @covers ::create_copy
+	 * @covers ::copy_parts
+	 * @covers ::copy_terms
+	 * @covers ::get_taxonomies_of_post_type
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_without_taxonomies() {
+		$post = self::factory()->post->create_and_get();
+		\wp_set_post_tags( $post->ID, [ 'a tag' ] );
+		\set_post_format( $post->ID, 'aside' );
+
+		$with_everything    = $this->instance->create_copy( $post );
+		$without_taxonomies = $this->instance->create_copy( $post, [ 'copy_taxonomies' => false ] );
+		$without_all        = $this->instance->create_copy(
+			$post,
+			[
+				'copy_taxonomies' => false,
+				'copy_format'     => false,
+			],
+		);
+
+		$this->assertSame( 'aside', \get_post_format( $with_everything ) );
+		$this->assertSame( [ 'a tag' ], \wp_get_post_tags( $with_everything, [ 'fields' => 'names' ] ) );
+
+		$this->assertSame( 'aside', \get_post_format( $without_taxonomies ) );
+		$this->assertSame( [], \wp_get_post_tags( $without_taxonomies, [ 'fields' => 'names' ] ) );
+
+		$this->assertFalse( \get_post_format( $without_all ) );
+		$this->assertSame( [], \wp_get_post_tags( $without_all, [ 'fields' => 'names' ] ) );
+	}
+
+	/**
+	 * Returns the IDs of all posts, of every type and status.
+	 *
+	 * @return array<int> The IDs.
+	 */
+	private function get_all_post_ids() {
+		$ids = \get_posts(
+			[
+				'post_type'   => 'any',
+				'post_status' => 'any',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+				'orderby'     => 'ID',
+				'order'       => 'ASC',
+			],
+		);
+
+		return \array_map( 'intval', $ids );
+	}
+
+	/**
+	 * Returns the IDs of the posts that are stored as a copy of a post.
+	 *
+	 * @param int $original_id The ID of the original.
+	 *
+	 * @return array<int> The IDs of the copies.
+	 */
+	private function get_copies_of( $original_id ) {
+		$copies = [];
+		foreach ( $this->get_all_post_ids() as $id ) {
+			if ( (int) \get_post_meta( $id, '_dp_original', true ) === $original_id ) {
+				$copies[] = $id;
+			}
+		}
+
+		return $copies;
 	}
 }

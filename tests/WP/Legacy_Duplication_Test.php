@@ -3,6 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -227,7 +229,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copythumbnail', '1' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 
 		$original      = $this->create_original_post();
 		$attachment_id = $this->create_real_attachment( $original->ID );
@@ -272,7 +274,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copyattachments', '0' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 		$this->assertFalse( \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_attachments' ) );
 
 		$original = $this->create_original_post();
@@ -351,13 +353,12 @@ final class Legacy_Duplication_Test extends TestCase {
 	/**
 	 * Tests that Notes and their block references are copied when enabled.
 	 *
-	 * @covers ::duplicate_post_copy_notes
+	 * @covers \Yoast\WP\Duplicate_Post\Notes_Copier::copy
 	 *
 	 * @return void
 	 */
 	public function test_copies_notes_and_remaps_block_references() {
 		\update_option( 'duplicate_post_copynotes', '1' );
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_notes', 45, 2 );
 
 		$original = $this->create_original_post();
 		$note_id  = $this->factory->comment->create(
@@ -387,7 +388,6 @@ final class Legacy_Duplication_Test extends TestCase {
 
 		$new_id = \duplicate_post_create_duplicate( $original );
 
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_notes', 45 );
 		$new_notes  = \get_comments(
 			[
 				'post_id' => $new_id,

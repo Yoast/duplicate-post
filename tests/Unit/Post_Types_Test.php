@@ -139,4 +139,56 @@ final class Post_Types_Test extends TestCase {
 		$this->assertFalse( $this->instance->is_enabled( 'product' ) );
 		$this->assertFalse( $this->instance->is_enabled( 1 ) );
 	}
+
+	/**
+	 * Tests whether WooCommerce counts as active, on one site and on a network.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Types::is_woocommerce_active
+	 *
+	 * @dataProvider provide_active_plugins
+	 *
+	 * @param array<int, string>|string $active_plugins   The plugins that are active on the site.
+	 * @param bool                      $is_multisite     Whether the site is part of a network.
+	 * @param array<string, int>|false  $sitewide_plugins The plugins that are active for the whole network.
+	 * @param bool                      $expected         The expected answer.
+	 *
+	 * @return void
+	 */
+	public function test_is_woocommerce_active( $active_plugins, $is_multisite, $sitewide_plugins, $expected ) {
+		Functions\expect( 'get_option' )
+			->once()
+			->with( 'active_plugins', [] )
+			->andReturn( $active_plugins );
+
+		Functions\when( 'is_multisite' )->justReturn( $is_multisite );
+
+		Functions\when( 'get_site_option' )->alias(
+			static function ( $name ) use ( $sitewide_plugins ) {
+				return ( $name === 'active_sitewide_plugins' ) ? $sitewide_plugins : false;
+			},
+		);
+
+		$this->assertSame( $expected, $this->instance->is_woocommerce_active() );
+	}
+
+	/**
+	 * Provides the active plugins of a site and of its network.
+	 *
+	 * @return array<string, array<int, array<int|string, string|int>|string|bool>>
+	 */
+	public static function provide_active_plugins() {
+		$for_the_network = [ 'woocommerce/woocommerce.php' => 1 ];
+
+		return [
+			'active on the site'                          => [ [ 'other/other.php', 'woocommerce/woocommerce.php' ], false, false, true ],
+			'not active on the site'                      => [ [ 'other/other.php' ], false, false, false ],
+			'a stored value that is no list'              => [ '', false, false, false ],
+			'another plugin in a folder with the name'    => [ [ 'woocommerce/other.php' ], false, false, false ],
+			'active for the network, not asked on a site' => [ [], false, $for_the_network, false ],
+			'active for the whole network'                => [ [], true, $for_the_network, true ],
+			'active on one site of a network'             => [ [ 'woocommerce/woocommerce.php' ], true, false, true ],
+			'not active anywhere on a network'            => [ [], true, [ 'other/other.php' => 1 ], false ],
+			'a network without a stored list'             => [ [], true, false, false ],
+		];
+	}
 }

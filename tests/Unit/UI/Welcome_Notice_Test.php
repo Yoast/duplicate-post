@@ -30,6 +30,53 @@ final class Welcome_Notice_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the notice and the request that closes it are attached only when the setting of the notice is on,
+	 * and that a network gets the notice in the admin of the network.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Welcome_Notice::register_hooks
+	 *
+	 * @dataProvider provide_settings_of_the_notice
+	 *
+	 * @param mixed     $setting          The stored setting of the notice.
+	 * @param bool      $is_network       Whether the site is part of a network.
+	 * @param int|false $on_site_notices  The priority of the notice among the notices of a site, false when it is not attached.
+	 * @param int|false $on_network_notes The priority of the notice among the notices of a network, false when it is not attached.
+	 * @param int|false $on_close_request The priority of the answer to the request that closes the notice, false when it is not attached.
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks( $setting, $is_network, $on_site_notices, $on_network_notes, $on_close_request ) {
+		Monkey\Functions\expect( 'get_site_option' )
+			->once()
+			->with( 'duplicate_post_show_notice' )
+			->andReturn( $setting );
+
+		Monkey\Functions\when( 'is_multisite' )->justReturn( $is_network );
+
+		$this->instance->register_hooks();
+
+		$this->assertSame( $on_site_notices, \has_action( 'admin_notices', [ $this->instance, 'show' ] ) );
+		$this->assertSame( $on_network_notes, \has_action( 'network_admin_notices', [ $this->instance, 'show' ] ) );
+		$this->assertSame( $on_close_request, \has_action( 'wp_ajax_duplicate_post_dismiss_notice', [ $this->instance, 'dismiss' ] ) );
+	}
+
+	/**
+	 * Provides stored settings of the notice, on a site and on a network, with what is attached.
+	 *
+	 * @return array<string, array<int, mixed>> The cases.
+	 */
+	public static function provide_settings_of_the_notice() {
+		return [
+			'on, as WordPress stores it'  => [ '1', false, 10, false, 10 ],
+			'on, as a number'             => [ 1, false, 10, false, 10 ],
+			'on, on a network'            => [ '1', true, false, 10, 10 ],
+			'off'                         => [ '0', false, false, false, false ],
+			'off, on a network'           => [ '0', true, false, false, false ],
+			'not stored'                  => [ false, false, false, false, false ],
+		];
+	}
+
+	/**
 	 * Tests that the notice is shown on the Dashboard and on the Plugins screen.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Welcome_Notice::show

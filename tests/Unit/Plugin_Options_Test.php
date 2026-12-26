@@ -70,24 +70,27 @@ final class Plugin_Options_Test extends TestCase {
 		$this->assertSame( '1', $this->instance->get( 'duplicate_post_copytitle' ) );
 		$this->assertSame( '0', $this->instance->get( 'duplicate_post_copydate' ) );
 		$this->assertSame( [ 'post', 'page' ], $this->instance->get( 'duplicate_post_types_enabled' ) );
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_title_prefix' ) );
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_title_suffix' ) );
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_increase_menu_order_by' ) );
 
 		$defaults = $this->instance->get_defaults();
 
-		$this->assertCount( 24, $defaults );
+		$this->assertCount( 27, $defaults );
 		foreach ( $defaults as $name => $value ) {
 			$this->assertSame( $value, $this->instance->get( $name ), 'The option ' . $name . ' does not have its value at install.' );
 		}
 	}
 
 	/**
-	 * Tests that an option that does not exist and has no value at install is false.
+	 * Tests that a name that is not an option of the plugin gives false.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Plugin_Options::get
 	 *
 	 * @return void
 	 */
-	public function test_get_an_option_without_a_value_at_install() {
-		$this->assertFalse( $this->instance->get( 'duplicate_post_title_prefix' ) );
+	public function test_get_a_name_that_is_not_an_option_of_the_plugin() {
+		$this->assertFalse( $this->instance->get( 'duplicate_post_not_an_option' ) );
 	}
 
 	/**
