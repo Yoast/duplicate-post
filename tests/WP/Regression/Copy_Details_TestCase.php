@@ -933,6 +933,69 @@ abstract class Copy_Details_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the attachments are copied only for a user who may upload files.
+	 * The documented function copies them for every user.
+	 *
+	 * @dataProvider provide_users_with_and_without_the_right_to_upload
+	 *
+	 * @param array<string, mixed> $request  The request: who makes it and what is stored.
+	 * @param array<string, int>   $expected The number of attachments of the copy, for each way to copy.
+	 *
+	 * @return void
+	 */
+	public function test_attachments_are_copied_only_for_a_user_who_may_upload_files( array $request, array $expected ) {
+		$original = self::factory()->post->create_and_get(
+			[
+				'post_status' => 'draft',
+				'post_author' => \get_current_user_id(),
+			],
+		);
+		$this->attach_image_to( $original->ID, 'test-image.jpg', '2020-03-01 10:00:00', true );
+
+		$copy = $this->copy( $original );
+
+		$this->assertCount( $expected[ $this->get_way_to_copy() ], $this->get_attachments_of( $copy->ID ) );
+	}
+
+	/**
+	 * Provides a user who may not upload files and a user who may, each with the number of attachments of the copy.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, int>}>
+	 */
+	public static function provide_users_with_and_without_the_right_to_upload() {
+		$settings = [ 'duplicate_post_copyattachments' => '1' ];
+
+		return [
+			'a contributor who may copy posts: may not upload files' => [
+				[
+					'role of the user' => 'contributor',
+					'rights'           => [
+						'contributor' => [ 'copy_posts' => true ],
+					],
+					'settings'         => $settings,
+				],
+				[
+					'the documented function' => 1,
+					'the bulk action'         => 0,
+				],
+			],
+			'an author who may copy posts: may upload files' => [
+				[
+					'role of the user' => 'author',
+					'rights'           => [
+						'author' => [ 'copy_posts' => true ],
+					],
+					'settings'         => $settings,
+				],
+				[
+					'the documented function' => 1,
+					'the bulk action'         => 1,
+				],
+			],
+		];
+	}
+
+	/**
 	 * Tests that an attachment whose file cannot be downloaded does not keep the other attachments out of the copy.
 	 *
 	 * @dataProvider provide_the_attachment_that_fails

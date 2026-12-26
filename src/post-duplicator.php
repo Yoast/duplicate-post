@@ -273,6 +273,7 @@ class Post_Duplicator {
 	 * and so does the post format when copy_taxonomies is off.
 	 * The author and the status of the copy follow the capabilities of the current user for the post type of the copy.
 	 * A copy that would be published or scheduled without the password of the original is a draft.
+	 * The attachments are copied only when the current user can upload files.
 	 * The copy is refused when Copy_Permissions::check_copy() refuses the post. Each child post is
 	 * checked on its own, and a child post that is refused is left out.
 	 *
@@ -325,7 +326,11 @@ class Post_Duplicator {
 			);
 		}
 
-		$options     = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
+		$options = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
+		if ( ! \current_user_can( 'upload_files' ) ) {
+			$options['copy_attachments'] = false;
+		}
+
 		$new_post_id = $this->store_copy( $post, $status, $parent_id, $options );
 
 		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {

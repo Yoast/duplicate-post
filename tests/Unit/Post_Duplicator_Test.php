@@ -822,6 +822,45 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the attachments of a post are not copied for a user who cannot upload files,
+	 * also when the setting and other code ask for them.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_with_checks
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_leaves_the_attachments_out_for_a_user_who_cannot_upload_files() {
+		$this->stub_wordpress_for_a_copy_from_settings( [ 'duplicate_post_copyattachments' => '1' ] );
+
+		$asked = [];
+		Monkey\Functions\when( '\current_user_can' )->alias(
+			static function ( $capability ) use ( &$asked ) {
+				$asked[] = $capability;
+
+				return false;
+			},
+		);
+
+		Monkey\Filters\expectApplied( 'duplicate_post_copy_options' )
+			->once()
+			->andReturnUsing(
+				function ( $options ) {
+					$this->assertTrue( $options['copy_attachments'] );
+
+					return $options;
+				},
+			);
+
+		Monkey\Functions\expect( '\get_post_thumbnail_id' )->never();
+
+		$this->assertSame( 999, $this->instance->create_copy( $this->mock_post() ) );
+		$this->assertContains( 'upload_files', $asked );
+	}
+
+	/**
 	 * Tests that create_copy() returns the ID of the new post, as the old method does for the same copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
