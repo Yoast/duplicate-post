@@ -448,7 +448,7 @@ class Post_Republisher {
 
 		$copy_taxonomies_options = [
 			'taxonomies_excludelist' => [],
-			'use_filters'            => false,
+			'use_filters'            => true,
 			'copy_format'            => true,
 		];
 		$this->post_duplicator->copy_post_taxonomies( $original_post_id, $post, $copy_taxonomies_options );
@@ -466,7 +466,7 @@ class Post_Republisher {
 
 		$copy_meta_options = [
 			'meta_excludelist' => [],
-			'use_filters'      => false,
+			'use_filters'      => true,
 			'copy_thumbnail'   => true,
 			'copy_template'    => true,
 		];
