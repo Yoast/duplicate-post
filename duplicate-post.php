@@ -33,6 +33,7 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
@@ -60,6 +61,13 @@ if ( is_readable( $duplicate_post_autoload_file ) ) {
 if ( class_exists( Duplicate_Post::class ) ) {
 	// Initialize the main autoloaded class.
 	add_action( 'plugins_loaded', '__duplicate_post_main' );
+
+	register_activation_hook(
+		__FILE__,
+		static function () {
+			Service_Provider::get_container()->get( Plugin_Upgrade::class )->upgrade();
+		},
+	);
 }
 
 /**
