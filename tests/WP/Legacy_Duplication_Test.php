@@ -856,4 +856,29 @@ final class Legacy_Duplication_Test extends TestCase {
 		$this->assertSame( '', \get_post_meta( $target_id, 'excluded_key', true ) );
 		$this->assertSame( 'value', \get_post_meta( $target_id, 'included_key', true ) );
 	}
+
+	/**
+	 * Tests that removing a Note reference keeps the backslashes of the content.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Notes_Cleaner::clean
+	 *
+	 * @return void
+	 */
+	public function test_cleaning_notes_keeps_backslashes() {
+		global $wpdb;
+		$original = $this->create_original_post();
+		$content  = '<!-- wp:paragraph {"className":"a\u002d\u002db","metadata":{"noteId":' . 999_999 . '}} -->' . "\n" . '<p>C:\temp</p>' . "\n<!-- /wp:paragraph -->";
+		// Bypass post update hooks so the fixture keeps the exact content.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$wpdb->update( $wpdb->posts, [ 'post_content' => $content ], [ 'ID' => $original->ID ] );
+		\clean_post_cache( $original->ID );
+
+		( new Notes_Cleaner() )->clean( $original->ID );
+
+		$new_content = \get_post_field( 'post_content', $original->ID );
+
+		$this->assertStringNotContainsString( 'noteId', $new_content );
+		$this->assertStringContainsString( 'a\u002d\u002db', $new_content );
+		$this->assertStringContainsString( '<p>C:\temp</p>', $new_content );
+	}
 }

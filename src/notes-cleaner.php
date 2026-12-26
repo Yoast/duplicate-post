@@ -49,10 +49,12 @@ class Notes_Cleaner {
 		}
 
 		\wp_update_post(
-			[
-				'ID'           => $post_id,
-				'post_content' => \serialize_blocks( $blocks ),
-			],
+			\wp_slash(
+				[
+					'ID'           => $post_id,
+					'post_content' => \serialize_blocks( $blocks ),
+				],
+			),
 		);
 	}
 
