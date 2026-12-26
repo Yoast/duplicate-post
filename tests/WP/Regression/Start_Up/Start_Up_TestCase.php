@@ -153,6 +153,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'admin_notices', 10 ],
 			[ 'before_delete_post', 10 ],
 			[ 'display_post_states', 10 ],
+			[ 'duplicate_post_after_duplicated', 46 ],
 			[ 'duplicate_post_after_rewriting', 10 ],
 			[ 'duplicate_post_copy_options', 1 ],
 			[ 'duplicate_post_excludelist_filter', 10 ],

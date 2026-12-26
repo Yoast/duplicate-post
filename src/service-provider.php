@@ -55,6 +55,7 @@ class Service_Provider {
 	 */
 	private const CONSTRUCTOR_ARGUMENTS = [
 		Plugin_Options::class           => [],
+		Notes_Cleaner::class            => [],
 		Permissions_Helper::class       => [ Plugin_Options::class ],
 		Post_Types::class               => [ Plugin_Options::class ],
 		Copy_Links::class               => [],
@@ -75,6 +76,7 @@ class Service_Provider {
 			Welcome_Notice::class,
 			Legacy_Copy_Hooks::class,
 			Plugin_Links::class,
+			Notes_Cleaner::class,
 		],
 
 		Edit_Screen::class              => [],
