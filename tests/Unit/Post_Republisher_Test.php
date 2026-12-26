@@ -224,10 +224,11 @@ final class Post_Republisher_Test extends TestCase {
 	 * @param WP_Post|Mockery\MockInterface $copy            The copy.
 	 * @param WP_Post|Mockery\MockInterface $original        The original.
 	 * @param string                        $expected_status The status that the original gets.
+	 * @param bool                          $preserve_date   Whether the copy must leave the original dates alone.
 	 *
 	 * @return void
 	 */
-	private function expect_republish( $copy, $original, $expected_status = 'publish' ) {
+	private function expect_republish( $copy, $original, $expected_status = 'publish', $preserve_date = false ) {
 		Monkey\Actions\expectDone( 'duplicate_post_before_republish' )
 			->once()
 			->with( $copy, $original );
@@ -263,8 +264,19 @@ final class Post_Republisher_Test extends TestCase {
 			->once()
 			->with(
 				Mockery::on(
-					static function ( $post ) use ( $expected_status ) {
-						return $post->ID === 1 && $post->post_name === 'the-original' && $post->post_status === $expected_status;
+					static function ( $post ) use ( $expected_status, $preserve_date ) {
+						if ( $post->ID !== 1 || $post->post_name !== 'the-original' || $post->post_status !== $expected_status ) {
+							return false;
+						}
+
+						if ( ! $preserve_date ) {
+							return true;
+						}
+
+						return empty( $post->post_date )
+							&& empty( $post->post_date_gmt )
+							&& empty( $post->post_modified )
+							&& empty( $post->post_modified_gmt );
 					},
 				),
 			)
@@ -764,7 +776,47 @@ final class Post_Republisher_Test extends TestCase {
 		Monkey\Functions\expect( '\kses_init_filters' )
 			->once();
 
+		Monkey\Functions\expect( 'get_option' )
+			->with( 'duplicate_post_preserve_date_on_scheduled_republish' )
+			->once()
+			->andReturn( '0' );
+
 		$this->expect_republish( $copy, $original );
+		$this->expect_deleted_copy( 123, 1 );
+
+		$this->instance->republish_scheduled_post( $copy );
+	}
+
+	/**
+	 * Tests that a scheduled copy keeps the publish date of its original when the option is enabled.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
+	 *
+	 * @return void
+	 */
+	public function test_republish_scheduled_post_preserves_original_date_when_enabled() {
+		list( $copy, $original ) = $this->stub_copy();
+
+		$copy->post_date         = '2020-06-06 12:00:00';
+		$copy->post_date_gmt     = '2020-06-06 10:00:00';
+		$copy->post_modified     = '2020-06-06 12:00:00';
+		$copy->post_modified_gmt = '2020-06-06 10:00:00';
+
+		Monkey\Functions\expect( '\kses_remove_filters' )
+			->once();
+
+		Monkey\Functions\expect( '\kses_init_filters' )
+			->once();
+
+		Monkey\Functions\expect( 'get_option' )
+			->with( 'duplicate_post_preserve_date_on_scheduled_republish' )
+			->once()
+			->andReturn( '1' );
+
+		$this->expect_republish( $copy, $original, 'publish', true );
 		$this->expect_deleted_copy( 123, 1 );
 
 		$this->instance->republish_scheduled_post( $copy );

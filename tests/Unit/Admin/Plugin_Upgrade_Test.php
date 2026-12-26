@@ -602,6 +602,7 @@ final class Plugin_Upgrade_Test extends TestCase {
 			'duplicate_post_show_original_column'         => '0',
 			'duplicate_post_show_original_in_post_states' => '0',
 			'duplicate_post_show_original_meta_box'       => '0',
+			'duplicate_post_preserve_date_on_scheduled_republish' => '0',
 			'duplicate_post_show_link'                    => [
 				'new_draft'         => '1',
 				'clone'             => '1',

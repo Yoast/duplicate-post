@@ -52,7 +52,7 @@ final class Options_Test extends TestCase {
 		$registered = [];
 
 		Monkey\Functions\expect( '\register_setting' )
-			->times( 28 )
+			->times( 29 )
 			->andReturnUsing(
 				static function ( $group, $name ) use ( &$registered ) {
 					$registered[ $name ] = $group;
@@ -77,6 +77,7 @@ final class Options_Test extends TestCase {
 				'duplicate_post_copyattachments',
 				'duplicate_post_copychildren',
 				'duplicate_post_copycomments',
+				'duplicate_post_preserve_date_on_scheduled_republish',
 				'duplicate_post_copymenuorder',
 				'duplicate_post_title_prefix',
 				'duplicate_post_title_suffix',
