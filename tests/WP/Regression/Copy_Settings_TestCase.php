@@ -40,12 +40,17 @@ abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 	 *
 	 * @dataProvider provide_changed_settings
 	 *
-	 * @param array<string, mixed> $settings   The settings that were changed before the request.
-	 * @param array<string, mixed> $difference The parts of the copy that differ from a copy made with the installed settings.
+	 * @param array<string, mixed>      $settings        The settings that were changed before the request.
+	 * @param array<string, mixed>      $difference      The parts of the copy that differ from a copy made with the installed settings.
+	 * @param array<string, mixed>|null $bulk_difference The same for a copy made by the bulk action, when it differs in other parts.
 	 *
 	 * @return void
 	 */
-	public function test_setting_changes_its_own_part_of_the_copy( array $settings, array $difference ) {
+	public function test_setting_changes_its_own_part_of_the_copy( array $settings, array $difference, $bulk_difference = null ) {
+		if ( $bulk_difference !== null && $this->get_way_to_copy() === 'the bulk action' ) {
+			$difference = $bulk_difference;
+		}
+
 		foreach ( $settings as $name => $value ) {
 			$this->assertSame( $value, \get_option( $name ), 'The setting ' . $name . ' was not stored before the request.' );
 		}
@@ -62,7 +67,7 @@ abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 	/**
 	 * Provides one changed setting per case, and what it changes in the copy.
 	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>}>
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>, 2?: array<string, mixed>}>
 	 */
 	public static function provide_changed_settings() {
 		return [
@@ -81,12 +86,25 @@ abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 					'date GMT' => 'of the original',
 				],
 			],
-			'"Status" ticked: WordPress gives a published copy an address and a GMT date' => [
+			'"Status" ticked: the copy loses the password, and the bulk action does not publish it' => [
 				[ 'duplicate_post_copystatus' => '1' ],
 				[
 					'status'   => 'publish',
 					'slug'     => 'the-original-title-with-a-sign',
 					'date GMT' => 'the moment of the copy',
+				],
+				[],
+			],
+			'"Status" and "Password" ticked: WordPress gives a published copy an address and a GMT date' => [
+				[
+					'duplicate_post_copystatus'   => '1',
+					'duplicate_post_copypassword' => '1',
+				],
+				[
+					'status'   => 'publish',
+					'slug'     => 'the-original-title-with-a-sign',
+					'date GMT' => 'the moment of the copy',
+					'password' => 'secret',
 				],
 			],
 			'"Slug" ticked' => [

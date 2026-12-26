@@ -27,6 +27,13 @@ class Copy_Permissions {
 	private const CANNOT_EDIT_ERROR_CODE = 'duplicate_post_cannot_edit';
 
 	/**
+	 * The code of the error for a post of a post type of which the user may not create posts.
+	 *
+	 * @var string
+	 */
+	private const CANNOT_CREATE_ERROR_CODE = 'duplicate_post_cannot_create';
+
+	/**
 	 * The code of the error for a post that is a Rewrite & Republish copy.
 	 *
 	 * @var string
@@ -48,6 +55,7 @@ class Copy_Permissions {
 	public const ERROR_CODES = [
 		self::CANNOT_COPY_ERROR_CODE,
 		self::CANNOT_EDIT_ERROR_CODE,
+		self::CANNOT_CREATE_ERROR_CODE,
 		self::IS_REWRITE_COPY_ERROR_CODE,
 		self::POST_TYPE_NOT_ENABLED_ERROR_CODE,
 	];
@@ -87,11 +95,28 @@ class Copy_Permissions {
 	}
 
 	/**
-	 * Determines if the current user can copy a post, or start a Rewrite & Republish of it.
+	 * Determines if the current user can create posts of a post type.
+	 *
+	 * A post type that is not registered has the capability to edit posts.
+	 *
+	 * @param string $post_type The post type.
+	 *
+	 * @return bool Whether the current user can create posts of the post type.
+	 */
+	public function can_user_create_posts( $post_type ) {
+		$post_type_object = \get_post_type_object( $post_type );
+
+		return \current_user_can( ( $post_type_object !== null ) ? $post_type_object->cap->create_posts : 'edit_posts' );
+	}
+
+	/**
+	 * Determines if the current user can copy posts and can edit a post.
+	 *
+	 * A Rewrite & Republish of the post needs these two rights. A copy needs more: see check_copy().
 	 *
 	 * @param WP_Post $post The post.
 	 *
-	 * @return bool Whether the current user can copy the post.
+	 * @return bool Whether the current user can copy posts and can edit the post.
 	 */
 	public function can_user_copy_post( WP_Post $post ) {
 		return $this->can_user_copy() && \current_user_can( 'edit_post', $post->ID );
@@ -127,6 +152,13 @@ class Copy_Permissions {
 			return new WP_Error(
 				self::CANNOT_EDIT_ERROR_CODE,
 				\__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ),
+			);
+		}
+
+		if ( ! $this->can_user_create_posts( $post->post_type ) ) {
+			return new WP_Error(
+				self::CANNOT_CREATE_ERROR_CODE,
+				\__( 'You aren\'t allowed to create posts of this type', 'duplicate-post' ),
 			);
 		}
 

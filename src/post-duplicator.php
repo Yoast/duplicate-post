@@ -271,6 +271,9 @@ class Post_Duplicator {
 	 * The child posts are copied with the same options and the same status.
 	 * The featured image and the page template follow their own options when copy_meta is off,
 	 * and so does the post format when copy_taxonomies is off.
+	 * The author and the status of the copy follow the capabilities of the current user for the post type of the copy.
+	 * A copy that would be published or scheduled without the password of the original is a draft.
+	 * The attachments are copied only when the current user can upload files.
 	 * The copy is refused when Copy_Permissions::check_copy() refuses the post. Each child post is
 	 * checked on its own, and a child post that is refused is left out.
 	 *
@@ -323,7 +326,11 @@ class Post_Duplicator {
 			);
 		}
 
-		$options     = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
+		$options = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
+		if ( ! \current_user_can( 'upload_files' ) ) {
+			$options['copy_attachments'] = false;
+		}
+
 		$new_post_id = $this->store_copy( $post, $status, $parent_id, $options );
 
 		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {
@@ -354,6 +361,8 @@ class Post_Duplicator {
 	 */
 	private function store_copy( WP_Post $post, $status, $parent_id, array $options ) {
 		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id, $options );
+		$new_post = $this->limit_new_post_to_post_type_capabilities( $new_post, $post, $status, $options );
+		$new_post = $this->keep_copy_without_password_unpublished( $new_post, $post );
 
 		/** This filter is documented in src/post-duplicator.php */
 		$new_post    = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
@@ -365,6 +374,57 @@ class Post_Duplicator {
 		}
 
 		return $new_post_id;
+	}
+
+	/**
+	 * Gives a new post the author and the status that the current user may give to a post of its post type.
+	 *
+	 * A status that publishes the post or makes it private becomes 'pending' when the current user cannot publish posts of that type.
+	 * A post type that is not registered has the capabilities for posts.
+	 *
+	 * @param array<string, int|string>                         $new_post The values for the new post.
+	 * @param WP_Post                                           $post     The original post object.
+	 * @param string                                            $status   The intended destination status.
+	 * @param array<string, bool|int|string|array<int, string>> $options  The options of the copy.
+	 *
+	 * @return array<string, int|string> The values for the new post.
+	 */
+	private function limit_new_post_to_post_type_capabilities( array $new_post, WP_Post $post, $status, array $options ) {
+		$post_type_object = \get_post_type_object( $post->post_type );
+		$publish          = ( $post_type_object !== null ) ? $post_type_object->cap->publish_posts : 'publish_posts';
+		$edit_others      = ( $post_type_object !== null ) ? $post_type_object->cap->edit_others_posts : 'edit_others_posts';
+
+		$new_post['post_author'] = \wp_get_current_user()->ID;
+		if ( $options['copy_author'] && \current_user_can( $edit_others ) ) {
+			$new_post['post_author'] = $post->post_author;
+		}
+
+		if ( $post->post_type !== 'attachment' && $options['copy_status'] ) {
+			$new_post['post_status'] = ( empty( $status ) ) ? $post->post_status : $status;
+			if ( \in_array( $new_post['post_status'], [ 'publish', 'future', 'private' ], true ) && ! \current_user_can( $publish ) ) {
+				$new_post['post_status'] = 'pending';
+			}
+		}
+
+		return $new_post;
+	}
+
+	/**
+	 * Makes a new post a draft when it would be published or scheduled without the password of the original.
+	 *
+	 * @param array<string, int|string> $new_post The values for the new post.
+	 * @param WP_Post                   $post     The original post object.
+	 *
+	 * @return array<string, int|string> The values for the new post.
+	 */
+	private function keep_copy_without_password_unpublished( array $new_post, WP_Post $post ) {
+		if ( $post->post_password !== '' && $new_post['post_password'] === ''
+			&& \in_array( $new_post['post_status'], [ 'publish', 'future' ], true )
+		) {
+			$new_post['post_status'] = 'draft';
+		}
+
+		return $new_post;
 	}
 
 	/**
