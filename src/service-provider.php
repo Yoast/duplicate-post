@@ -16,6 +16,7 @@ use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Link_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
+use Yoast\WP\Duplicate_Post\Routes\Info_Route;
 use Yoast\WP\Duplicate_Post\Tasks\Info_Task;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
@@ -172,6 +173,7 @@ class Service_Provider {
 		WPML_Translations::class        => [ Post_Duplicator::class ],
 
 		Info_Task::class                => [ Copy_Links::class ],
+		Info_Route::class               => [ Info_Task::class, Plugin_Upgrade::class ],
 	];
 
 	/**

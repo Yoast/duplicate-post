@@ -232,6 +232,18 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Asks for the copy information of a post, the way other software does.
+	 *
+	 * @param string $way     The way to ask: "the REST route".
+	 * @param int    $post_id The post.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function get_copy_info( $way, $post_id ) {
+		return $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post_id );
+	}
+
+	/**
 	 * Asks which bulk actions the plugin adds to the list of posts of a type.
 	 *
 	 * @param string $post_type The post type.

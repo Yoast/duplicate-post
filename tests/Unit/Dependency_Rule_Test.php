@@ -6,8 +6,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
  * Tests that the central classes of the plugin do not depend on the classes around them.
  *
  * The central classes are the files in the root of src/. The classes around them are in the folders
- * for the admin screens, the user interface, the request handlers, the watchers, the other plugins
- * and the tasks.
+ * for the admin screens, the user interface, the request handlers, the watchers, the other plugins,
+ * the tasks and the REST routes.
  *
  * @coversNothing
  */
@@ -32,6 +32,7 @@ final class Dependency_Rule_Test extends TestCase {
 		'Admin',
 		'Compat',
 		'Handlers',
+		'Routes',
 		'Tasks',
 		'UI',
 		'Watchers',

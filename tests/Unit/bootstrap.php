@@ -7,6 +7,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
+use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\REST_Server_Double;
 use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\WP_Error_Double;
 
 \define( 'OBJECT', 'OBJECT' );
@@ -25,3 +26,4 @@ require_once __DIR__ . '/../../vendor/yoast/wp-test-utils/src/BrainMonkey/bootst
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 \class_alias( WP_Error_Double::class, 'WP_Error' );
+\class_alias( REST_Server_Double::class, 'WP_REST_Server' );

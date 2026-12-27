@@ -35,6 +35,7 @@
 
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
+use Yoast\WP\Duplicate_Post\Routes\Info_Route;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 
@@ -66,6 +67,13 @@ if ( class_exists( Duplicate_Post::class ) ) {
 		__FILE__,
 		static function () {
 			Service_Provider::get_container()->get( Plugin_Upgrade::class )->upgrade();
+		},
+	);
+
+	add_action(
+		'rest_api_init',
+		static function () {
+			Service_Provider::get_container()->get( Info_Route::class )->register_routes();
 		},
 	);
 }
