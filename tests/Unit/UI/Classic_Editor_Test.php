@@ -321,7 +321,7 @@ final class Classic_Editor_Test extends TestCase {
 			->never();
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -362,7 +362,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( $post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -397,7 +397,7 @@ final class Classic_Editor_Test extends TestCase {
 			->never();
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->never();
 
 		$this->link_builder
@@ -428,7 +428,7 @@ final class Classic_Editor_Test extends TestCase {
 			->never();
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
 

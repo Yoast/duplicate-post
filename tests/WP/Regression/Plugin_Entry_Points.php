@@ -17,6 +17,13 @@ use WP_REST_Request;
 trait Plugin_Entry_Points {
 
 	/**
+	 * The way in which the tests of the class make a copy: "the documented function" or "the bulk action".
+	 *
+	 * @return string
+	 */
+	abstract protected function get_way_to_copy();
+
+	/**
 	 * Does what WordPress does for a wp-admin page after it loaded the plugins and before it shows the page:
 	 * it builds the admin menu and announces that wp-admin starts.
 	 *
@@ -30,6 +37,15 @@ trait Plugin_Entry_Points {
 		require \ABSPATH . 'wp-admin/menu.php';
 
 		$this->let_wordpress_announce( 'admin_init' );
+	}
+
+	/**
+	 * Does what WordPress does when the plugin is activated, after it loaded the main file of the plugin.
+	 *
+	 * @return void
+	 */
+	protected function activate_plugin() {
+		$this->let_wordpress_announce( 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), false );
 	}
 
 	/**
@@ -227,6 +243,19 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Asks which links the list of posts shows under a post.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return array<int, string> The names of the links that the plugins add.
+	 */
+	protected function get_row_links( WP_Post $post ) {
+		$hook_name = ( \is_post_type_hierarchical( $post->post_type ) ) ? 'page_row_actions' : 'post_row_actions';
+
+		return \array_keys( $this->let_wordpress_ask( $hook_name, [], $post ) );
+	}
+
+	/**
 	 * Does a bulk action on the list of posts of a type.
 	 *
 	 * @param string          $action    The name of the action, the way the form of the list sends it.
@@ -286,7 +315,10 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
-	 * Copies a post the way other code does, with the documented function.
+	 * Copies a post in the way that the test class asks for.
+	 *
+	 * The bulk action "Clone" takes no status and no parent. So a copy that passes one is
+	 * always made with the documented function.
 	 *
 	 * @param WP_Post $post         The post to copy.
 	 * @param mixed   ...$arguments The status and the parent of the copy, as far as the other code gives them.
@@ -294,7 +326,64 @@ trait Plugin_Entry_Points {
 	 * @return mixed What the plugin hands back: the ID of the copy when it made one.
 	 */
 	protected function copy_post( WP_Post $post, ...$arguments ) {
+		if ( $arguments === [] && $this->get_way_to_copy() === 'the bulk action' ) {
+			return $this->copy_post_with_bulk_action( $post );
+		}
+
+		return $this->copy_post_with_documented_function( $post, ...$arguments );
+	}
+
+	/**
+	 * Copies a post the way other code does, with the documented function.
+	 *
+	 * @param WP_Post $post         The post to copy.
+	 * @param mixed   ...$arguments The status and the parent of the copy, as far as the other code gives them.
+	 *
+	 * @return mixed What the plugin hands back: the ID of the copy when it made one.
+	 */
+	protected function copy_post_with_documented_function( WP_Post $post, ...$arguments ) {
 		return \duplicate_post_create_duplicate( $post, ...$arguments );
+	}
+
+	/**
+	 * Copies a post the way a user does who ticks it in the list of posts and chooses the bulk action "Clone".
+	 *
+	 * The bulk action hands back an address. The copy is the post that was added and that names the post as its original.
+	 *
+	 * @param WP_Post $post The post to copy.
+	 *
+	 * @return int|null The ID of the copy, or nothing when no copy was made.
+	 */
+	private function copy_post_with_bulk_action( WP_Post $post ) {
+		$posts_before = $this->get_all_post_ids();
+
+		$this->do_bulk_action( 'duplicate_post_bulk_clone', $post->post_type, [ $post->ID ] );
+
+		foreach ( \array_diff( $this->get_all_post_ids(), $posts_before ) as $added_id ) {
+			$original = $this->get_original_of( $added_id );
+
+			if ( $original instanceof WP_Post && $original->ID === $post->ID ) {
+				return $added_id;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Reads the IDs of all posts of the site, whatever their type and status.
+	 *
+	 * @return array<int, int>
+	 */
+	private function get_all_post_ids() {
+		return \get_posts(
+			[
+				'post_type'   => \array_values( \get_post_types() ),
+				'post_status' => \array_values( \get_post_stati() ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			],
+		);
 	}
 
 	/**

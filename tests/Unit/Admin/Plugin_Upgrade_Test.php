@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Admin;
 use Brain\Monkey;
 use Mockery;
 use WP_Role;
+use WP_User;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
@@ -128,6 +129,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 
 		Monkey\Functions\expect( 'get_role' )
 			->never();
+		Monkey\Functions\expect( 'wp_get_current_user' )
+			->never();
 
 		$this->instance->upgrade();
 
@@ -136,7 +139,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that a new install gives the default roles the right to copy, and stores the default settings.
+	 * Tests that a new install gives the default roles the right to copy, builds the rights of the
+	 * current user again after that, and stores the default settings.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::upgrade
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade::get_installed_version
@@ -146,15 +150,44 @@ final class Plugin_Upgrade_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_on_a_new_install() {
+		$roles_that_can_copy = [];
+
 		$editor = Mockery::mock( WP_Role::class );
 		$editor
 			->expects( 'add_cap' )
-			->with( 'copy_posts' );
+			->with( 'copy_posts' )
+			->andReturnUsing(
+				static function () use ( &$roles_that_can_copy ) {
+					$roles_that_can_copy[] = 'editor';
+				},
+			);
 
 		$administrator = Mockery::mock( WP_Role::class );
 		$administrator
 			->expects( 'add_cap' )
-			->with( 'copy_posts' );
+			->with( 'copy_posts' )
+			->andReturnUsing(
+				static function () use ( &$roles_that_can_copy ) {
+					$roles_that_can_copy[] = 'administrator';
+				},
+			);
+
+		$roles_when_the_rights_are_built = null;
+
+		$user = Mockery::mock( WP_User::class );
+		$user
+			->expects( 'get_role_caps' )
+			->andReturnUsing(
+				static function () use ( &$roles_that_can_copy, &$roles_when_the_rights_are_built ) {
+					$roles_when_the_rights_are_built = $roles_that_can_copy;
+
+					return [];
+				},
+			);
+
+		Monkey\Functions\expect( 'wp_get_current_user' )
+			->once()
+			->andReturn( $user );
 
 		Monkey\Functions\expect( 'get_role' )
 			->once()
@@ -181,6 +214,7 @@ final class Plugin_Upgrade_Test extends TestCase {
 
 		$this->assert_same_options( $expected );
 		$this->assertSame( [ 'duplicate_post_version' ], $this->deleted_site_options );
+		$this->assertSame( [ 'editor', 'administrator' ], $roles_when_the_rights_are_built, 'The rights of the current user were built before the roles got the right to copy.' );
 	}
 
 	/**
@@ -225,6 +259,13 @@ final class Plugin_Upgrade_Test extends TestCase {
 				->with( $name )
 				->andReturn( $role );
 		}
+
+		$user = Mockery::mock( WP_User::class );
+		$user->expects( 'get_role_caps' );
+
+		Monkey\Functions\expect( 'wp_get_current_user' )
+			->once()
+			->andReturn( $user );
 
 		$this->instance->upgrade();
 
@@ -276,6 +317,8 @@ final class Plugin_Upgrade_Test extends TestCase {
 		$this->options['duplicate_post_show_adminbar'] = '1';
 
 		Monkey\Functions\expect( 'get_role' )
+			->never();
+		Monkey\Functions\expect( 'wp_get_current_user' )
 			->never();
 
 		$this->instance->upgrade();
@@ -333,6 +376,7 @@ final class Plugin_Upgrade_Test extends TestCase {
 		];
 
 		Monkey\Functions\when( 'get_role' )->justReturn( null );
+		Monkey\Functions\when( 'wp_get_current_user' )->justReturn( Mockery::mock( WP_User::class, [ 'get_role_caps' => [] ] ) );
 
 		$this->instance->upgrade();
 

@@ -177,6 +177,30 @@ final class Options_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the option for the password says what happens to a copy that does not get the password.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option
+	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_all_options
+	 *
+	 * @return void
+	 */
+	public function test_get_option_for_the_password() {
+		$this->assertSame(
+			[
+				'duplicate_post_copypassword' => [
+					'tab'         => 'what-to-copy',
+					'fieldset'    => 'elements-to-copy',
+					'type'        => 'checkbox',
+					'label'       => 'Password',
+					'value'       => 1,
+					'description' => 'if unchecked, copies of password-protected posts are saved as drafts',
+				],
+			],
+			$this->instance->get_option( 'duplicate_post_copypassword' ),
+		);
+	}
+
+	/**
 	 * Tests that retrieving a single, non-existent option, returns an empty array.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Admin\Options::get_option

@@ -141,6 +141,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	 */
 	protected function get_hooks_on_every_wp_admin_page() {
 		$hooks = [
+			[ 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],

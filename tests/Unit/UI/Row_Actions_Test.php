@@ -144,7 +144,7 @@ final class Row_Actions_Test extends TestCase {
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&amp;post=464';
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -190,7 +190,7 @@ final class Row_Actions_Test extends TestCase {
 		$post    = Mockery::mock( WP_Post::class );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -236,7 +236,7 @@ final class Row_Actions_Test extends TestCase {
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&amp;post=464';
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -282,7 +282,7 @@ final class Row_Actions_Test extends TestCase {
 		$post    = Mockery::mock( WP_Post::class );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
 

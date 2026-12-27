@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey;
 use Exception;
 use Mockery;
+use WP_Error;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
@@ -151,24 +152,24 @@ final class Bulk_Handler_Test extends TestCase {
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )->never();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post1 ) {
 					return $post === $post1;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post2 ) {
 					return $post === $post2;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		Monkey\Functions\expect( 'add_query_arg' )
 			->andReturnUsing(
@@ -198,7 +199,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->post_type = 'post';
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -217,7 +218,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( 2 );
 
@@ -255,7 +256,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$wp_error        = Mockery::mock( 'WP_Error' );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -274,7 +275,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -317,7 +318,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -337,7 +338,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -401,7 +402,7 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
@@ -418,12 +419,12 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( [ 'copy_children' => $grandparent_copies_children ] );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $posts[1] )
 			->andReturn( 11 );
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->times( $expected_copies )
 			->with( $posts[3] )
 			->andReturn( 13 );
@@ -486,16 +487,16 @@ final class Bulk_Handler_Test extends TestCase {
 
 		// The user may copy every page but page 2.
 		$this->copy_permissions
-			->allows( 'can_user_copy_post' )
+			->allows( 'check_copy' )
 			->andReturnUsing(
 				static function ( $post ) {
-					return ( $post->ID !== 2 );
+					return ( $post->ID !== 2 ) ? true : new WP_Error( 'duplicate_post_cannot_edit', 'The reason' );
 				},
 			);
 
 		$copied = [];
 		$this->post_duplicator
-			->allows( 'create_duplicate_from_settings' )
+			->allows( 'create_copy' )
 			->andReturnUsing(
 				static function ( $post ) use ( &$copied ) {
 					$copied[] = $post->ID;
@@ -562,7 +563,7 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 		Monkey\Functions\when( 'wp_get_post_parent_id' )->justReturn( 2 );
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
@@ -574,7 +575,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->never();
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $post )
 			->andReturn( 13 );

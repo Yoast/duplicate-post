@@ -168,11 +168,12 @@ class Options {
 				'value'    => 1,
 			],
 			'duplicate_post_copypassword'                 => [
-				'tab'      => 'what-to-copy',
-				'fieldset' => 'elements-to-copy',
-				'type'     => 'checkbox',
-				'label'    => \__( 'Password', 'duplicate-post' ),
-				'value'    => 1,
+				'tab'         => 'what-to-copy',
+				'fieldset'    => 'elements-to-copy',
+				'type'        => 'checkbox',
+				'label'       => \__( 'Password', 'duplicate-post' ),
+				'value'       => 1,
+				'description' => \__( 'if unchecked, copies of password-protected posts are saved as drafts', 'duplicate-post' ),
 			],
 			'duplicate_post_copyattachments'              => [
 				'tab'         => 'what-to-copy',

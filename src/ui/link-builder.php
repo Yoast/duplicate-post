@@ -70,6 +70,17 @@ class Link_Builder {
 	}
 
 	/**
+	 * Determines if the links that make a copy of a post should be displayed.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return bool Whether the links that make a copy should be displayed.
+	 */
+	public function should_copy_links_be_displayed( WP_Post $post ) {
+		return $this->should_links_be_displayed( $post ) && $this->copy_permissions->can_user_create_posts( $post->post_type );
+	}
+
+	/**
 	 * Builds URL for duplication action for the Rewrite & Republish feature.
 	 *
 	 * @param int|WP_Post $post    The post object or ID.
