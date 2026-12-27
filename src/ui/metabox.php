@@ -3,21 +3,37 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Duplicate Post class to manage the metabox.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Metabox {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder
+	 */
+	protected $link_builder;
 
 	/**
 	 * The options of the plugin.
@@ -29,12 +45,16 @@ class Metabox {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Link_Builder   $link_builder   Builds the links of the plugin.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Plugin_Options $plugin_options ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Link_Builder $link_builder, Plugin_Options $plugin_options ) {
+		$this->post_types     = $post_types;
+		$this->copy_links     = $copy_links;
+		$this->link_builder   = $link_builder;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -62,11 +82,11 @@ class Metabox {
 			return;
 		}
 
-		$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+		$enabled_post_types = $this->post_types->get_enabled();
 
 		if ( \in_array( $post_type, $enabled_post_types, true )
 			&& $post instanceof WP_Post ) {
-			$original_item = Utils::get_original( $post );
+			$original_item = $this->copy_links->get_original( $post );
 
 			if ( $original_item instanceof WP_Post ) {
 				\add_meta_box(
@@ -92,7 +112,7 @@ class Metabox {
 	 */
 	public function custom_metabox_html( $post, $metabox ) {
 		$original_item = $metabox['args']['original'];
-		if ( ! $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			?>
 		<p>
 			<input type="checkbox"
@@ -122,7 +142,7 @@ class Metabox {
 						],
 					],
 				),
-				Utils::get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
+				$this->link_builder->get_edit_or_view_link( $original_item ),  // phpcs:ignore WordPress.Security.EscapeOutput
 			);
 			?>
 		</p>

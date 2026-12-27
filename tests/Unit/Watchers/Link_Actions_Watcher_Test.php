@@ -4,8 +4,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Watchers;
 
 use Brain\Monkey;
 use Mockery;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 use Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher;
 
 /**
@@ -14,11 +14,11 @@ use Yoast\WP\Duplicate_Post\Watchers\Link_Actions_Watcher;
 final class Link_Actions_Watcher_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The edit screen of a post.
 	 *
-	 * @var Permissions_Helper
+	 * @var Edit_Screen|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $edit_screen;
 
 	/**
 	 * The instance.
@@ -35,12 +35,12 @@ final class Link_Actions_Watcher_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->edit_screen = Mockery::mock( Edit_Screen::class );
 
 		$this->instance = Mockery::mock(
 			Link_Actions_Watcher::class,
 		)->makePartial();
-		$this->instance->__construct( $this->permissions_helper );
+		$this->instance->__construct( $this->edit_screen );
 	}
 
 	/**
@@ -52,8 +52,8 @@ final class Link_Actions_Watcher_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Edit_Screen::class,
+			$this->getPropertyValue( $this->instance, 'edit_screen' ),
 		);
 	}
 
@@ -158,11 +158,11 @@ final class Link_Actions_Watcher_Test extends TestCase {
 
 		$_REQUEST['cloned'] = '1';
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
@@ -187,11 +187,11 @@ final class Link_Actions_Watcher_Test extends TestCase {
 
 		$_REQUEST['cloned'] = '1';
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnFalse();
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->never();
 
@@ -213,11 +213,11 @@ final class Link_Actions_Watcher_Test extends TestCase {
 	public function test_add_clone_admin_notice_block_editor() {
 		$_REQUEST['cloned'] = '1';
 
-		$this->permissions_helper
-			->expects( 'is_edit_post_screen' )
+		$this->edit_screen
+			->expects( 'is_edit_post' )
 			->andReturnTrue();
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnFalse();
 
@@ -241,7 +241,7 @@ final class Link_Actions_Watcher_Test extends TestCase {
 
 		$_REQUEST['rewriting'] = '1';
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnTrue();
 
@@ -263,7 +263,7 @@ final class Link_Actions_Watcher_Test extends TestCase {
 	public function test_add_rewrite_and_republish_admin_notice_not_classic() {
 		$_REQUEST['rewriting'] = '1';
 
-		$this->permissions_helper
+		$this->edit_screen
 			->expects( 'is_classic_editor' )
 			->andReturnFalse();
 

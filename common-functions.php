@@ -6,10 +6,10 @@
  * @since   2.0
  */
 
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Template_Tags;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Tests if post type is enabled to be copied.
@@ -55,5 +55,5 @@ function duplicate_post_clone_post_link( $link = null, $before = '', $after = ''
  * @return mixed Post data.
  */
 function duplicate_post_get_original( $post = null, $output = OBJECT ) {
-	return Utils::get_original( $post, $output );
+	return Service_Provider::get_container()->get( Copy_Links::class )->get_original( $post, $output );
 }

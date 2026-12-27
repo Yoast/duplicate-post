@@ -91,6 +91,151 @@ final class WPML_Translations_Test extends TestCase {
 	}
 
 	/**
+	 * Tests the registration of the hooks.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::register_hooks
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks() {
+		$this->instance->register_hooks();
+
+		$this->assertSame( 10, \has_action( 'duplicate_post_pre_copy', [ $this->instance, 'remember_selected_post' ] ) );
+		$this->assertSame( 10, \has_action( 'duplicate_post_after_duplicated', [ $this->instance, 'copy_translations_once' ] ) );
+		$this->assertSame( 11, \has_action( 'shutdown', [ $this->instance, 'copy_string_packages' ] ) );
+	}
+
+	/**
+	 * Tests that the translations are copied for the first post only that is copied during a request.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations_once
+	 *
+	 * @return void
+	 */
+	public function test_copy_translations_once() {
+		$this->sitepress
+			->expects( 'get_current_language' )
+			->once()
+			->andReturn( 'en' );
+
+		$this->sitepress
+			->expects( 'get_element_trid' )
+			->once()
+			->with( 1 )
+			->andReturn( null );
+
+		$this->instance->remember_selected_post( $this->original, 'draft', '' );
+		$this->instance->copy_translations_once( 2, $this->original, 'draft' );
+		$this->instance->copy_translations_once( 4, $this->original, 'draft' );
+	}
+
+	/**
+	 * Tests that the translations are copied for the selected post, and not for a child that is copied along and is finished first.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::remember_selected_post
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations_once
+	 *
+	 * @return void
+	 */
+	public function test_copy_translations_once_for_a_post_with_a_child() {
+		$child     = Mockery::mock( WP_Post::class );
+		$child->ID = 5;
+
+		$this->sitepress
+			->expects( 'get_current_language' )
+			->once()
+			->andReturn( 'en' );
+
+		$this->sitepress
+			->expects( 'get_element_trid' )
+			->once()
+			->with( 1 )
+			->andReturn( null );
+
+		$this->instance->remember_selected_post( $this->original, 'draft', '' );
+		$this->instance->remember_selected_post( $child, 'draft', 2 );
+		$this->instance->copy_translations_once( 6, $child, 'draft' );
+		$this->instance->copy_translations_once( 2, $this->original, 'draft' );
+	}
+
+	/**
+	 * Tests that the translations are copied for the second selected post when the copy of the first one was refused.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::remember_selected_post
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations_once
+	 *
+	 * @return void
+	 */
+	public function test_copy_translations_once_after_a_refused_copy() {
+		$refused     = Mockery::mock( WP_Post::class );
+		$refused->ID = 5;
+
+		$this->sitepress
+			->expects( 'get_current_language' )
+			->once()
+			->andReturn( 'en' );
+
+		$this->sitepress
+			->expects( 'get_element_trid' )
+			->once()
+			->with( 1 )
+			->andReturn( null );
+
+		$this->instance->remember_selected_post( $refused, 'draft', '' );
+		$this->instance->remember_selected_post( $this->original, 'draft', '' );
+		$this->instance->copy_translations_once( 2, $this->original, 'draft' );
+	}
+
+	/**
+	 * Tests that the translations are copied for a post that other code copies under a parent of its choice.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::remember_selected_post
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations_once
+	 *
+	 * @return void
+	 */
+	public function test_copy_translations_once_for_a_post_copied_under_a_given_parent() {
+		$this->sitepress
+			->expects( 'get_current_language' )
+			->once()
+			->andReturn( 'en' );
+
+		$this->sitepress
+			->expects( 'get_element_trid' )
+			->once()
+			->with( 1 )
+			->andReturn( null );
+
+		$this->instance->remember_selected_post( $this->original, 'draft', 9 );
+		$this->instance->copy_translations_once( 2, $this->original, 'draft' );
+	}
+
+	/**
+	 * Tests that the translations are not copied again after other code asked for them during the same request.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations
+	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations_once
+	 *
+	 * @return void
+	 */
+	public function test_copy_translations_once_after_other_code_copied_them() {
+		$this->sitepress
+			->expects( 'get_current_language' )
+			->once()
+			->andReturn( 'en' );
+
+		$this->sitepress
+			->expects( 'get_element_trid' )
+			->once()
+			->with( 1 )
+			->andReturn( null );
+
+		$this->instance->remember_selected_post( $this->original, 'draft', '' );
+		$this->instance->copy_translations( 2, $this->original, 'draft' );
+		$this->instance->copy_translations_once( 4, $this->original, 'draft' );
+	}
+
+	/**
 	 * Tests that the translation in each other language is copied and linked to the copy,
 	 * that the status is the empty default when none is given,
 	 * and that the copy is added to the copies that were made earlier in the request.
@@ -121,7 +266,7 @@ final class WPML_Translations_Test extends TestCase {
 
 		$this->set_the_global_variables( [ 5 => 6 ] );
 
-		$this->assertNull( $this->instance->copy_translations( 2, $this->original ) );
+		$this->instance->copy_translations( 2, $this->original );
 		$this->assertSame( [ 11, 12, 13 ], $this->asked_posts );
 		$this->assertSame(
 			[
@@ -133,7 +278,8 @@ final class WPML_Translations_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that a translation that could not be created is not linked to the copy, and that the next translation is still copied.
+	 * Tests that a translation that could not be created, or whose copy is refused, is not linked to the copy,
+	 * and that the next translation is still copied.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations
 	 *
@@ -156,41 +302,9 @@ final class WPML_Translations_Test extends TestCase {
 			->expects( 'set_element_language_details' )
 			->with( 23, 'post_page', 200, 'es', 'en' );
 
-		$this->assertNull( $this->instance->copy_translations( 2, $this->original, 'draft' ) );
+		$this->instance->copy_translations( 2, $this->original, 'draft' );
 		$this->assertSame( [ 11, 12, 13 ], $this->asked_posts );
 		$this->assertSame( [ 1 => 2 ], $GLOBALS['duplicated_posts'] );
-	}
-
-	/**
-	 * Tests that the copy of the translations stops at a translation whose copy is refused.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Compat\WPML_Translations::copy_translations
-	 *
-	 * @return void
-	 */
-	public function test_copy_translations_when_the_copy_is_refused() {
-		$translation = Mockery::mock( WP_Post::class );
-		$wp_error    = Mockery::mock( 'WP_Error' );
-
-		$this->expect_a_post_with_translations( $translation, Mockery::mock( WP_Post::class ) );
-
-		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
-			->with( $translation, 'draft' )
-			->andReturn( $wp_error );
-
-		$this->post_duplicator
-			->expects( 'is_refusal' )
-			->with( $wp_error )
-			->andReturn( true );
-
-		$this->sitepress
-			->expects( 'set_element_language_details' )
-			->never();
-
-		$this->assertSame( $wp_error, $this->instance->copy_translations( 2, $this->original, 'draft' ) );
-		$this->assertSame( [ 11 ], $this->asked_posts );
-		$this->assertSame( [], $GLOBALS['duplicated_posts'] );
 	}
 
 	/**
@@ -214,7 +328,7 @@ final class WPML_Translations_Test extends TestCase {
 			->expects( 'create_duplicate_from_settings' )
 			->never();
 
-		$this->assertNull( $this->instance->copy_translations( 2, $this->original, 'draft' ) );
+		$this->instance->copy_translations( 2, $this->original, 'draft' );
 		$this->assertSame( [], $GLOBALS['duplicated_posts'] );
 	}
 
@@ -432,11 +546,6 @@ final class WPML_Translations_Test extends TestCase {
 			->expects( 'create_duplicate_from_settings' )
 			->with( $translation, $status )
 			->andReturn( $result );
-
-		$this->post_duplicator
-			->expects( 'is_refusal' )
-			->with( $result )
-			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_wp_error' )
 			->once()

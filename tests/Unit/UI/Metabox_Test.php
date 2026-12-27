@@ -5,9 +5,11 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
+use Yoast\WP\Duplicate_Post\Post_Types;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
+use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 use Yoast\WP\Duplicate_Post\UI\Metabox;
 
 /**
@@ -16,11 +18,25 @@ use Yoast\WP\Duplicate_Post\UI\Metabox;
 final class Metabox_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links|Mockery\MockInterface
+	 */
+	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder|Mockery\MockInterface
+	 */
+	protected $link_builder;
 
 	/**
 	 * The instance.
@@ -46,12 +62,15 @@ final class Metabox_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->post_types = Mockery::mock( Post_Types::class );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
 
 		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
-		$this->instance = new Metabox( $this->permissions_helper, $this->plugin_options );
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+
+		$this->instance = new Metabox( $this->post_types, $this->copy_links, $this->link_builder, $this->plugin_options );
 	}
 
 	/**
@@ -63,8 +82,13 @@ final class Metabox_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Post_Types::class,
+			$this->getPropertyValue( $this->instance, 'post_types' ),
+		);
+
+		$this->assertInstanceOf(
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 	}
 
@@ -89,15 +113,12 @@ final class Metabox_Test extends TestCase {
 	 * Tests the successfull call to the add_custom_metabox function.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Metabox::add_custom_metabox
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_add_custom_metabox() {
 		$this->stubTranslationFunctions();
 
-		$utils              = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$enabled_post_types = [ 'post', 'page' ];
 		$post               = Mockery::mock( WP_Post::class );
 		$original_item      = Mockery::mock( WP_Post::class );
@@ -106,10 +127,10 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper->expects( 'get_enabled_post_types' )
+		$this->post_types->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( $original_item );
 
@@ -144,8 +165,8 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
 		Monkey\Functions\expect( 'add_meta_box' )
@@ -158,13 +179,10 @@ final class Metabox_Test extends TestCase {
 	 * Tests the call to the add_custom_metabox function when the post is not a copy.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Metabox::add_custom_metabox
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 *
 	 * @return void
 	 */
 	public function test_add_custom_metabox_not_copy() {
-		$utils              = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
 		$enabled_post_types = [ 'post', 'page' ];
 		$post               = Mockery::mock( WP_Post::class );
 
@@ -172,11 +190,11 @@ final class Metabox_Test extends TestCase {
 			->with( $post )
 			->andReturn( false );
 
-		$this->permissions_helper
-			->expects( 'get_enabled_post_types' )
+		$this->post_types
+			->expects( 'get_enabled' )
 			->andReturn( $enabled_post_types );
 
-		$utils->expects( 'get_original' )
+		$this->copy_links->expects( 'get_original' )
 			->with( $post )
 			->andReturn( null );
 

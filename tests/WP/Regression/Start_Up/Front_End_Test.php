@@ -19,7 +19,6 @@ final class Front_End_Test extends Start_Up_TestCase {
 	 */
 	protected function get_expected_attached_functions() {
 		return [
-			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10, 'duplicate_post_plugin_actions' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
 	}
@@ -31,6 +30,7 @@ final class Front_End_Test extends Start_Up_TestCase {
 	 */
 	protected function get_expected_hooks_with_other_code() {
 		return [
+			[ 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],
@@ -61,6 +61,7 @@ final class Front_End_Test extends Start_Up_TestCase {
 			[ 'rest_after_insert_page', 10 ],
 			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
+			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
 			[ 'wp_before_admin_bar_render', 10 ],
 			[ 'wp_enqueue_scripts', 10 ],
 			[ 'wp_insert_post', \PHP_INT_MAX ],

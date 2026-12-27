@@ -5,46 +5,14 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression\Start_Up;
 use Yoast\WP\Duplicate_Post\Tests\WP\Regression\Site_State;
 
 /**
- * Describes what the plugin sets up and stores on the first wp-admin page after it was activated.
+ * Describes what the plugin sets up and stores on the first wp-admin page of a site that never had the plugin.
+ *
+ * The roles get the right to copy posts during this request, and the user of the request can copy right away.
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 final class First_Request_Test extends Start_Up_TestCase {
-
-	/**
-	 * The hooks and priorities at which the plugin is expected to attach code without a function name of its own.
-	 *
-	 * The code for the bulk actions is attached only for a user who can copy posts. The roles get that right
-	 * during this request, and only the user of a network, who is a super admin, has it from the start.
-	 *
-	 * @return array<int, array{0: string, 1: int}>
-	 */
-	protected function get_expected_hooks_with_other_code() {
-		if ( \is_multisite() ) {
-			return parent::get_expected_hooks_with_other_code();
-		}
-
-		return \array_merge(
-			$this->get_hooks_on_every_wp_admin_page(),
-			[
-				[ 'page_row_actions', 10 ],
-				[ 'post_row_actions', 10 ],
-				[ 'post_submitbox_start', 10 ],
-				[ 'wp_before_admin_bar_render', 10 ],
-				[ 'wp_enqueue_scripts', 10 ],
-			],
-		);
-	}
-
-	/**
-	 * The bulk actions that the plugin is expected to offer to the user of the request, by post type.
-	 *
-	 * @return array<string, array<int, string>>
-	 */
-	protected function get_expected_bulk_actions() {
-		return ( \is_multisite() ) ? parent::get_expected_bulk_actions() : [];
-	}
 
 	/**
 	 * Whether the plugin was installed in an earlier request.
@@ -80,6 +48,25 @@ final class First_Request_Test extends Start_Up_TestCase {
 
 		$this->assertSame( Site_State::get_installed_settings(), Site_State::get_plugin_settings() );
 		$this->assertSame( [], \array_keys( \array_diff_key( Site_State::get_plugin_settings(), \wp_load_alloptions() ) ), 'WordPress does not load these settings when it starts.' );
+	}
+
+	/**
+	 * Tests that the Plugins screen of the first request shows the welcome notice already.
+	 *
+	 * The first request switches the notice on, so the notice has to be attached after that, in the same request.
+	 * On a site that is part of a network the notice is not switched on.
+	 *
+	 * @coversNothing
+	 *
+	 * @return void
+	 */
+	public function test_first_request_shows_the_welcome_notice() {
+		$notices = $this->get_admin_notices( 'plugins' );
+		if ( \is_multisite() ) {
+			$notices .= $this->get_admin_notices( 'plugins-network' );
+		}
+
+		$this->assertSame( ! \is_multisite(), ( \strpos( $notices, 'id="duplicate-post-notice"' ) !== false ) );
 	}
 
 	/**

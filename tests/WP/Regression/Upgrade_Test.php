@@ -131,6 +131,7 @@ final class Upgrade_Test extends Separate_Request_TestCase {
 				],
 				[
 					'duplicate_post_show_notice'   => '0',
+					'duplicate_post_show_permissions_notice' => '1',
 					'duplicate_post_copydate'      => '1',
 					'duplicate_post_copytitle'     => '0',
 					'duplicate_post_types_enabled' => [ 'page' ],

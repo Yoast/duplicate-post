@@ -5,7 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 use Brain\Monkey;
 use Mockery;
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Link_Builder;
@@ -24,11 +24,11 @@ final class Row_Actions_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
 
 	/**
 	 * The instance.
@@ -54,10 +54,10 @@ final class Row_Actions_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder       = Mockery::mock( Link_Builder::class );
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->link_builder = Mockery::mock( Link_Builder::class );
+		$this->copy_links   = Mockery::mock( Copy_Links::class );
 
-		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->permissions_helper, $this->plugin_options ] )
+		$this->instance = Mockery::mock( Row_Actions::class, [ $this->link_builder, $this->copy_links, $this->plugin_options ] )
 			->makePartial();
 	}
 
@@ -75,8 +75,8 @@ final class Row_Actions_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 	}
 
@@ -143,8 +143,8 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID         = '464';
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_clone&amp;post=464';
 
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
+		$this->link_builder
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -189,8 +189,8 @@ final class Row_Actions_Test extends TestCase {
 		];
 		$post    = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
+		$this->link_builder
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -235,8 +235,8 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID         = '464';
 		$url              = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_new_draft&amp;post=464';
 
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
+		$this->link_builder
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -281,8 +281,8 @@ final class Row_Actions_Test extends TestCase {
 		];
 		$post    = Mockery::mock( WP_Post::class );
 
-		$this->permissions_helper
-			->expects( 'should_links_be_displayed' )
+		$this->link_builder
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -328,13 +328,13 @@ final class Row_Actions_Test extends TestCase {
 		$post->ID          = '464';
 		$url               = 'http://basic.wordpress.test/wp-admin/admin.php?action=duplicate_post_rewrite&amp;post=464';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturnTrue();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->copy_links
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnTrue();
 
@@ -380,13 +380,13 @@ final class Row_Actions_Test extends TestCase {
 		$post              = Mockery::mock( WP_Post::class );
 		$post->post_status = 'publish';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->with( $post )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->copy_links
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
 
@@ -425,12 +425,12 @@ final class Row_Actions_Test extends TestCase {
 		$post              = Mockery::mock( WP_Post::class );
 		$post->post_status = 'draft';
 
-		$this->permissions_helper
+		$this->link_builder
 			->expects( 'should_links_be_displayed' )
 			->never();
 
-		$this->permissions_helper
-			->expects( 'should_rewrite_and_republish_be_allowed' )
+		$this->copy_links
+			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturnFalse();
 

@@ -28,6 +28,17 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * The rights that differ from the ones the roles have after the plugin is installed, by role and by name.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	protected function get_changed_rights() {
+		return [
+			'author' => [ 'copy_posts' => true ],
+		];
+	}
+
+	/**
 	 * Tests that a started rewrite stores a copy of the whole post, and the marks that tie the two together.
 	 *
 	 * @return void

@@ -3,21 +3,37 @@
 namespace Yoast\WP\Duplicate_Post\UI;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Duplicate Post class to manage the custom column + quick edit.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Column {
 
 	/**
-	 * Holds the permissions helper.
+	 * The post types that the plugin works on.
 	 *
-	 * @var Permissions_Helper
+	 * @var Post_Types
 	 */
-	protected $permissions_helper;
+	protected $post_types;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	protected $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder
+	 */
+	protected $link_builder;
 
 	/**
 	 * Holds the asset manager.
@@ -36,14 +52,18 @@ class Column {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Permissions_Helper $permissions_helper The permissions helper.
-	 * @param Asset_Manager      $asset_manager      The asset manager.
-	 * @param Plugin_Options     $plugin_options     The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
+	 * @param Link_Builder   $link_builder   Builds the links of the plugin.
+	 * @param Asset_Manager  $asset_manager  The asset manager.
+	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Permissions_Helper $permissions_helper, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
-		$this->permissions_helper = $permissions_helper;
-		$this->asset_manager      = $asset_manager;
-		$this->plugin_options     = $plugin_options;
+	public function __construct( Post_Types $post_types, Copy_Links $copy_links, Link_Builder $link_builder, Asset_Manager $asset_manager, Plugin_Options $plugin_options ) {
+		$this->post_types     = $post_types;
+		$this->copy_links     = $copy_links;
+		$this->link_builder   = $link_builder;
+		$this->asset_manager  = $asset_manager;
+		$this->plugin_options = $plugin_options;
 	}
 
 	/**
@@ -53,7 +73,7 @@ class Column {
 	 */
 	public function register_hooks() {
 		if ( (int) $this->plugin_options->get( 'duplicate_post_show_original_column' ) === 1 ) {
-			$enabled_post_types = $this->permissions_helper->get_enabled_post_types();
+			$enabled_post_types = $this->post_types->get_enabled();
 			if ( \count( $enabled_post_types ) ) {
 				foreach ( $enabled_post_types as $enabled_post_type ) {
 					\add_filter( "manage_{$enabled_post_type}_posts_columns", [ $this, 'add_original_column' ] );
@@ -92,17 +112,17 @@ class Column {
 		if ( $column_name === 'duplicate_post_original_item' ) {
 			$column_content = '-';
 			$data_attr      = ' data-no-original="1"';
-			$original_item  = Utils::get_original( $post_id );
+			$original_item  = $this->copy_links->get_original( $post_id );
 			if ( $original_item ) {
 				$post      = \get_post( $post_id );
 				$data_attr = '';
 
 				if ( $post instanceof WP_Post
-					&& $this->permissions_helper->is_rewrite_and_republish_copy( $post ) ) {
+					&& $this->copy_links->is_rewrite_copy( $post ) ) {
 					$data_attr = ' data-copy-is-for-rewrite-and-republish="1"';
 				}
 
-				$column_content = Utils::get_edit_or_view_link( $original_item );
+				$column_content = $this->link_builder->get_edit_or_view_link( $original_item );
 			}
 			\printf(
 				'<span class="duplicate_post_original_link"%s>%s</span>',

@@ -5,8 +5,8 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
@@ -18,11 +18,11 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Save_Post_Handler_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
 
 	/**
 	 * The instance.
@@ -48,9 +48,9 @@ final class Save_Post_Handler_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
 
-		$this->instance = new Save_Post_Handler( $this->permissions_helper, $this->plugin_options );
+		$this->instance = new Save_Post_Handler( $this->copy_links, $this->plugin_options );
 	}
 
 	/**
@@ -73,8 +73,8 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 	}
 
@@ -193,7 +193,7 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( null );
 
-		$this->permissions_helper->shouldNotReceive( 'is_rewrite_and_republish_copy' );
+		$this->copy_links->shouldNotReceive( 'is_rewrite_copy' );
 		Functions\expect( 'delete_post_meta' )->never();
 
 		$this->instance->delete_on_save_post( 123 );
@@ -218,8 +218,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->shouldReceive( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( true );
 
@@ -247,8 +247,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->shouldReceive( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -279,8 +279,8 @@ final class Save_Post_Handler_Test extends TestCase {
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->shouldReceive( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
