@@ -7,6 +7,7 @@ use Mockery;
 use WP_Error;
 use WP_Post;
 use WP_User;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 
@@ -30,6 +31,13 @@ final class Post_Duplicator_Test extends TestCase {
 	private $copy_permissions;
 
 	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links|Mockery\MockInterface
+	 */
+	private $copy_links;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -43,7 +51,9 @@ final class Post_Duplicator_Test extends TestCase {
 			->andReturn( true )
 			->byDefault();
 
-		$this->instance = new Post_Duplicator( null, $this->copy_permissions );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
+
+		$this->instance = new Post_Duplicator( null, $this->copy_permissions, $this->copy_links );
 	}
 
 	/**
@@ -668,6 +678,7 @@ final class Post_Duplicator_Test extends TestCase {
 			->once()
 			->with( $post )
 			->andReturn( $error );
+		$this->copy_links->expects( 'delete_republished_copy' )->never();
 
 		Monkey\Functions\expect( '\wp_insert_post' )->never();
 		Monkey\Functions\expect( '\update_post_meta' )->never();
@@ -680,7 +691,8 @@ final class Post_Duplicator_Test extends TestCase {
 
 	/**
 	 * Tests that a rewrite copy gets the password of the original and that the marks are stored,
-	 * that only create_rewrite_copy() asks whether the post can be rewritten, and that neither method asks whether it can be copied.
+	 * that only create_rewrite_copy() asks whether the post can be rewritten and deletes a republished copy that stayed behind before it
+	 * makes the new one, and that neither method asks whether it can be copied.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_rewrite_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
@@ -689,7 +701,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * @dataProvider provide_methods_that_make_a_rewrite_copy
 	 *
 	 * @param string $method          The method that makes the rewrite copy.
-	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten.
+	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten and deletes a republished copy.
 	 *
 	 * @return void
 	 */
@@ -713,6 +725,16 @@ final class Post_Duplicator_Test extends TestCase {
 				return 999;
 			},
 		);
+
+		$this->copy_links
+			->expects( 'delete_republished_copy' )
+			->times( $number_of_times )
+			->with( $post )
+			->andReturnUsing(
+				function () use ( &$new_posts ) {
+					$this->assertSame( [], $new_posts );
+				},
+			);
 
 		$marks = [];
 		Monkey\Functions\when( '\current_time' )->justReturn( '2026-01-02 03:04:05' );
@@ -746,7 +768,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * @dataProvider provide_methods_that_make_a_rewrite_copy
 	 *
 	 * @param string $method          The method that makes the rewrite copy.
-	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten.
+	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten and deletes a republished copy.
 	 *
 	 * @return void
 	 */
@@ -761,6 +783,10 @@ final class Post_Duplicator_Test extends TestCase {
 			->times( $number_of_times )
 			->with( $post )
 			->andReturnTrue();
+		$this->copy_links
+			->expects( 'delete_republished_copy' )
+			->times( $number_of_times )
+			->with( $post );
 
 		Monkey\Functions\when( '\is_wp_error' )->alias(
 			static function ( $value ) {
@@ -784,7 +810,7 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Provides the methods that make a rewrite copy, and how many times each one asks whether the post can be rewritten.
+	 * Provides the methods that make a rewrite copy, and how many times each one asks whether the post can be rewritten and deletes a republished copy.
 	 *
 	 * @return array<string, array{0: string, 1: int}>
 	 */
