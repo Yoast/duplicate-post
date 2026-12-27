@@ -261,7 +261,7 @@ final class Post_Republisher_Test extends TestCase {
 				$copy,
 				[
 					'taxonomies_excludelist' => [],
-					'use_filters'            => false,
+					'use_filters'            => true,
 					'copy_format'            => true,
 				],
 			);
@@ -274,7 +274,7 @@ final class Post_Republisher_Test extends TestCase {
 				$copy,
 				[
 					'meta_excludelist' => [],
-					'use_filters'      => false,
+					'use_filters'      => true,
 					'copy_thumbnail'   => true,
 					'copy_template'    => true,
 				],
