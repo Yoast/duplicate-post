@@ -13,6 +13,13 @@ use WP_Post;
 class Copy_Permissions {
 
 	/**
+	 * The capability to change the copy settings for a single copy.
+	 *
+	 * @var string
+	 */
+	private const OVERRIDE_SETTINGS_CAPABILITY = 'duplicate_post_override_settings';
+
+	/**
 	 * The code of the error for a user who may not copy posts.
 	 *
 	 * @var string
@@ -83,6 +90,39 @@ class Copy_Permissions {
 	public function __construct( Post_Types $post_types, Copy_Links $copy_links ) {
 		$this->post_types = $post_types;
 		$this->copy_links = $copy_links;
+	}
+
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		\add_filter( 'map_meta_cap', [ $this, 'map_override_settings_capability' ], 10, 3 );
+	}
+
+	/**
+	 * Tells WordPress what the right to change the copy settings for a single copy needs.
+	 *
+	 * A user has it when it is stored for the user or for a role of the user. Any other user needs the right to manage the options of the site.
+	 *
+	 * @param array<string> $caps    The capabilities that the user needs.
+	 * @param string        $cap     The capability that WordPress asks about.
+	 * @param int           $user_id The ID of the user.
+	 *
+	 * @return array<string> The capabilities that the user needs.
+	 */
+	public function map_override_settings_capability( $caps, $cap, $user_id ) {
+		if ( $cap !== self::OVERRIDE_SETTINGS_CAPABILITY ) {
+			return $caps;
+		}
+
+		$user = \get_userdata( $user_id );
+		if ( $user && ! empty( $user->allcaps[ $cap ] ) ) {
+			return [ $cap ];
+		}
+
+		return [ 'manage_options' ];
 	}
 
 	/**

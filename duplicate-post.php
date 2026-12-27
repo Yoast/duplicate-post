@@ -35,8 +35,10 @@
 
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
 use Yoast\WP\Duplicate_Post\Commands\Info_Command;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
+use Yoast\WP\Duplicate_Post\Routes\Clone_Route;
 use Yoast\WP\Duplicate_Post\Routes\Info_Route;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
@@ -76,6 +78,7 @@ if ( class_exists( Duplicate_Post::class ) ) {
 		'rest_api_init',
 		static function () {
 			Service_Provider::get_container()->get( Info_Route::class )->register_routes();
+			Service_Provider::get_container()->get( Clone_Route::class )->register_routes();
 		},
 	);
 
@@ -95,6 +98,7 @@ if ( class_exists( Duplicate_Post::class ) ) {
 
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		WP_CLI::add_command( 'duplicate-post info', Service_Provider::get_container()->get( Info_Command::class ) );
+		WP_CLI::add_command( 'duplicate-post clone', Service_Provider::get_container()->get( Clone_Command::class ) );
 	}
 }
 

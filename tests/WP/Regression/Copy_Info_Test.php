@@ -80,9 +80,9 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 			$this->fill_in_the_ids(
 				\array_merge(
 					[
-						'post_id'          => 'the post',
-						'post_type'        => 'post',
-						'post_status'      => 'draft',
+						'id'               => 'the post',
+						'type'             => 'post',
+						'status'           => 'draft',
 						'is_copy'          => false,
 						'is_rewrite_copy'  => false,
 						'original'         => null,
@@ -136,7 +136,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 
 		$cases = [
 			'a post that is no copy and has no rewrite copy' => [ [], 'an ordinary post', [] ],
-			'a page'                                  => [ [], 'an ordinary page', [ 'post_type' => 'page' ] ],
+			'a page'                                  => [ [], 'an ordinary page', [ 'type' => 'page' ] ],
 			'a copy'                                  => [
 				[],
 				'a copy',
@@ -159,7 +159,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				[],
 				'a post that is being rewritten',
 				[
-					'post_status'      => 'publish',
+					'status'           => 'publish',
 					'has_rewrite_copy' => true,
 					'rewrite_copy'     => $rewrite_that_is_not_scheduled,
 				],
@@ -168,7 +168,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				[],
 				'a post with a scheduled rewrite',
 				[
-					'post_status'      => 'publish',
+					'status'           => 'publish',
 					'has_rewrite_copy' => true,
 					'rewrite_copy'     => \array_merge( $rewrite_that_is_not_scheduled, $scheduled ),
 				],
@@ -177,7 +177,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				[],
 				'a post with a rewrite in the trash',
 				[
-					'post_status'      => 'publish',
+					'status'           => 'publish',
 					'has_rewrite_copy' => true,
 					'rewrite_copy'     => \array_merge( $rewrite_that_is_not_scheduled, [ 'status' => 'trash' ] ),
 				],
@@ -210,7 +210,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				$author,
 				'a post that is being rewritten',
 				[
-					'post_status'      => 'publish',
+					'status'           => 'publish',
 					'has_rewrite_copy' => true,
 					'rewrite_copy'     => $rewrite_of_somebody_else,
 				],
@@ -219,7 +219,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				$author,
 				'a post with a scheduled rewrite',
 				[
-					'post_status'      => 'publish',
+					'status'           => 'publish',
 					'has_rewrite_copy' => true,
 					'rewrite_copy'     => \array_merge( $rewrite_of_somebody_else, $scheduled ),
 				],
@@ -254,7 +254,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 		}
 
 		$this->assertSame( $expected_status, $answer['status'] );
-		$this->assertArrayNotHasKey( 'post_id', $answer['data'] );
+		$this->assertArrayNotHasKey( 'id', $answer['data'] );
 		if ( $expected_code !== '' ) {
 			$this->assertSame( $expected_code, $answer['data']['code'] );
 		}
@@ -278,6 +278,21 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 		];
 
 		return self::repeat_for_every_way_to_ask( $cases );
+	}
+
+	/**
+	 * Tests that the REST route refuses an ID with a fraction in the query of the address. An ID there goes before the one in the path.
+	 *
+	 * @return void
+	 */
+	public function test_route_refuses_an_id_with_a_fraction() {
+		$post         = $this->create_original();
+		$another_post = self::factory()->post->create();
+
+		$answer = $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post->ID, [], [ 'post_id' => $another_post . '.7' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
 	}
 
 	/**
@@ -461,7 +476,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 	 * @return array<string, mixed>
 	 */
 	private function fill_in_the_ids( array $expected, array $posts ) {
-		$expected['post_id'] = $posts[ $expected['post_id'] ]->ID;
+		$expected['id'] = $posts[ $expected['id'] ]->ID;
 
 		foreach ( [ 'original', 'rewrite_copy' ] as $name ) {
 			if ( isset( $expected[ $name ]['id'] ) ) {

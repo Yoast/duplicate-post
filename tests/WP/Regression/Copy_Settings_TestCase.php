@@ -12,8 +12,9 @@ use WP_Post;
  * description must differ from the one for an installed site in exactly the parts the
  * case names, so that a setting that also changes something else is noticed.
  *
- * The classes `Copy_Settings_Function_Test` and `Copy_Settings_Bulk_Test` run these tests: the first with the copies made
- * by the documented function, the second with the copies made by the bulk action "Clone".
+ * The classes `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test` and `Copy_Settings_Route_Test` run these tests:
+ * the first with the copies made by the documented function, the second with the copies made by the bulk action "Clone",
+ * both on a wp-admin page, and the third with the copies made by a request to the REST route of the plugin.
  *
  * @coversNothing
  */
@@ -47,7 +48,7 @@ abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 	 * @return void
 	 */
 	public function test_setting_changes_its_own_part_of_the_copy( array $settings, array $difference, $bulk_difference = null ) {
-		if ( $bulk_difference !== null && $this->get_way_to_copy() === 'the bulk action' ) {
+		if ( $bulk_difference !== null && $this->get_way_with_the_same_results() === 'the bulk action' ) {
 			$difference = $bulk_difference;
 		}
 

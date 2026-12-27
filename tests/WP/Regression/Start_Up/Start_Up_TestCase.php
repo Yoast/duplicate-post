@@ -173,6 +173,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'map_meta_cap', 10 ],
 			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'plugin_row_meta', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
@@ -330,6 +331,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	protected function get_expected_rest_routes() {
 		return [
 			'/duplicate-post/v1'                           => [ 'GET' ],
+			'/duplicate-post/v1/clone/(?P<post_id>\d+)'    => [ 'POST' ],
 			'/duplicate-post/v1/info/(?P<post_id>\d+)'     => [ 'GET' ],
 			'/duplicate-post/v1/original/(?P<post_id>\d+)' => [ 'DELETE' ],
 		];
@@ -342,6 +344,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	 */
 	protected function get_expected_abilities() {
 		return [
+			'duplicate-post/clone'    => 'duplicate-post',
 			'duplicate-post/get-info' => 'duplicate-post',
 		];
 	}

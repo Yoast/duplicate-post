@@ -17,7 +17,7 @@ use WP_REST_Request;
 trait Plugin_Entry_Points {
 
 	/**
-	 * The way in which the tests of the class make a copy: "the documented function" or "the bulk action".
+	 * The way in which the tests of the class make a copy: "the documented function", "the bulk action" or "the REST route".
 	 *
 	 * @return string
 	 */
@@ -213,7 +213,10 @@ trait Plugin_Entry_Points {
 	 * after the plugins are loaded. The start file of the tests marks the request at that
 	 * moment, and not at the start.
 	 *
-	 * @param string               $method The method: `GET`, `PUT`, `DELETE`.
+	 * A `POST` request carries its fields as JSON, the way other software sends them. The other
+	 * methods carry them as the fields of a form.
+	 *
+	 * @param string               $method The method: `GET`, `POST`, `PUT`, `DELETE`.
 	 * @param string               $route  The route, without the address of the site.
 	 * @param array<string, mixed> $fields The fields that the request carries.
 	 * @param array<string, mixed> $query  The values that the request carries in its address.
@@ -222,7 +225,13 @@ trait Plugin_Entry_Points {
 	 */
 	protected function send_to_rest_api( $method, $route, array $fields = [], array $query = [] ) {
 		$request = new WP_REST_Request( $method, $route );
-		$request->set_body_params( $fields );
+		if ( $method === 'POST' ) {
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( \wp_json_encode( (object) $fields ) );
+		}
+		else {
+			$request->set_body_params( $fields );
+		}
 		$request->set_query_params( $query );
 
 		$response = \rest_do_request( $request );
@@ -235,9 +244,6 @@ trait Plugin_Entry_Points {
 
 	/**
 	 * Asks for the copy information of a post, the way other software does.
-	 *
-	 * An ability that is run from PHP answers without a status. Its answer gets the status 200 here,
-	 * and its refusal the status that the error carries for a REST answer, or 0 when it carries none.
 	 *
 	 * @param string $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
 	 *                        or "the ability from PHP, with an object as input".
@@ -259,8 +265,48 @@ trait Plugin_Entry_Points {
 			);
 		}
 
-		$input  = [ 'post_id' => $post_id ];
-		$result = \wp_get_ability( 'duplicate-post/get-info' )->execute( ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+		$input = [ 'post_id' => $post_id ];
+
+		return $this->run_ability_from_php( 'duplicate-post/get-info', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Asks for a copy of a post, the way other software does.
+	 *
+	 * @param string               $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                                      or "the ability from PHP, with an object as input".
+	 * @param int                  $post_id The post to copy.
+	 * @param array<string, mixed> $input   What the request gives besides the post: `draft` and the choices for this copy.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function ask_for_copy( $way, $post_id, array $input = [] ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/clone/' . $post_id, $input );
+		}
+
+		$input = \array_merge( [ 'post_id' => $post_id ], $input );
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api( 'POST', '/wp-abilities/v1/abilities/duplicate-post/clone/run', [ 'input' => $input ] );
+		}
+
+		return $this->run_ability_from_php( 'duplicate-post/clone', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Runs an ability of the plugin the way PHP code of other software does.
+	 *
+	 * The answer gets the status 200. A refusal gets the status that the error carries for a REST answer,
+	 * or 0 when it carries none.
+	 *
+	 * @param string                      $name  The name of the ability.
+	 * @param array<string, mixed>|object $input The input of the ability.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	private function run_ability_from_php( $name, $input ) {
+		$result = \wp_get_ability( $name )->execute( $input );
 		if ( ! \is_wp_error( $result ) ) {
 			return [
 				'status' => 200,
@@ -360,8 +406,8 @@ trait Plugin_Entry_Points {
 	/**
 	 * Copies a post in the way that the test class asks for.
 	 *
-	 * The bulk action "Clone" takes no status and no parent. So a copy that passes one is
-	 * always made with the documented function.
+	 * The bulk action "Clone" and the REST route take no status and no parent. So a copy that
+	 * passes one is always made with the documented function.
 	 *
 	 * @param WP_Post $post         The post to copy.
 	 * @param mixed   ...$arguments The status and the parent of the copy, as far as the other code gives them.
@@ -371,6 +417,10 @@ trait Plugin_Entry_Points {
 	protected function copy_post( WP_Post $post, ...$arguments ) {
 		if ( $arguments === [] && $this->get_way_to_copy() === 'the bulk action' ) {
 			return $this->copy_post_with_bulk_action( $post );
+		}
+
+		if ( $arguments === [] && $this->get_way_to_copy() === 'the REST route' ) {
+			return $this->copy_post_with_rest_route( $post );
 		}
 
 		return $this->copy_post_with_documented_function( $post, ...$arguments );
@@ -414,11 +464,24 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Copies a post the way other software does, with a request to the REST route of the plugin.
+	 *
+	 * @param WP_Post $post The post to copy.
+	 *
+	 * @return int|null The ID of the copy, or nothing when no copy was made.
+	 */
+	private function copy_post_with_rest_route( WP_Post $post ) {
+		$answer = $this->ask_for_copy( 'the REST route', $post->ID );
+
+		return ( $answer['status'] === 201 ) ? $answer['data']['id'] : null;
+	}
+
+	/**
 	 * Reads the IDs of all posts of the site, whatever their type and status.
 	 *
 	 * @return array<int, int>
 	 */
-	private function get_all_post_ids() {
+	protected function get_all_post_ids() {
 		return \get_posts(
 			[
 				'post_type'   => \array_values( \get_post_types() ),

@@ -52,6 +52,7 @@ final class Front_End_Test extends Start_Up_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'map_meta_cap', 10 ],
 			[ 'page_row_actions', 10 ],
 			[ 'post_row_actions', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],

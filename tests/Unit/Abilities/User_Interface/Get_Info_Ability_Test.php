@@ -112,9 +112,9 @@ final class Get_Info_Ability_Test extends TestCase {
 
 		$this->assertSame(
 			[
-				'post_id'          => 'integer',
-				'post_type'        => 'string',
-				'post_status'      => 'string',
+				'id'               => 'integer',
+				'type'             => 'string',
+				'status'           => 'string',
 				'is_copy'          => 'boolean',
 				'is_rewrite_copy'  => 'boolean',
 				'original'         => [
@@ -220,7 +220,7 @@ final class Get_Info_Ability_Test extends TestCase {
 	 * @return array<string, array{0: array<string, int|string>|object, 1: array<string, int>|WP_Error}>
 	 */
 	public static function provide_inputs() {
-		$information = [ 'post_id' => 123 ];
+		$information = [ 'id' => 123 ];
 
 		return [
 			'an array with a number'                 => [ [ 'post_id' => 123 ], $information ],

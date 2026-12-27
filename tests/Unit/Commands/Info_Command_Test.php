@@ -135,7 +135,7 @@ final class Info_Command_Test extends TestCase {
 	 */
 	public function test_invoke_prints_the_information() {
 		$information = [
-			'post_id'  => 123,
+			'id'       => 123,
 			'is_copy'  => true,
 			'original' => [
 				'id'    => 50,
@@ -162,7 +162,7 @@ final class Info_Command_Test extends TestCase {
 			[
 				[
 					'arguments' => [ 'format' => 'json' ],
-					'fields'    => [ 'post_id', 'is_copy', 'original' ],
+					'fields'    => [ 'id', 'is_copy', 'original' ],
 					'item'      => $information,
 				],
 			],

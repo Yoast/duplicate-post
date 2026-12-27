@@ -5,6 +5,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Abilities\User_Interface;
 use Brain\Monkey\Functions;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Clone_Ability;
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Get_Info_Ability;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
@@ -19,6 +20,13 @@ final class Abilities_Integration_Test extends TestCase {
 	 * @var Get_Info_Ability|Mockery\MockInterface
 	 */
 	private $get_info_ability;
+
+	/**
+	 * The ability that makes a copy of a post.
+	 *
+	 * @var Clone_Ability|Mockery\MockInterface
+	 */
+	private $clone_ability;
 
 	/**
 	 * The instance.
@@ -36,7 +44,8 @@ final class Abilities_Integration_Test extends TestCase {
 		parent::set_up();
 
 		$this->get_info_ability = Mockery::mock( Get_Info_Ability::class );
-		$this->instance         = new Abilities_Integration( $this->get_info_ability );
+		$this->clone_ability    = Mockery::mock( Clone_Ability::class );
+		$this->instance         = new Abilities_Integration( $this->get_info_ability, $this->clone_ability );
 	}
 
 	/**
@@ -64,7 +73,7 @@ final class Abilities_Integration_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the ability is registered with its own name and arguments.
+	 * Tests that both abilities are registered, each with its own name and arguments.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration::register_abilities
 	 *
@@ -73,14 +82,23 @@ final class Abilities_Integration_Test extends TestCase {
 	public function test_register_abilities() {
 		$this->get_info_ability->expects( 'get_name' )
 			->once()
-			->andReturn( 'the-name' );
+			->andReturn( 'the-info-name' );
 		$this->get_info_ability->expects( 'get_args' )
 			->once()
-			->andReturn( [ 'label' => 'The label' ] );
+			->andReturn( [ 'label' => 'The info label' ] );
+		$this->clone_ability->expects( 'get_name' )
+			->once()
+			->andReturn( 'the-clone-name' );
+		$this->clone_ability->expects( 'get_args' )
+			->once()
+			->andReturn( [ 'label' => 'The clone label' ] );
 
 		Functions\expect( 'wp_register_ability' )
 			->once()
-			->with( 'the-name', [ 'label' => 'The label' ] );
+			->with( 'the-info-name', [ 'label' => 'The info label' ] );
+		Functions\expect( 'wp_register_ability' )
+			->once()
+			->with( 'the-clone-name', [ 'label' => 'The clone label' ] );
 
 		$this->instance->register_abilities();
 	}

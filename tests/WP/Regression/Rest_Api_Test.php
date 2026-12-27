@@ -375,6 +375,24 @@ final class Rest_Api_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that a request with an ID with a fraction in the query of the address is refused, and that the link
+	 * from the copy to its original stays. An ID there goes before the one in the path.
+	 *
+	 * @return void
+	 */
+	public function test_link_to_the_original_stays_for_an_id_with_a_fraction() {
+		$original     = $this->create_original();
+		$copy         = $this->create_post_of_kind( 'a copy', $original );
+		$another_post = self::factory()->post->create();
+
+		$answer = $this->send_to_rest_api( 'DELETE', '/duplicate-post/v1/original/' . $another_post, [], [ 'post_id' => $copy->ID . '.7' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
+		$this->assertSame( (string) $original->ID, \get_post_meta( $copy->ID, '_dp_original', true ) );
+	}
+
+	/**
 	 * Creates the post that a request is about.
 	 *
 	 * @param string  $kind     The kind of post.

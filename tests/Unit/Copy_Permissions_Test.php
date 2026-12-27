@@ -2,10 +2,12 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Error;
 use WP_Post;
+use WP_User;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Types;
@@ -47,6 +49,100 @@ final class Copy_Permissions_Test extends TestCase {
 		$this->post_types = Mockery::mock( Post_Types::class );
 		$this->copy_links = Mockery::mock( Copy_Links::class );
 		$this->instance   = new Copy_Permissions( $this->post_types, $this->copy_links );
+	}
+
+	/**
+	 * Tests that the class tells WordPress what the right to change the copy settings for a single copy needs.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::register_hooks
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks() {
+		Filters\expectAdded( 'map_meta_cap' )
+			->once()
+			->with( [ $this->instance, 'map_override_settings_capability' ], 10, 3 );
+
+		$this->instance->register_hooks();
+	}
+
+	/**
+	 * Tests that the right to change the copy settings for a single copy needs the right to manage the options of the site,
+	 * unless the right itself is stored for the user.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::map_override_settings_capability
+	 *
+	 * @dataProvider provide_users
+	 *
+	 * @param array<string, bool>|null $rights   The rights that are stored for the user and the roles of the user. Null for a user who does not exist.
+	 * @param array<int, string>       $expected The rights that are needed.
+	 *
+	 * @return void
+	 */
+	public function test_map_override_settings_capability( $rights, array $expected ) {
+		$user = false;
+		if ( $rights !== null ) {
+			$user          = Mockery::mock( WP_User::class );
+			$user->allcaps = $rights;
+		}
+
+		Functions\expect( 'get_userdata' )
+			->once()
+			->with( 7 )
+			->andReturn( $user );
+
+		$this->assertSame(
+			$expected,
+			$this->instance->map_override_settings_capability(
+				[ 'duplicate_post_override_settings' ],
+				'duplicate_post_override_settings',
+				7,
+			),
+		);
+	}
+
+	/**
+	 * Provides users, with the rights that each one needs to change the copy settings for a single copy.
+	 *
+	 * @return array<string, array{0: array<string, bool>|null, 1: array<int, string>}>
+	 */
+	public static function provide_users() {
+		return [
+			'a user without the right'               => [ [ 'edit_posts' => true ], [ 'manage_options' ] ],
+			'a user who was given the right'         => [ [ 'duplicate_post_override_settings' => true ], [ 'duplicate_post_override_settings' ] ],
+			'a user who was denied the right'        => [ [ 'duplicate_post_override_settings' => false ], [ 'manage_options' ] ],
+			'a user who does not exist'              => [ null, [ 'manage_options' ] ],
+		];
+	}
+
+	/**
+	 * Tests that every other right keeps what WordPress asks for it.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::map_override_settings_capability
+	 *
+	 * @dataProvider provide_other_rights
+	 *
+	 * @param array<int, string> $needed The rights that WordPress asks for so far.
+	 * @param string             $right  The right that WordPress asks about.
+	 *
+	 * @return void
+	 */
+	public function test_map_override_settings_capability_leaves_other_rights_alone( array $needed, $right ) {
+		Functions\expect( 'get_userdata' )->never();
+
+		$this->assertSame( $needed, $this->instance->map_override_settings_capability( $needed, $right, 7 ) );
+	}
+
+	/**
+	 * Provides other rights that WordPress asks about, with what each one needs.
+	 *
+	 * @return array<string, array{0: array<int, string>, 1: string}>
+	 */
+	public static function provide_other_rights() {
+		return [
+			'the right to copy posts'    => [ [ 'copy_posts' ], 'copy_posts' ],
+			'the right to edit one post' => [ [ 'edit_others_posts', 'edit_published_posts' ], 'edit_post' ],
+		];
 	}
 
 	/**
