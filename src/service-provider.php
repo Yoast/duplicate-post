@@ -140,7 +140,7 @@ class Service_Provider {
 		Welcome_Notice::class           => [],
 
 		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
-		Link_Handler::class             => [ Post_Duplicator::class, Copy_Links::class, Copy_Permissions::class ],
+		Link_Handler::class             => [ Post_Duplicator::class, Copy_Permissions::class ],
 		Check_Changes_Handler::class    => [ Copy_Links::class, Link_Builder::class ],
 		Save_Post_Handler::class        => [ Copy_Links::class, Plugin_Options::class ],
 		Rest_API_Handler::class         => [ Copy_Links::class ],

@@ -358,6 +358,30 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Does what WordPress does when a user follows the link "Rewrite & Republish" of a post, with the check that the link carries.
+	 *
+	 * A rewrite that starts ends the process with a redirect. So this is only for a post that the plugin refuses.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return void
+	 */
+	protected function follow_rewrite_link( WP_Post $post ) {
+		$query = [
+			'action'   => 'duplicate_post_rewrite',
+			'post'     => (string) $post->ID,
+			'_wpnonce' => \wp_create_nonce( 'duplicate_post_rewrite_' . $post->ID ),
+		];
+
+		foreach ( $query as $name => $value ) {
+			$_GET[ $name ]     = $value;
+			$_REQUEST[ $name ] = $value;
+		}
+
+		$this->let_wordpress_announce( 'admin_action_duplicate_post_rewrite' );
+	}
+
+	/**
 	 * Asks which links the Plugins screen shows in the row of a plugin.
 	 *
 	 * @param array{actions: array<int|string, string>, details: array<int|string, string>} $links       The links that WordPress and other plugins already put in the row.

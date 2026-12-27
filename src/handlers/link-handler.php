@@ -2,7 +2,6 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
-use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 
@@ -23,13 +22,6 @@ class Link_Handler {
 	protected $post_duplicator;
 
 	/**
-	 * The links between a post and its copies.
-	 *
-	 * @var Copy_Links
-	 */
-	protected $copy_links;
-
-	/**
 	 * What the user may copy.
 	 *
 	 * @var Copy_Permissions
@@ -40,12 +32,10 @@ class Link_Handler {
 	 * Initializes the class.
 	 *
 	 * @param Post_Duplicator  $post_duplicator  The Post_Duplicator object.
-	 * @param Copy_Links       $copy_links       The links between a post and its copies.
 	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Post_Duplicator $post_duplicator, Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
+	public function __construct( Post_Duplicator $post_duplicator, Copy_Permissions $copy_permissions ) {
 		$this->post_duplicator  = $post_duplicator;
-		$this->copy_links       = $copy_links;
 		$this->copy_permissions = $copy_permissions;
 	}
 
@@ -216,17 +206,11 @@ class Link_Handler {
 			);
 		}
 
-		if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
-			\wp_die( \esc_html__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ) );
-		}
+		$new_id = $this->post_duplicator->create_rewrite_copy( $post );
 
-		if ( ! $this->copy_links->can_be_rewritten( $post ) ) {
-			\wp_die(
-				\esc_html__( 'You cannot create a copy for Rewrite & Republish if the original is not published or if it already has a copy.', 'duplicate-post' ),
-			);
+		if ( $this->post_duplicator->is_refusal( $new_id ) ) {
+			\wp_die( \esc_html( $new_id->get_error_message() ) );
 		}
-
-		$new_id = $this->post_duplicator->create_duplicate_for_rewrite_and_republish( $post );
 
 		if ( \is_wp_error( $new_id ) ) {
 			\wp_die(

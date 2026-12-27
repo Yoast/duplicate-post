@@ -55,7 +55,21 @@ class Copy_Permissions {
 	private const POST_TYPE_NOT_ENABLED_ERROR_CODE = 'duplicate_post_post_type_not_enabled';
 
 	/**
-	 * The codes of the errors that check_copy() answers with.
+	 * The code of the error for a post that is not published.
+	 *
+	 * @var string
+	 */
+	private const NOT_PUBLISHED_ERROR_CODE = 'duplicate_post_not_published';
+
+	/**
+	 * The code of the error for a post that already has a Rewrite & Republish copy.
+	 *
+	 * @var string
+	 */
+	private const HAS_REWRITE_COPY_ERROR_CODE = 'duplicate_post_has_rewrite_copy';
+
+	/**
+	 * The codes of the errors that check_copy() and check_rewrite() answer with.
 	 *
 	 * @var array<string>
 	 */
@@ -65,6 +79,8 @@ class Copy_Permissions {
 		self::CANNOT_CREATE_ERROR_CODE,
 		self::IS_REWRITE_COPY_ERROR_CODE,
 		self::POST_TYPE_NOT_ENABLED_ERROR_CODE,
+		self::NOT_PUBLISHED_ERROR_CODE,
+		self::HAS_REWRITE_COPY_ERROR_CODE,
 	];
 
 	/**
@@ -214,6 +230,60 @@ class Copy_Permissions {
 				self::POST_TYPE_NOT_ENABLED_ERROR_CODE,
 				\__( 'Copy features for this post type are not enabled in options page', 'duplicate-post' ) . ': '
 				. $post->post_type,
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Checks whether the current user may start a Rewrite & Republish of a post, and whether the post can be rewritten.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return true|WP_Error True, or the reason why no rewrite is started.
+	 */
+	public function check_rewrite( WP_Post $post ) {
+		if ( ! $this->can_user_copy() ) {
+			return new WP_Error(
+				self::CANNOT_COPY_ERROR_CODE,
+				\__( 'Current user is not allowed to copy posts.', 'duplicate-post' ),
+			);
+		}
+
+		if ( ! \current_user_can( 'edit_post', $post->ID ) ) {
+			return new WP_Error(
+				self::CANNOT_EDIT_ERROR_CODE,
+				\__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ),
+			);
+		}
+
+		if ( ! $this->post_types->is_enabled( $post->post_type ) ) {
+			return new WP_Error(
+				self::POST_TYPE_NOT_ENABLED_ERROR_CODE,
+				\__( 'Copy features for this post type are not enabled in options page', 'duplicate-post' ) . ': '
+				. $post->post_type,
+			);
+		}
+
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
+			return new WP_Error(
+				self::IS_REWRITE_COPY_ERROR_CODE,
+				\__( 'You cannot create a copy of a post which is intended for Rewrite & Republish.', 'duplicate-post' ),
+			);
+		}
+
+		if ( $post->post_status !== 'publish' ) {
+			return new WP_Error(
+				self::NOT_PUBLISHED_ERROR_CODE,
+				\__( 'You cannot create a copy for Rewrite & Republish if the original is not published.', 'duplicate-post' ),
+			);
+		}
+
+		if ( $this->copy_links->has_rewrite_copy( $post ) ) {
+			return new WP_Error(
+				self::HAS_REWRITE_COPY_ERROR_CODE,
+				\__( 'You cannot create a copy for Rewrite & Republish if the original already has a copy.', 'duplicate-post' ),
 			);
 		}
 
