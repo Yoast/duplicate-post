@@ -24,12 +24,21 @@ class Abilities_Integration {
 	private $get_info_ability;
 
 	/**
+	 * The ability that makes a copy of a post.
+	 *
+	 * @var Clone_Ability
+	 */
+	private $clone_ability;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Get_Info_Ability $get_info_ability The ability that tells whether a post is a copy.
+	 * @param Clone_Ability    $clone_ability    The ability that makes a copy of a post.
 	 */
-	public function __construct( Get_Info_Ability $get_info_ability ) {
+	public function __construct( Get_Info_Ability $get_info_ability, Clone_Ability $clone_ability ) {
 		$this->get_info_ability = $get_info_ability;
+		$this->clone_ability    = $clone_ability;
 	}
 
 	/**
@@ -54,5 +63,6 @@ class Abilities_Integration {
 	 */
 	public function register_abilities() {
 		\wp_register_ability( $this->get_info_ability->get_name(), $this->get_info_ability->get_args() );
+		\wp_register_ability( $this->clone_ability->get_name(), $this->clone_ability->get_args() );
 	}
 }

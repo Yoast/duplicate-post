@@ -245,9 +245,6 @@ trait Plugin_Entry_Points {
 	/**
 	 * Asks for the copy information of a post, the way other software does.
 	 *
-	 * An ability that is run from PHP answers without a status. Its answer gets the status 200 here,
-	 * and its refusal the status that the error carries for a REST answer, or 0 when it carries none.
-	 *
 	 * @param string $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
 	 *                        or "the ability from PHP, with an object as input".
 	 * @param int    $post_id The post.
@@ -268,8 +265,48 @@ trait Plugin_Entry_Points {
 			);
 		}
 
-		$input  = [ 'post_id' => $post_id ];
-		$result = \wp_get_ability( 'duplicate-post/get-info' )->execute( ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+		$input = [ 'post_id' => $post_id ];
+
+		return $this->run_ability_from_php( 'duplicate-post/get-info', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Asks for a copy of a post, the way other software does.
+	 *
+	 * @param string               $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                                      or "the ability from PHP, with an object as input".
+	 * @param int                  $post_id The post to copy.
+	 * @param array<string, mixed> $input   What the request gives besides the post: `draft` and the choices for this copy.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function ask_for_copy( $way, $post_id, array $input = [] ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/clone/' . $post_id, $input );
+		}
+
+		$input = \array_merge( [ 'post_id' => $post_id ], $input );
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api( 'POST', '/wp-abilities/v1/abilities/duplicate-post/clone/run', [ 'input' => $input ] );
+		}
+
+		return $this->run_ability_from_php( 'duplicate-post/clone', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Runs an ability of the plugin the way PHP code of other software does.
+	 *
+	 * The answer gets the status 200. A refusal gets the status that the error carries for a REST answer,
+	 * or 0 when it carries none.
+	 *
+	 * @param string                      $name  The name of the ability.
+	 * @param array<string, mixed>|object $input The input of the ability.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	private function run_ability_from_php( $name, $input ) {
+		$result = \wp_get_ability( $name )->execute( $input );
 		if ( ! \is_wp_error( $result ) ) {
 			return [
 				'status' => 200,
@@ -281,19 +318,6 @@ trait Plugin_Entry_Points {
 			'status' => ( $result->get_error_data()['status'] ?? 0 ),
 			'data'   => [ 'code' => $result->get_error_code() ],
 		];
-	}
-
-	/**
-	 * Asks for a copy of a post, the way other software does.
-	 *
-	 * @param string               $way     The way to ask: "the REST route".
-	 * @param int                  $post_id The post to copy.
-	 * @param array<string, mixed> $input   What the request gives besides the post: `draft` and the choices for this copy.
-	 *
-	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
-	 */
-	protected function ask_for_copy( $way, $post_id, array $input = [] ) {
-		return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/clone/' . $post_id, $input );
 	}
 
 	/**

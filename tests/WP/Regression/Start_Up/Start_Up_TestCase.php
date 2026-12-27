@@ -344,6 +344,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	 */
 	protected function get_expected_abilities() {
 		return [
+			'duplicate-post/clone'    => 'duplicate-post',
 			'duplicate-post/get-info' => 'duplicate-post',
 		];
 	}

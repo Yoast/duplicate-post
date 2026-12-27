@@ -27,6 +27,8 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 	 */
 	private const WAYS_TO_ASK = [
 		'the REST route',
+		'the ability over REST',
+		'the ability from PHP',
 	];
 
 	/**
@@ -195,6 +197,102 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the REST route refuses an ID with a fraction in the body of the request. An ID there goes before the one in the address.
+	 *
+	 * @return void
+	 */
+	public function test_route_refuses_an_id_with_a_fraction() {
+		$original     = $this->create_original();
+		$another_post = self::factory()->post->create();
+		$posts_before = $this->get_all_post_ids();
+
+		$answer = $this->ask_for_copy( 'the REST route', $original->ID, [ 'post_id' => $another_post . '.7' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Tests that the ability does not take a choice that is not a yes or a no: WordPress refuses the request.
+	 *
+	 * @return void
+	 */
+	public function test_ability_refuses_a_choice_that_is_not_yes_or_no() {
+		$original     = $this->create_original();
+		$posts_before = $this->get_all_post_ids();
+
+		$answer = $this->ask_for_copy( 'the ability over REST', $original->ID, [ 'title_prefix' => 'Copy of' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'ability_invalid_input', $answer['data']['code'] );
+		$this->assertStringContainsString( 'title_prefix', $answer['data']['message'] );
+		$this->assertSame( $posts_before, $this->get_all_post_ids() );
+	}
+
+	/**
+	 * Tests that the text "false" means no for the ability, for a draft and for a choice.
+	 *
+	 * @dataProvider provide_ways_to_say_no
+	 *
+	 * @param array<string, mixed> $request The request: what is stored.
+	 * @param bool|string          $no      The value that means no.
+	 *
+	 * @return void
+	 */
+	public function test_ability_takes_the_text_false_as_no( array $request, $no ) {
+		$original = $this->create_original();
+
+		$answer = $this->ask_for_copy(
+			'the ability over REST',
+			$original->ID,
+			[
+				'draft'        => $no,
+				'copy_excerpt' => $no,
+			],
+		);
+
+		$copy = $this->get_only_copy_of( $original );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( 'The original title', $copy->post_title );
+		$this->assertSame( 'publish', $copy->post_status );
+		$this->assertSame( '', $copy->post_excerpt );
+	}
+
+	/**
+	 * Provides the values that mean no, for a site where the box "Status" is ticked.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool|string}>
+	 */
+	public static function provide_ways_to_say_no() {
+		$status_ticked = [ 'settings' => [ 'duplicate_post_copystatus' => '1' ] ];
+
+		return [
+			'the real value false' => [ $status_ticked, false ],
+			'the text "false"'     => [ $status_ticked, 'false' ],
+		];
+	}
+
+	/**
+	 * Tests that the ability makes the copy too when PHP code runs it with an object as input.
+	 *
+	 * @return void
+	 */
+	public function test_ability_takes_an_object_as_input() {
+		$original = $this->create_original();
+
+		$answer = $this->ask_for_copy( 'the ability from PHP, with an object as input', $original->ID, [ 'copy_excerpt' => false ] );
+
+		$copy = $this->get_only_copy_of( $original );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( $copy->ID, $answer['data']['id'] );
+		$this->assertSame( 'The original title', $copy->post_title );
+		$this->assertSame( '', $copy->post_excerpt );
+	}
+
+	/**
 	 * Tests that a role can change the settings for one copy after other code gave it the right to do so.
 	 *
 	 * @dataProvider provide_an_editor
@@ -220,6 +318,66 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 
 		$this->assertSame( $this->get_status_of_a_made_copy( $way ), $answer['status'] );
 		$this->assertSame( 'publish', $this->get_only_copy_of( $original )->post_status );
+	}
+
+	/**
+	 * Tests that a user can change the settings for one copy when the right to do so is stored for that user.
+	 *
+	 * @dataProvider provide_an_editor
+	 *
+	 * @param array<string, mixed> $request The request: who makes it.
+	 * @param string               $way     The way to ask.
+	 *
+	 * @return void
+	 */
+	public function test_user_can_be_given_the_right_to_change_the_settings( array $request, $way ) {
+		$original = $this->create_original();
+
+		\wp_get_current_user()->add_cap( 'duplicate_post_override_settings' );
+
+		$answer = $this->ask_for_copy( $way, $original->ID, [ 'copy_status' => true ] );
+
+		$this->assertSame( $this->get_status_of_a_made_copy( $way ), $answer['status'] );
+		$this->assertSame( 'publish', $this->get_only_copy_of( $original )->post_status );
+	}
+
+	/**
+	 * Tests that a user can change the settings for one copy when the right to do so is stored for the role of the user.
+	 *
+	 * @dataProvider provide_an_editor_whose_role_has_the_right
+	 *
+	 * @param array<string, mixed> $request The request: who makes it, and the right that the role has.
+	 * @param string               $way     The way to ask.
+	 *
+	 * @return void
+	 */
+	public function test_role_can_be_given_the_right_to_change_the_settings( array $request, $way ) {
+		$original = $this->create_original();
+
+		$answer = $this->ask_for_copy( $way, $original->ID, [ 'copy_status' => true ] );
+
+		$this->assertSame( $this->get_status_of_a_made_copy( $way ), $answer['status'] );
+		$this->assertSame( 'publish', $this->get_only_copy_of( $original )->post_status );
+	}
+
+	/**
+	 * Provides a request of an editor, on a site where editors have the right to change the settings for one copy.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 */
+	public static function provide_an_editor_whose_role_has_the_right() {
+		$cases = [
+			'an editor whose role has the right' => [
+				[
+					'role of the user' => 'editor',
+					'rights'           => [
+						'editor' => [ 'duplicate_post_override_settings' => true ],
+					],
+				],
+			],
+		];
+
+		return self::repeat_for_every_way_to_ask( $cases );
 	}
 
 	/**
@@ -251,6 +409,11 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 		$posts_before = $this->get_all_post_ids();
 
 		$answer = $this->ask_for_copy( $way, ( $post instanceof WP_Post ) ? $post->ID : 999_999, $input );
+
+		// A refusal of WordPress itself has no status when the ability is run from PHP.
+		if ( $expected_code === '' && $way === 'the ability from PHP' ) {
+			$expected_status = 0;
+		}
 
 		$this->assertSame( $expected_status, $answer['status'] );
 		$this->assertArrayNotHasKey( 'id', $answer['data'] );
@@ -289,7 +452,14 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 				400,
 				'duplicate_post_post_type_not_enabled',
 			],
-			'an attachment'                                => [ [], 'an attachment', [], 400, 'duplicate_post_post_type_not_enabled' ],
+			'an attachment'                                => [ [], 'an attachment of somebody else', [], 400, 'duplicate_post_post_type_not_enabled' ],
+			'an attachment that the user cannot edit'      => [
+				$author_who_may_copy,
+				'an attachment of somebody else',
+				[],
+				403,
+				'duplicate_post_cannot_edit',
+			],
 			'a choice of a user without the right for it'  => [
 				[ 'role of the user' => 'editor' ],
 				'a post of somebody else',
@@ -511,8 +681,10 @@ final class Copy_Request_Test extends Separate_Request_TestCase {
 				return self::factory()->post->create_and_get( [ 'post_author' => Test_Request::USER_ID ] );
 			case 'a rewrite copy':
 				return $this->store_rewrite_copy_of( $this->create_original() );
-			case 'an attachment':
-				return \get_post( self::factory()->attachment->create() );
+			case 'an attachment of somebody else':
+				$somebody_else = self::factory()->user->create( [ 'role' => 'editor' ] );
+
+				return self::factory()->attachment->create_and_get( [ 'post_author' => $somebody_else ] );
 		}
 
 		return null;
