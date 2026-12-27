@@ -175,7 +175,7 @@ final class Info_Route_Test extends TestCase {
 	 */
 	public static function provide_answers_of_the_task() {
 		return [
-			'the information' => [ [ 'post_id' => 123 ] ],
+			'the information' => [ [ 'id' => 123 ] ],
 			'a refusal'       => [ new WP_Error( 'duplicate_post_cannot_edit', 'A message.', [ 'status' => 403 ] ) ],
 		];
 	}

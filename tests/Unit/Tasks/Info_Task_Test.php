@@ -106,9 +106,9 @@ final class Info_Task_Test extends TestCase {
 		$this->assertSame(
 			\array_merge(
 				[
-					'post_id'          => 123,
-					'post_type'        => 'post',
-					'post_status'      => 'draft',
+					'id'               => 123,
+					'type'             => 'post',
+					'status'           => 'draft',
 					'is_copy'          => false,
 					'is_rewrite_copy'  => false,
 					'original'         => null,
@@ -144,8 +144,8 @@ final class Info_Task_Test extends TestCase {
 					],
 				],
 				[
-					'post_type'   => 'page',
-					'post_status' => 'publish',
+					'type'   => 'page',
+					'status' => 'publish',
 				],
 			],
 			'a copy whose original the user can edit' => [

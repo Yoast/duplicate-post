@@ -124,15 +124,15 @@ class Get_Info_Ability {
 		return [
 			'type'                 => 'object',
 			'properties'           => [
-				'post_id'          => [
+				'id'               => [
 					'type'        => 'integer',
 					'description' => \__( 'The ID of the post.', 'duplicate-post' ),
 				],
-				'post_type'        => [
+				'type'             => [
 					'type'        => 'string',
 					'description' => \__( 'The post type of the post.', 'duplicate-post' ),
 				],
-				'post_status'      => [
+				'status'           => [
 					'type'        => 'string',
 					'description' => \__( 'The status of the post.', 'duplicate-post' ),
 				],
@@ -204,9 +204,9 @@ class Get_Info_Ability {
 				],
 			],
 			'required'             => [
-				'post_id',
-				'post_type',
-				'post_status',
+				'id',
+				'type',
+				'status',
 				'is_copy',
 				'is_rewrite_copy',
 				'original',

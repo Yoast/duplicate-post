@@ -59,9 +59,9 @@ class Info_Task {
 		$rewrite_copy = $this->copy_links->get_rewrite_copy( $post );
 
 		return [
-			'post_id'          => $post->ID,
-			'post_type'        => $post->post_type,
-			'post_status'      => $post->post_status,
+			'id'               => $post->ID,
+			'type'             => $post->post_type,
+			'status'           => $post->post_status,
 			'is_copy'          => ( $original instanceof WP_Post ),
 			'is_rewrite_copy'  => $this->copy_links->is_rewrite_copy( $post ),
 			'original'         => $this->describe_original( $original ),
