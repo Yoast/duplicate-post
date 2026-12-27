@@ -62,6 +62,17 @@ class WP_Error_Double {
 	}
 
 	/**
+	 * Gives the error other data.
+	 *
+	 * @param mixed $data The data of the error.
+	 *
+	 * @return void
+	 */
+	public function add_data( $data ) {
+		$this->data = $data;
+	}
+
+	/**
 	 * Returns the data of the error.
 	 *
 	 * @return mixed
