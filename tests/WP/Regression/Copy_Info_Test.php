@@ -281,6 +281,21 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the REST route refuses an ID with a fraction in the query of the address. An ID there goes before the one in the path.
+	 *
+	 * @return void
+	 */
+	public function test_route_refuses_an_id_with_a_fraction() {
+		$post         = $this->create_original();
+		$another_post = self::factory()->post->create();
+
+		$answer = $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post->ID, [], [ 'post_id' => $another_post . '.7' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
+	}
+
+	/**
 	 * Tests that the ability gives the same answer when PHP code runs it with an object as input.
 	 *
 	 * @return void

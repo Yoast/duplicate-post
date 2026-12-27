@@ -98,10 +98,18 @@ final class Info_Route_Test extends TestCase {
 			],
 			$post_id,
 		);
-		$this->assertTrue( $validate( '123' ) );
-		$this->assertFalse( $validate( '0' ) );
-		$this->assertFalse( $validate( 'abc' ) );
-		$this->assertFalse( $validate( '12abc' ) );
+
+		Functions\when( 'rest_is_integer' )->alias(
+			static function ( $maybe_integer ) {
+				return ( \is_numeric( $maybe_integer ) && \round( (float) $maybe_integer ) === (float) $maybe_integer );
+			},
+		);
+		foreach ( [ '123', 123 ] as $accepted ) {
+			$this->assertTrue( $validate( $accepted ), \gettype( $accepted ) . ' ' . $accepted );
+		}
+		foreach ( [ '123.7', 123.7, '0', 0, '-1', 'abc', '12abc' ] as $refused ) {
+			$this->assertFalse( $validate( $refused ), \gettype( $refused ) . ' ' . $refused );
+		}
 	}
 
 	/**

@@ -22,4 +22,11 @@ class REST_Server_Double {
 	 * @var string
 	 */
 	public const CREATABLE = 'POST';
+
+	/**
+	 * The method of a request that deletes something.
+	 *
+	 * @var string
+	 */
+	public const DELETABLE = 'DELETE';
 }
