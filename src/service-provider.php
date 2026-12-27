@@ -80,6 +80,7 @@ class Service_Provider {
 			Welcome_Notice::class,
 			Legacy_Copy_Hooks::class,
 			Plugin_Links::class,
+			Copy_Permissions::class,
 		],
 
 		Edit_Screen::class              => [],

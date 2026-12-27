@@ -112,6 +112,7 @@
 		<properties>
 			<property name="custom_capabilities" type="array">
 				<element value="copy_posts"/>
+				<element value="duplicate_post_override_settings"/>
 			</property>
 		</properties>
 	</rule>

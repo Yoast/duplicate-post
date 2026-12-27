@@ -173,6 +173,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'map_meta_cap', 10 ],
 			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'plugin_row_meta', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
