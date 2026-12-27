@@ -8,6 +8,7 @@
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
 use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\Formatter_Double;
+use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\REST_Response_Double;
 use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\REST_Server_Double;
 use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\WP_CLI_Double;
 use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\WP_Error_Double;
@@ -29,5 +30,6 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 
 \class_alias( WP_Error_Double::class, 'WP_Error' );
 \class_alias( REST_Server_Double::class, 'WP_REST_Server' );
+\class_alias( REST_Response_Double::class, 'WP_REST_Response' );
 \class_alias( WP_CLI_Double::class, 'WP_CLI' );
 \class_alias( Formatter_Double::class, 'WP_CLI\Formatter' );

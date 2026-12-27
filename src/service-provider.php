@@ -19,6 +19,7 @@ use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Link_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
+use Yoast\WP\Duplicate_Post\Routes\Clone_Route;
 use Yoast\WP\Duplicate_Post\Routes\Info_Route;
 use Yoast\WP\Duplicate_Post\Tasks\Clone_Task;
 use Yoast\WP\Duplicate_Post\Tasks\Info_Task;
@@ -180,6 +181,7 @@ class Service_Provider {
 		Info_Task::class                => [ Copy_Links::class ],
 		Clone_Task::class               => [ Post_Duplicator::class, Copy_Permissions::class ],
 		Info_Route::class               => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Route::class              => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
 		Get_Info_Ability::class         => [ Info_Task::class, Plugin_Upgrade::class ],
 		Abilities_Integration::class    => [ Get_Info_Ability::class ],
 		Info_Command::class             => [ Info_Task::class, Plugin_Upgrade::class ],

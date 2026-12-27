@@ -331,6 +331,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	protected function get_expected_rest_routes() {
 		return [
 			'/duplicate-post/v1'                           => [ 'GET' ],
+			'/duplicate-post/v1/clone/(?P<post_id>\d+)'    => [ 'POST' ],
 			'/duplicate-post/v1/info/(?P<post_id>\d+)'     => [ 'GET' ],
 			'/duplicate-post/v1/original/(?P<post_id>\d+)' => [ 'DELETE' ],
 		];

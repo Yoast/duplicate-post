@@ -109,6 +109,71 @@ class Clone_Task {
 	}
 
 	/**
+	 * Returns the choices that a caller can make for a single copy, by the name of the option, each with its type and its description.
+	 *
+	 * @return array<string, array<string, string|array<string, string>>> The choices.
+	 */
+	public function get_choices() {
+		$texts = [
+			'copy_title'       => \__( 'Whether the copy gets the title of the original.', 'duplicate-post' ),
+			'copy_date'        => \__( 'Whether the copy gets the date of the original.', 'duplicate-post' ),
+			'copy_status'      => \__( 'Whether the copy gets the status of the original. With false the copy is a draft.', 'duplicate-post' ),
+			'copy_name'        => \__( 'Whether the copy gets the slug of the original.', 'duplicate-post' ),
+			'copy_excerpt'     => \__( 'Whether the copy gets the excerpt of the original.', 'duplicate-post' ),
+			'copy_content'     => \__( 'Whether the copy gets the content of the original.', 'duplicate-post' ),
+			'copy_thumbnail'   => \__( 'Whether the copy gets the featured image of the original.', 'duplicate-post' ),
+			'copy_template'    => \__( 'Whether the copy gets the page template of the original.', 'duplicate-post' ),
+			'copy_format'      => \__( 'Whether the copy gets the post format of the original.', 'duplicate-post' ),
+			'copy_author'      => \__( 'Whether the copy gets the author of the original. With false the author is the current user.', 'duplicate-post' ),
+			'copy_password'    => \__( 'Whether the copy gets the password of the original.', 'duplicate-post' ),
+			'copy_menu_order'  => \__( 'Whether the copy gets the menu order of the original.', 'duplicate-post' ),
+			'copy_meta'        => \__( 'Whether the custom fields of the original are copied.', 'duplicate-post' ),
+			'copy_taxonomies'  => \__( 'Whether the categories, the tags and the other taxonomy terms of the original are copied.', 'duplicate-post' ),
+			'copy_children'    => \__( 'Whether the child posts of the original are copied too.', 'duplicate-post' ),
+			'copy_attachments' => \__( 'Whether the files that are attached to the original are copied too.', 'duplicate-post' ),
+			'copy_comments'    => \__( 'Whether the comments of the original are copied.', 'duplicate-post' ),
+		];
+
+		$choices = [];
+		foreach ( $texts as $name => $text ) {
+			$choices[ $name ] = [
+				'type'        => 'boolean',
+				'description' => $text,
+			];
+		}
+
+		$choices['title_prefix']           = [
+			'type'        => 'string',
+			'description' => \__( 'A text to put before the title of the copy.', 'duplicate-post' ),
+		];
+		$choices['title_suffix']           = [
+			'type'        => 'string',
+			'description' => \__( 'A text to put after the title of the copy.', 'duplicate-post' ),
+		];
+		$choices['increase_menu_order_by'] = [
+			'type'        => 'integer',
+			'description' => \__( 'A number to add to the menu order of the copy.', 'duplicate-post' ),
+		];
+		$choices['meta_excludelist']       = [
+			'type'        => 'array',
+			'items'       => [ 'type' => 'string' ],
+			'description' => \__( 'The names of the custom fields that are not copied. An asterisk in a name stands for zero or more letters, digits or underscores.', 'duplicate-post' ),
+		];
+		$choices['taxonomies_excludelist'] = [
+			'type'        => 'array',
+			'items'       => [ 'type' => 'string' ],
+			'description' => \__( 'The names of the taxonomies whose terms are not copied.', 'duplicate-post' ),
+		];
+
+		$needs_the_right = \__( 'It needs the right to change the copy settings for a single copy.', 'duplicate-post' );
+		foreach ( $choices as $name => $choice ) {
+			$choices[ $name ]['description'] = $choice['description'] . ' ' . $needs_the_right;
+		}
+
+		return $choices;
+	}
+
+	/**
 	 * Gives the error of a copy that was not made the status of a REST answer.
 	 *
 	 * @param WP_Error $error The error.

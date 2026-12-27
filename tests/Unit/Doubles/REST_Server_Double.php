@@ -15,4 +15,11 @@ class REST_Server_Double {
 	 * @var string
 	 */
 	public const READABLE = 'GET';
+
+	/**
+	 * The method of a request that creates something.
+	 *
+	 * @var string
+	 */
+	public const CREATABLE = 'POST';
 }

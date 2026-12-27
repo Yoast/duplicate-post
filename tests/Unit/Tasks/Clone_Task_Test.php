@@ -142,6 +142,64 @@ final class Clone_Task_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the task describes the 22 choices of a copy: 17 that are yes or no, two texts, a number and two lists of names.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Tasks\Clone_Task::get_choices
+	 *
+	 * @return void
+	 */
+	public function test_get_choices() {
+		$choices = $this->instance->get_choices();
+
+		$types = [];
+		foreach ( $choices as $name => $choice ) {
+			$types[ $name ] = $choice['type'];
+
+			$this->assertStringStartsWith( 'translated: ', $choice['description'], $name );
+			$this->assertStringEndsWith(
+				' translated: It needs the right to change the copy settings for a single copy.',
+				$choice['description'],
+				$name,
+			);
+			$this->assertSame(
+				( $choice['type'] === 'array' ) ? [ 'type', 'items', 'description' ] : [ 'type', 'description' ],
+				\array_keys( $choice ),
+				$name,
+			);
+		}
+
+		$this->assertSame(
+			[
+				'copy_title'             => 'boolean',
+				'copy_date'              => 'boolean',
+				'copy_status'            => 'boolean',
+				'copy_name'              => 'boolean',
+				'copy_excerpt'           => 'boolean',
+				'copy_content'           => 'boolean',
+				'copy_thumbnail'         => 'boolean',
+				'copy_template'          => 'boolean',
+				'copy_format'            => 'boolean',
+				'copy_author'            => 'boolean',
+				'copy_password'          => 'boolean',
+				'copy_menu_order'        => 'boolean',
+				'copy_meta'              => 'boolean',
+				'copy_taxonomies'        => 'boolean',
+				'copy_children'          => 'boolean',
+				'copy_attachments'       => 'boolean',
+				'copy_comments'          => 'boolean',
+				'title_prefix'           => 'string',
+				'title_suffix'           => 'string',
+				'increase_menu_order_by' => 'integer',
+				'meta_excludelist'       => 'array',
+				'taxonomies_excludelist' => 'array',
+			],
+			$types,
+		);
+		$this->assertSame( [ 'type' => 'string' ], $choices['meta_excludelist']['items'] );
+		$this->assertSame( [ 'type' => 'string' ], $choices['taxonomies_excludelist']['items'] );
+	}
+
+	/**
 	 * Tests that a user without the right to change the copy settings for a single copy gets a copy that follows the settings,
 	 * and is not asked for that right.
 	 *
