@@ -231,11 +231,42 @@ class Post_Duplicator {
 	/**
 	 * Wraps the function to create a copy for the Rewrite & Republish feature.
 	 *
+	 * It does not check whether the post can be rewritten: see create_rewrite_copy().
+	 *
 	 * @param WP_Post $post The original post object.
 	 *
 	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
 	 */
 	public function create_duplicate_for_rewrite_and_republish( WP_Post $post ) {
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Creates a copy of a post for the Rewrite & Republish feature.
+	 *
+	 * The copy is refused when Copy_Permissions::check_rewrite() refuses the post.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
+	 */
+	public function create_rewrite_copy( WP_Post $post ) {
+		$is_allowed = $this->copy_permissions->check_rewrite( $post );
+		if ( \is_wp_error( $is_allowed ) ) {
+			return $is_allowed;
+		}
+
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Stores the copy of a post for the Rewrite & Republish feature, and the marks that tie the two together.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
+	 */
+	private function store_rewrite_copy( WP_Post $post ) {
 		$options  = [
 			'copy_title'      => true,
 			'copy_date'       => true,
@@ -243,6 +274,7 @@ class Post_Duplicator {
 			'copy_content'    => true,
 			'copy_excerpt'    => true,
 			'copy_author'     => true,
+			'copy_password'   => true,
 			'copy_menu_order' => true,
 			'use_filters'     => false,
 		];
@@ -557,7 +589,7 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Tells whether a result of create_copy() or create_duplicate_from_settings() says that the copy was refused.
+	 * Tells whether a result of create_copy(), create_rewrite_copy() or create_duplicate_from_settings() says that the copy was refused.
 	 *
 	 * @param int|WP_Error $result The result to check.
 	 *
