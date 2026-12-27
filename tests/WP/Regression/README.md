@@ -20,7 +20,7 @@ What is put back after a test: every setting that was changed for the test, with
 
 | Tests | What they describe |
 | --- | --- |
-| `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the settings page and the bulk actions. |
+| `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the abilities, the settings page and the bulk actions. |
 | `Upgrade_Test` | What the first wp-admin page stores after an install or an update. |
 | `Activation_Test` | What the plugin stores when it is activated in a request that is not a wp-admin page, and that the user of that request can copy posts right away. |
 | `Saved_Roles_Test` | Which roles can copy posts after the Permissions tab is saved. |
@@ -29,6 +29,7 @@ What is put back after a test: every setting that was changed for the test, with
 | `Bulk_Clone_Test` | Which of the ticked posts the bulk action "Clone" copies, and which it passes over. Also that products get no bulk actions on a site where WooCommerce is active. |
 | `Rewrite_Start_Test`, `Scheduled_Republish_Test` | What a Rewrite & Republish stores when it starts, which ticked posts the bulk action passes over, and what happens when a rewrite is scheduled and when its moment arrives, with the texts of the earlier versions of the post. |
 | `Rest_Api_Test` | What happens when the block editor publishes, schedules or saves a rewrite copy, also for a page, a private copy, an original in the trash and a user who may not edit the original. Also the request that removes the link from a copy to its original. |
+| `Copy_Info_Test` | What the plugin tells other software about a post: whether it is a copy, of which post, and whether it has a rewrite copy. Every case runs for the REST route, for the ability over its REST address and for the ability run from PHP: users with different rights, requests that are refused, and a site that never had the plugin. |
 | `Rewrite_Clean_Up_Test` | When a rewrite copy is deleted, and when its original is free to be rewritten again. |
 | `Original_Reference_Test` | The box "Duplicate Post" of the classic editor, and its tick box that removes the link to the original: for which settings, which kind of save and which user. |
 | `Theme_Functions_Test` | The functions for theme authors, called from a page of the site. |
@@ -43,7 +44,7 @@ What the plugin attaches to hooks is stated in two arrays. The first holds the f
 
 The second array has two limits. A hook and priority is listed once, however many parts of the plugin use it, so a part that disappears from a shared hook goes unnoticed here. The tests of the behaviour notice it. Code counts as code of the plugin when it is defined in a file of the plugin outside `vendor/`. Code that a library in `vendor/` attaches for the plugin is not listed.
 
-What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
+What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the abilities, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
 
 When the plugin changes on purpose, change the arrays. The failure message of the test shows what differs.
 
@@ -77,6 +78,7 @@ The older tests also create the objects that answer the REST route and the save 
 Not tested anywhere in `tests/WP/`:
 
 - Sending the settings form. The tests store the settings directly and then start a fresh request.
+- The WP-CLI command. WP-CLI is not loaded in these tests. The unit tests check the command with stand-ins for the classes of WP-CLI.
 - The welcome notice on a site that is part of a network. The tests only check the cases in which no notice is shown.
 - The real Jetpack and WPML. The stand-ins only do what the plugin asks of them.
 - The scripts for the block editor, the classic editor and Elementor, and the notices and links that the plugin prints on the screens of wp-admin.
