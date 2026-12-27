@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
+use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Post;
@@ -77,20 +78,40 @@ final class Copy_Links_Test extends TestCase {
 	}
 
 	/**
+	 * Stubs the marks that are stored for the post 123 and for its copy 124.
+	 *
+	 * @param mixed $copy_id         The stored ID of the copy.
+	 * @param mixed $was_republished The stored mark of a republish of the copy.
+	 *
+	 * @return void
+	 */
+	private function stub_stored_marks( $copy_id, $was_republished = '' ) {
+		Functions\when( 'get_post_meta' )->alias(
+			static function ( $post_id, $key, $single = false ) use ( $copy_id, $was_republished ) {
+				$stored = [
+					'123 _dp_has_rewrite_republish_copy' => $copy_id,
+					'124 _dp_has_been_republished'       => $was_republished,
+				];
+
+				return ( $single === true ) ? $stored[ $post_id . ' ' . $key ] : null;
+			},
+		);
+	}
+
+	/**
 	 * Tests that get_rewrite_copy returns the post that the stored ID points to.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_stored_copy_id
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::was_republished
 	 *
 	 * @return void
 	 */
 	public function test_get_rewrite_copy() {
 		$copy = Mockery::mock( WP_Post::class );
 
-		Functions\expect( 'get_post_meta' )
-			->once()
-			->with( 123, '_dp_has_rewrite_republish_copy', true )
-			->andReturn( '124' );
+		$this->stub_stored_marks( '124' );
 
 		Functions\expect( 'get_post' )
 			->once()
@@ -101,22 +122,36 @@ final class Copy_Links_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that get_rewrite_copy returns null and does not look for a post when no ID is stored.
+	 * Tests that get_rewrite_copy returns null and does not look for a post when the post has no copy that counts.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::get_rewrite_copy_id
 	 *
+	 * @dataProvider provide_marks_without_a_copy_that_counts
+	 *
+	 * @param string $copy_id         The stored ID of the copy.
+	 * @param string $was_republished The stored mark of a republish of the copy.
+	 *
 	 * @return void
 	 */
-	public function test_get_rewrite_copy_without_a_stored_id() {
-		Functions\expect( 'get_post_meta' )
-			->once()
-			->with( 123, '_dp_has_rewrite_republish_copy', true )
-			->andReturn( '' );
+	public function test_get_rewrite_copy_without_a_copy_that_counts( $copy_id, $was_republished ) {
+		$this->stub_stored_marks( $copy_id, $was_republished );
 
 		Functions\expect( 'get_post' )->never();
 
 		$this->assertNull( $this->instance->get_rewrite_copy( $this->post ) );
+	}
+
+	/**
+	 * Provides the marks of a post without a copy that counts.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function provide_marks_without_a_copy_that_counts() {
+		return [
+			'no ID'                       => [ '', '' ],
+			'a copy that was republished' => [ '124', '1' ],
+		];
 	}
 
 	/**
@@ -127,10 +162,7 @@ final class Copy_Links_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_get_rewrite_copy_of_a_deleted_copy() {
-		Functions\expect( 'get_post_meta' )
-			->once()
-			->with( 123, '_dp_has_rewrite_republish_copy', true )
-			->andReturn( '124' );
+		$this->stub_stored_marks( '124' );
 
 		Functions\expect( 'get_post' )
 			->once()
@@ -148,16 +180,14 @@ final class Copy_Links_Test extends TestCase {
 	 *
 	 * @dataProvider provide_stored_copy_ids
 	 *
-	 * @param mixed $stored   The stored ID of the copy.
-	 * @param bool  $expected The expected answer.
+	 * @param mixed $stored          The stored ID of the copy.
+	 * @param mixed $was_republished The stored mark of a republish of the copy.
+	 * @param bool  $expected        The expected answer.
 	 *
 	 * @return void
 	 */
-	public function test_has_rewrite_copy( $stored, $expected ) {
-		Functions\expect( 'get_post_meta' )
-			->once()
-			->with( 123, '_dp_has_rewrite_republish_copy', true )
-			->andReturn( $stored );
+	public function test_has_rewrite_copy( $stored, $was_republished, $expected ) {
+		$this->stub_stored_marks( $stored, $was_republished );
 
 		Functions\expect( 'get_post' )->never();
 
@@ -167,13 +197,85 @@ final class Copy_Links_Test extends TestCase {
 	/**
 	 * Provides stored IDs of a copy.
 	 *
-	 * @return array<string, array{0: mixed, 1: bool}>
+	 * @return array<string, array{0: mixed, 1: mixed, 2: bool}>
 	 */
 	public static function provide_stored_copy_ids() {
 		return [
-			'an ID'  => [ '124', true ],
-			'no ID'  => [ '', false ],
-			'a zero' => [ '0', false ],
+			'an ID'                            => [ '124', '', true ],
+			'the ID of a copy with a zero'     => [ '124', '0', true ],
+			'the ID of a republished copy'     => [ '124', '1', false ],
+			'no ID'                            => [ '', '', false ],
+			'a zero'                           => [ '0', '', false ],
+		];
+	}
+
+	/**
+	 * Tests that delete_republished_copy tells other code, deletes the copy for good and removes the mark that names it.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::delete_republished_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::was_republished
+	 *
+	 * @return void
+	 */
+	public function test_delete_republished_copy() {
+		$this->stub_stored_marks( '124', '1' );
+
+		$steps = [];
+		Actions\expectDone( 'duplicate_post_after_rewriting' )
+			->once()
+			->with( 124, 123 )
+			->whenHappen(
+				static function () use ( &$steps ) {
+					$steps[] = 'told';
+				},
+			);
+		Functions\expect( 'wp_delete_post' )
+			->once()
+			->with( 124, true )
+			->andReturnUsing(
+				static function () use ( &$steps ) {
+					$steps[] = 'deleted';
+				},
+			);
+		Functions\expect( 'delete_post_meta' )
+			->once()
+			->with( 123, '_dp_has_rewrite_republish_copy', 124 );
+
+		$this->instance->delete_republished_copy( $this->post );
+
+		$this->assertSame( [ 'told', 'deleted' ], $steps );
+	}
+
+	/**
+	 * Tests that delete_republished_copy deletes nothing when the post has no copy that was republished.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::delete_republished_copy
+	 *
+	 * @dataProvider provide_marks_without_a_republished_copy
+	 *
+	 * @param string $copy_id The stored ID of the copy.
+	 *
+	 * @return void
+	 */
+	public function test_delete_republished_copy_leaves_other_copies( $copy_id ) {
+		$this->stub_stored_marks( $copy_id );
+
+		Actions\expectDone( 'duplicate_post_after_rewriting' )->never();
+		Functions\expect( 'wp_delete_post' )->never();
+		Functions\expect( 'delete_post_meta' )->never();
+
+		$this->instance->delete_republished_copy( $this->post );
+	}
+
+	/**
+	 * Provides the marks of a post without a copy that was republished.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_marks_without_a_republished_copy() {
+		return [
+			'no copy'                         => [ '' ],
+			'a copy that was not republished' => [ '124' ],
 		];
 	}
 
@@ -187,21 +289,23 @@ final class Copy_Links_Test extends TestCase {
 	 * @param string $post_status The status of the post.
 	 * @param string $is_copy     The stored mark of a copy.
 	 * @param string $copy_id     The stored ID of the copy of the post.
+	 * @param string $republished The stored mark of a republish of the copy of the post.
 	 * @param bool   $expected    The expected answer.
 	 *
 	 * @return void
 	 */
-	public function test_can_be_rewritten( $post_status, $is_copy, $copy_id, $expected ) {
+	public function test_can_be_rewritten( $post_status, $is_copy, $copy_id, $republished, $expected ) {
 		$this->post->post_status = $post_status;
 
 		Functions\when( 'get_post_meta' )->alias(
-			static function ( $post_id, $key, $single ) use ( $is_copy, $copy_id ) {
+			static function ( $post_id, $key, $single ) use ( $is_copy, $copy_id, $republished ) {
 				$stored = [
-					'_dp_is_rewrite_republish_copy'  => $is_copy,
-					'_dp_has_rewrite_republish_copy' => $copy_id,
+					'123 _dp_is_rewrite_republish_copy'  => $is_copy,
+					'123 _dp_has_rewrite_republish_copy' => $copy_id,
+					'124 _dp_has_been_republished'       => $republished,
 				];
 
-				return ( $post_id === 123 && $single === true ) ? $stored[ $key ] : null;
+				return ( $single === true ) ? $stored[ $post_id . ' ' . $key ] : null;
 			},
 		);
 
@@ -211,15 +315,16 @@ final class Copy_Links_Test extends TestCase {
 	/**
 	 * Provides posts for which Rewrite & Republish is asked.
 	 *
-	 * @return array<string, array{0: string, 1: string, 2: string, 3: bool}>
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: string, 4: bool}>
 	 */
 	public static function provide_posts_to_rewrite() {
 		return [
-			'a published post'                     => [ 'publish', '', '', true ],
-			'a draft'                              => [ 'draft', '', '', false ],
-			'a private post'                       => [ 'private', '', '', false ],
-			'a published post that is a copy'      => [ 'publish', '1', '', false ],
-			'a published post that has a copy'     => [ 'publish', '', '124', false ],
+			'a published post'                             => [ 'publish', '', '', '', true ],
+			'a draft'                                      => [ 'draft', '', '', '', false ],
+			'a private post'                               => [ 'private', '', '', '', false ],
+			'a published post that is a copy'              => [ 'publish', '1', '', '', false ],
+			'a published post that has a copy'             => [ 'publish', '', '124', '', false ],
+			'a published post that has a republished copy' => [ 'publish', '', '124', '1', true ],
 		];
 	}
 

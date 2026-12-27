@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
 use WP_Post;
 use WP_REST_Request;
+use WPDieException;
 
 /**
  * The one place where the tests make the plugin do something.
@@ -180,6 +181,147 @@ trait Plugin_Entry_Points {
 		}
 
 		\wp_update_post( [ 'ID' => $post->ID ] );
+	}
+
+	/**
+	 * Stores a post the way other code does, such as WP-CLI.
+	 *
+	 * @param WP_Post              $post   The post.
+	 * @param array<string, mixed> $fields The fields that change.
+	 *
+	 * @return int The ID of the post, or 0 when WordPress did not store it.
+	 */
+	protected function save_from_other_code( WP_Post $post, array $fields ) {
+		return \wp_update_post( \wp_slash( \array_merge( [ 'ID' => $post->ID ], $fields ) ) );
+	}
+
+	/**
+	 * Does what WordPress does when the form of the edit screen of a post is sent, and asks to which address the browser goes afterwards.
+	 *
+	 * The second request with which the block editor saves the boxes below the editor arrives at the same place.
+	 *
+	 * @param WP_Post               $post                  The post.
+	 * @param array<string, string> $fields                The fields of the form besides those that name the post.
+	 * @param bool                  $is_for_the_meta_boxes Whether this is the second request of the block editor.
+	 *
+	 * @return array{0: string, 1: string} The address that WordPress would use, and the address after the plugins changed it.
+	 */
+	protected function send_edit_form( WP_Post $post, array $fields, $is_for_the_meta_boxes = false ) {
+		if ( $is_for_the_meta_boxes ) {
+			$_GET['meta-box-loader'] = '1';
+		}
+
+		$_REQUEST['_wpnonce'] = \wp_create_nonce( 'update-post_' . $post->ID );
+
+		$_POST = \wp_slash(
+			\array_merge(
+				[
+					'post_ID'   => (string) $post->ID,
+					'post_type' => $post->post_type,
+				],
+				$fields,
+			),
+		);
+
+		$post_id = \edit_post();
+		$address = \admin_url( 'post.php?post=' . $post_id . '&action=edit&message=6' );
+
+		return [ $address, $this->let_wordpress_ask( 'redirect_post_location', $address, $post_id ) ];
+	}
+
+	/**
+	 * Does what WordPress does when a user saves the "Quick Edit" form in the list of posts.
+	 *
+	 * @param WP_Post $post   The post.
+	 * @param string  $status The status that the user chooses.
+	 *
+	 * @return string The row of the list that WordPress sends back.
+	 */
+	protected function save_from_quick_edit( WP_Post $post, $status ) {
+		require_once \ABSPATH . 'wp-admin/includes/ajax-actions.php';
+
+		$_POST                    = [
+			'post_ID'    => (string) $post->ID,
+			'post_type'  => $post->post_type,
+			'post_title' => \wp_slash( $post->post_title ),
+			'_status'    => $status,
+			'post_view'  => 'list',
+			'screen'     => 'edit-' . $post->post_type,
+		];
+		$_REQUEST['_inline_edit'] = \wp_create_nonce( 'inlineeditnonce' );
+
+		\ob_start();
+		try {
+			\wp_ajax_inline_save();
+		} catch ( WPDieException $end_of_the_request ) {
+			return \ob_get_clean();
+		}
+
+		return \ob_get_clean();
+	}
+
+	/**
+	 * Does what WordPress does when a user saves the "Bulk edit" form in the list of posts.
+	 *
+	 * @param array<int, WP_Post> $posts  The posts that are ticked.
+	 * @param string              $status The status that the user chooses.
+	 *
+	 * @return array<string, array<int, int>> The posts that WordPress changed, passed over and found locked.
+	 */
+	protected function save_from_bulk_edit( array $posts, $status ) {
+		return \bulk_edit_posts(
+			[
+				'post_type' => 'post',
+				'post'      => \wp_list_pluck( $posts, 'ID' ),
+				'_status'   => $status,
+			],
+		);
+	}
+
+	/**
+	 * Tells WordPress that the user of the request logged in with an application password.
+	 *
+	 * @return void
+	 */
+	protected function log_in_with_application_password() {
+		$this->let_wordpress_announce( 'application_password_did_authenticate', \wp_get_current_user(), [ 'uuid' => 'the-application-password' ] );
+	}
+
+	/**
+	 * Lets another plugin offer an ability. Runs before WordPress asks for the abilities.
+	 *
+	 * @param string   $name     The name of the ability.
+	 * @param callable $callback What the ability does.
+	 *
+	 * @return void
+	 */
+	protected function offer_ability( $name, callable $callback ) {
+		\add_action(
+			'wp_abilities_api_init',
+			static function () use ( $name, $callback ) {
+				\wp_register_ability(
+					$name,
+					[
+						'label'               => $name,
+						'description'         => $name,
+						'category'            => 'duplicate-post',
+						'execute_callback'    => $callback,
+						'permission_callback' => '__return_true',
+					],
+				);
+			},
+		);
+	}
+
+	/**
+	 * Runs an ability of another plugin.
+	 *
+	 * @param string $name The name of the ability.
+	 *
+	 * @return mixed What the ability answers.
+	 */
+	protected function run_ability_of_another_plugin( $name ) {
+		return \wp_get_ability( $name )->execute();
 	}
 
 	/**

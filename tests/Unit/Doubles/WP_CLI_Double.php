@@ -62,4 +62,26 @@ class WP_CLI_Double {
 	public static function line( $message = '' ) {
 		self::$printed[] = [ 'line', (string) $message ];
 	}
+
+	/**
+	 * Prints a text, unless WP-CLI runs with the option "--quiet".
+	 *
+	 * @param string $message The text.
+	 *
+	 * @return void
+	 */
+	public static function log( $message ) {
+		self::$printed[] = [ 'log', $message ];
+	}
+
+	/**
+	 * Prints a message with the word "Warning" before it. The command goes on.
+	 *
+	 * @param string $message The message.
+	 *
+	 * @return void
+	 */
+	public static function warning( $message ) {
+		self::$printed[] = [ 'warning', $message ];
+	}
 }
