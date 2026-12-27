@@ -259,6 +259,145 @@ final class Copy_Permissions_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that a post can be rewritten when every rule allows it, and that the first rule that fails gives the reason.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::check_rewrite
+	 *
+	 * @dataProvider provide_posts_to_check_for_a_rewrite
+	 *
+	 * @param array<string, bool|string> $situation        What differs from a post that the user can rewrite.
+	 * @param string                     $expected_code    The code of the expected error. Empty when the post can be rewritten.
+	 * @param string                     $expected_message The message of the expected error.
+	 *
+	 * @return void
+	 */
+	public function test_check_rewrite( array $situation, $expected_code, $expected_message ) {
+		$situation = \array_merge(
+			[
+				'can copy'             => true,
+				'can edit'             => true,
+				'post type'            => 'post',
+				'is post type enabled' => true,
+				'is a rewrite copy'    => false,
+				'status'               => 'publish',
+				'has a rewrite copy'   => false,
+			],
+			$situation,
+		);
+
+		$this->stub_translations_of_the_plugin();
+		$this->stub_rights_of_the_user( $situation['can copy'], $situation['can edit'] );
+
+		$post              = $this->get_post();
+		$post->post_type   = $situation['post type'];
+		$post->post_status = $situation['status'];
+
+		$this->post_types
+			->allows( 'is_enabled' )
+			->with( $situation['post type'] )
+			->andReturn( $situation['is post type enabled'] );
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
+			->with( $post )
+			->andReturn( $situation['is a rewrite copy'] );
+		$this->copy_links
+			->allows( 'has_rewrite_copy' )
+			->with( $post )
+			->andReturn( $situation['has a rewrite copy'] );
+
+		$result = $this->instance->check_rewrite( $post );
+
+		if ( $expected_code === '' ) {
+			$this->assertTrue( $result );
+
+			return;
+		}
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( $expected_message, $result->get_error_message() );
+	}
+
+	/**
+	 * Provides posts to check for a rewrite, each with the expected answer.
+	 *
+	 * @return array<string, array{0: array<string, bool|string>, 1: string, 2: string}>
+	 */
+	public static function provide_posts_to_check_for_a_rewrite() {
+		$cannot_copy     = [ 'duplicate_post_cannot_copy', 'translated: Current user is not allowed to copy posts.' ];
+		$cannot_edit     = [ 'duplicate_post_cannot_edit', 'translated: You aren\'t allowed to duplicate this post' ];
+		$not_enabled     = [
+			'duplicate_post_post_type_not_enabled',
+			'translated: Copy features for this post type are not enabled in options page: book',
+		];
+		$is_rewrite_copy = [
+			'duplicate_post_is_rewrite_copy',
+			'translated: You cannot create a copy of a post which is intended for Rewrite & Republish.',
+		];
+		$not_published   = [
+			'duplicate_post_not_published',
+			'translated: You cannot create a copy for Rewrite & Republish if the original is not published.',
+		];
+		$has_copy        = [
+			'duplicate_post_has_rewrite_copy',
+			'translated: You cannot create a copy for Rewrite & Republish if the original already has a copy.',
+		];
+		$book            = [
+			'post type'            => 'book',
+			'is post type enabled' => false,
+		];
+
+		return [
+			'a post that the user can rewrite'             => [ [], '', '' ],
+			'the user may not copy posts'                  => [ [ 'can copy' => false ], ...$cannot_copy ],
+			'the user may not edit the post'               => [ [ 'can edit' => false ], ...$cannot_edit ],
+			'the post type is not enabled'                 => [ $book, ...$not_enabled ],
+			'an attachment, which has no exception for its post type' => [
+				[
+					'post type'            => 'attachment',
+					'is post type enabled' => false,
+				],
+				'duplicate_post_post_type_not_enabled',
+				'translated: Copy features for this post type are not enabled in options page: attachment',
+			],
+			'the post is a rewrite copy'                   => [ [ 'is a rewrite copy' => true ], ...$is_rewrite_copy ],
+			'the post is a draft'                          => [ [ 'status' => 'draft' ], ...$not_published ],
+			'the post is private'                          => [ [ 'status' => 'private' ], ...$not_published ],
+			'the post is scheduled'                        => [ [ 'status' => 'future' ], ...$not_published ],
+			'the post already has a rewrite copy'          => [ [ 'has a rewrite copy' => true ], ...$has_copy ],
+			'the right to copy comes before the right to edit' => [
+				[
+					'can copy' => false,
+					'can edit' => false,
+				],
+				...$cannot_copy,
+			],
+			'the right to edit comes before the post type' => [
+				\array_merge( $book, [ 'can edit' => false ] ),
+				...$cannot_edit,
+			],
+			'the post type comes before the rule about a rewrite copy' => [
+				\array_merge( $book, [ 'is a rewrite copy' => true ] ),
+				...$not_enabled,
+			],
+			'the rule about a rewrite copy comes before the status' => [
+				[
+					'is a rewrite copy' => true,
+					'status'            => 'draft',
+				],
+				...$is_rewrite_copy,
+			],
+			'the status comes before the rewrite copy that the post has' => [
+				[
+					'status'             => 'draft',
+					'has a rewrite copy' => true,
+				],
+				...$not_published,
+			],
+		];
+	}
+
+	/**
 	 * Tests that creating posts of a post type needs the capability that the post type names for it,
 	 * and the capability to edit posts for a post type that is not registered.
 	 *
