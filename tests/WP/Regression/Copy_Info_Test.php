@@ -27,6 +27,8 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 	 */
 	private const WAYS_TO_ASK = [
 		'the REST route',
+		'the ability over REST',
+		'the ability from PHP',
 	];
 
 	/**
@@ -246,6 +248,11 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 
 		$answer = $this->get_copy_info( $way, $post_id );
 
+		// A refusal of WordPress itself has no status when the ability is run from PHP.
+		if ( $expected_code === '' && $way === 'the ability from PHP' ) {
+			$expected_status = 0;
+		}
+
 		$this->assertSame( $expected_status, $answer['status'] );
 		$this->assertArrayNotHasKey( 'post_id', $answer['data'] );
 		if ( $expected_code !== '' ) {
@@ -271,6 +278,20 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 		];
 
 		return self::repeat_for_every_way_to_ask( $cases );
+	}
+
+	/**
+	 * Tests that the ability gives the same answer when PHP code runs it with an object as input.
+	 *
+	 * @return void
+	 */
+	public function test_ability_takes_an_object_as_input() {
+		$posts = $this->create_posts_of_kind( 'a rewrite copy' );
+
+		$answer = $this->get_copy_info( 'the ability from PHP, with an object as input', $posts['the post']->ID );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( $this->get_copy_info( 'the ability from PHP', $posts['the post']->ID ), $answer );
 	}
 
 	/**

@@ -33,6 +33,7 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Routes\Info_Route;
@@ -74,6 +75,20 @@ if ( class_exists( Duplicate_Post::class ) ) {
 		'rest_api_init',
 		static function () {
 			Service_Provider::get_container()->get( Info_Route::class )->register_routes();
+		},
+	);
+
+	add_action(
+		'wp_abilities_api_categories_init',
+		static function () {
+			Service_Provider::get_container()->get( Abilities_Integration::class )->register_category();
+		},
+	);
+
+	add_action(
+		'wp_abilities_api_init',
+		static function () {
+			Service_Provider::get_container()->get( Abilities_Integration::class )->register_abilities();
 		},
 	);
 }

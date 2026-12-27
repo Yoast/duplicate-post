@@ -7,7 +7,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit;
  *
  * The central classes are the files in the root of src/. The classes around them are in the folders
  * for the admin screens, the user interface, the request handlers, the watchers, the other plugins,
- * the tasks and the REST routes.
+ * the tasks, the REST routes and the abilities.
  *
  * @coversNothing
  */
@@ -29,6 +29,7 @@ final class Dependency_Rule_Test extends TestCase {
 	 * @var array<string>
 	 */
 	private const OUTER_NAMESPACES = [
+		'Abilities',
 		'Admin',
 		'Compat',
 		'Handlers',

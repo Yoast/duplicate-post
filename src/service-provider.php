@@ -2,6 +2,8 @@
 
 namespace Yoast\WP\Duplicate_Post;
 
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Get_Info_Ability;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
@@ -174,6 +176,8 @@ class Service_Provider {
 
 		Info_Task::class                => [ Copy_Links::class ],
 		Info_Route::class               => [ Info_Task::class, Plugin_Upgrade::class ],
+		Get_Info_Ability::class         => [ Info_Task::class, Plugin_Upgrade::class ],
+		Abilities_Integration::class    => [ Get_Info_Ability::class ],
 	];
 
 	/**

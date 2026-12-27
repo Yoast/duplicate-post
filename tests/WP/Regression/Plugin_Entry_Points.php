@@ -216,12 +216,14 @@ trait Plugin_Entry_Points {
 	 * @param string               $method The method: `GET`, `PUT`, `DELETE`.
 	 * @param string               $route  The route, without the address of the site.
 	 * @param array<string, mixed> $fields The fields that the request carries.
+	 * @param array<string, mixed> $query  The values that the request carries in its address.
 	 *
 	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
 	 */
-	protected function send_to_rest_api( $method, $route, array $fields = [] ) {
+	protected function send_to_rest_api( $method, $route, array $fields = [], array $query = [] ) {
 		$request = new WP_REST_Request( $method, $route );
 		$request->set_body_params( $fields );
+		$request->set_query_params( $query );
 
 		$response = \rest_do_request( $request );
 
@@ -234,13 +236,42 @@ trait Plugin_Entry_Points {
 	/**
 	 * Asks for the copy information of a post, the way other software does.
 	 *
-	 * @param string $way     The way to ask: "the REST route".
+	 * An ability that is run from PHP answers without a status. Its answer gets the status 200 here,
+	 * and its refusal the status that the error carries for a REST answer, or 0 when it carries none.
+	 *
+	 * @param string $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                        or "the ability from PHP, with an object as input".
 	 * @param int    $post_id The post.
 	 *
 	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
 	 */
 	protected function get_copy_info( $way, $post_id ) {
-		return $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post_id );
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post_id );
+		}
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api(
+				'GET',
+				'/wp-abilities/v1/abilities/duplicate-post/get-info/run',
+				[],
+				[ 'input' => [ 'post_id' => (string) $post_id ] ],
+			);
+		}
+
+		$input  = [ 'post_id' => $post_id ];
+		$result = \wp_get_ability( 'duplicate-post/get-info' )->execute( ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+		if ( ! \is_wp_error( $result ) ) {
+			return [
+				'status' => 200,
+				'data'   => $result,
+			];
+		}
+
+		return [
+			'status' => ( $result->get_error_data()['status'] ?? 0 ),
+			'data'   => [ 'code' => $result->get_error_code() ],
+		];
 	}
 
 	/**
