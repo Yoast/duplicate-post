@@ -10,6 +10,7 @@ use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
 use Yoast\WP\Duplicate_Post\Commands\Info_Command;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
@@ -187,6 +188,7 @@ class Service_Provider {
 		Clone_Ability::class            => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
 		Abilities_Integration::class    => [ Get_Info_Ability::class, Clone_Ability::class ],
 		Info_Command::class             => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Command::class            => [ Clone_Task::class, Plugin_Upgrade::class ],
 	];
 
 	/**

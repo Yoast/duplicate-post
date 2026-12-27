@@ -81,7 +81,7 @@ The older tests also create the objects that answer the REST route and the save 
 Not tested anywhere in `tests/WP/`:
 
 - Sending the settings form. The tests store the settings directly and then start a fresh request.
-- The WP-CLI command. WP-CLI is not loaded in these tests. The unit tests check the command with stand-ins for the classes of WP-CLI.
+- The WP-CLI commands. WP-CLI is not loaded in these tests. The unit tests check the commands with stand-ins for the classes of WP-CLI.
 - The welcome notice on a site that is part of a network. The tests only check the cases in which no notice is shown.
 - The real Jetpack and WPML. The stand-ins only do what the plugin asks of them.
 - The scripts for the block editor, the classic editor and Elementor, and the notices and links that the plugin prints on the screens of wp-admin.
