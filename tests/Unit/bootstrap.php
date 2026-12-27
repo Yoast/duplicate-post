@@ -7,6 +7,8 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
+use Yoast\WP\Duplicate_Post\Tests\Unit\Doubles\WP_Error_Double;
+
 \define( 'OBJECT', 'OBJECT' );
 \define( 'ARRAY_A', 'ARRAY_A' );
 \define( 'ARRAY_N', 'ARRAY_N' );
@@ -21,3 +23,5 @@ if ( \file_exists( \dirname( __DIR__, 2 ) . '/vendor/autoload.php' ) === false )
 
 require_once __DIR__ . '/../../vendor/yoast/wp-test-utils/src/BrainMonkey/bootstrap.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
+
+\class_alias( WP_Error_Double::class, 'WP_Error' );

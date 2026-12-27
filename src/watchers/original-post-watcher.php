@@ -3,9 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
-use Yoast\WP\Duplicate_Post\Utils;
 
 /**
  * Duplicate Post Original post watcher class.
@@ -13,15 +12,17 @@ use Yoast\WP\Duplicate_Post\Utils;
  * Watches the original post for changes.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Original_Post_Watcher {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -33,12 +34,12 @@ class Original_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
-	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Copy_Links  $copy_links  The links between a post and its copies.
+	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen ) {
-		$this->rewrite_copies = $rewrite_copies;
-		$this->edit_screen    = $edit_screen;
+	public function __construct( Copy_Links $copy_links, Edit_Screen $edit_screen ) {
+		$this->copy_links  = $copy_links;
+		$this->edit_screen = $edit_screen;
 	}
 
 	/**
@@ -56,7 +57,7 @@ class Original_Post_Watcher {
 	 *
 	 * @return string The translated text for the notice.
 	 */
-	public function get_notice_text() {
+	private function build_notice_text() {
 		return \__(
 			'The original post has been edited in the meantime. If you click "Republish", this rewritten post will replace the original post.',
 			'duplicate-post',
@@ -81,7 +82,7 @@ class Original_Post_Watcher {
 
 		if ( $this->has_original_changed( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
-				. \esc_html( $this->get_notice_text() )
+				. \esc_html( $this->build_notice_text() )
 				. '</p></div>';
 		}
 	}
@@ -101,7 +102,7 @@ class Original_Post_Watcher {
 		if ( $this->has_original_changed( $post ) ) {
 
 			$notice = [
-				'text'          => $this->get_notice_text(),
+				'text'          => $this->build_notice_text(),
 				'status'        => 'warning',
 				'isDismissible' => true,
 			];
@@ -122,11 +123,11 @@ class Original_Post_Watcher {
 	 * @return bool Whether the original post has changed since the creation of the copy.
 	 */
 	private function has_original_changed( WP_Post $post ) {
-		if ( ! $this->rewrite_copies->is_copy( $post ) ) {
+		if ( ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return false;
 		}
 
-		$original               = Utils::get_original( $post );
+		$original               = $this->copy_links->get_original( $post );
 		$copy_creation_date_gmt = \get_post_meta( $post->ID, '_dp_creation_date_gmt', true );
 
 		if ( $original && $copy_creation_date_gmt ) {
@@ -136,5 +137,21 @@ class Original_Post_Watcher {
 		}
 
 		return false;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The translated text for the notice.
+	 */
+	public function get_notice_text() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text();
 	}
 }

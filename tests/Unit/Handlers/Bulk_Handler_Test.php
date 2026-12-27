@@ -5,12 +5,13 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey;
 use Exception;
 use Mockery;
+use WP_Error;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -26,11 +27,11 @@ final class Bulk_Handler_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * Holds the post duplicator.
@@ -63,10 +64,10 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
 		$this->post_types       = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->rewrite_copies, $this->copy_permissions );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->copy_links, $this->copy_permissions );
 	}
 
 	/**
@@ -88,8 +89,8 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -99,24 +100,27 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler returns early when action is not clone.
+	 * Tests that both bulk actions return early for another action.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
-	public function test_clone_bulk_action_handler_returns_early_for_wrong_action() {
+	public function test_bulk_action_handler_returns_early_for_another_action() {
 		$redirect_to = 'http://example.com/wp-admin/edit.php';
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
 
 		$this->assertSame( $redirect_to, $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler skips posts user cannot edit.
+	 * Tests that the bulk clone skips posts user cannot edit.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -135,37 +139,37 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post1 )
 			->andReturn( false );
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post2 )
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )->never();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post1 ) {
 					return $post === $post1;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post2 ) {
 					return $post === $post2;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		Monkey\Functions\expect( 'add_query_arg' )
 			->andReturnUsing(
@@ -174,16 +178,17 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
 
 		$this->assertStringContainsString( 'bulk_cloned=0', $result );
 		$this->assertStringContainsString( 'bulk_cloned_skipped=2', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler processes posts user can edit.
+	 * Tests that the bulk clone processes posts user can edit.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -194,7 +199,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->post_type = 'post';
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -203,8 +208,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -213,7 +218,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( 2 );
 
@@ -230,15 +235,16 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'bulk_cloned', 1, $redirect_to )
 			->andReturn( $redirect_to . '?bulk_cloned=1' );
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
 
 		$this->assertSame( $redirect_to . '?bulk_cloned=1', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler does not increment counter when duplication returns WP_Error.
+	 * Tests that the bulk clone does not increment counter when duplication returns WP_Error.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -250,7 +256,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$wp_error        = Mockery::mock( 'WP_Error' );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -259,8 +265,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -269,7 +275,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -289,15 +295,16 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1 ] );
 
 		$this->assertStringContainsString( 'bulk_cloned=0', $result );
 	}
 
 	/**
-	 * Tests that clone_bulk_action_handler stops at the first copy that is refused, with the message of the refusal.
+	 * Tests that the bulk clone stops at the first copy that is refused, with the message of the refusal.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 *
 	 * @return void
 	 */
@@ -311,7 +318,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -321,8 +328,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -331,7 +338,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -352,13 +359,14 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( 'wp_die called.' );
 
-		$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
+		$this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 2 ] );
 	}
 
 	/**
 	 * Tests that a selected page is left to a selected ancestor only when every page between them copies its children.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @dataProvider provide_ancestors_that_copy_their_children
@@ -394,11 +402,11 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -411,26 +419,27 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( [ 'copy_children' => $grandparent_copies_children ] );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $posts[1] )
 			->andReturn( 11 );
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->times( $expected_copies )
 			->with( $posts[3] )
 			->andReturn( 13 );
 
 		$this->assertSame(
 			( 1 + $expected_copies ),
-			$this->instance->clone_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 3 ] ),
+			$this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_clone', [ 1, 3 ] ),
 		);
 	}
 
 	/**
 	 * Tests that a selected page that the user may not copy is counted as passed over, and that a selected page under it is copied on its own.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @dataProvider provide_selections_under_a_page_that_the_user_may_not_copy
@@ -472,22 +481,22 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 		$this->post_duplicator->allows( 'get_copy_options' )->andReturn( [ 'copy_children' => true ] );
 
 		// The user may copy every page but page 2.
 		$this->copy_permissions
-			->allows( 'can_user_copy_post' )
+			->allows( 'check_copy' )
 			->andReturnUsing(
 				static function ( $post ) {
-					return ( $post->ID !== 2 );
+					return ( $post->ID !== 2 ) ? true : new WP_Error( 'duplicate_post_cannot_edit', 'The reason' );
 				},
 			);
 
 		$copied = [];
 		$this->post_duplicator
-			->allows( 'create_duplicate_from_settings' )
+			->allows( 'create_copy' )
 			->andReturnUsing(
 				static function ( $post ) use ( &$copied ) {
 					$copied[] = $post->ID;
@@ -498,7 +507,7 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->assertSame(
 			$expected_address,
-			$this->instance->clone_bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_clone', $selected ),
+			$this->instance->bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_clone', $selected ),
 		);
 		$this->assertSame( $expected_copies, $copied );
 	}
@@ -536,7 +545,8 @@ final class Bulk_Handler_Test extends TestCase {
 	/**
 	 * Tests that a selected page whose parent does not exist any more is copied, and that no options are asked for that parent.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::clone_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_clone
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::is_copied_by_an_ancestor
 	 *
 	 * @return void
@@ -553,11 +563,11 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 		Monkey\Functions\when( 'wp_get_post_parent_id' )->justReturn( 2 );
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -565,12 +575,12 @@ final class Bulk_Handler_Test extends TestCase {
 			->never();
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $post )
 			->andReturn( 13 );
 
-		$this->assertSame( 1, $this->instance->clone_bulk_action_handler( 'http://example.com/wp-admin/edit.php', 'duplicate_post_bulk_clone', [ 3 ] ) );
+		$this->assertSame( 1, $this->instance->bulk_action_handler( 'http://example.com/wp-admin/edit.php', 'duplicate_post_bulk_clone', [ 3 ] ) );
 	}
 
 	/**
@@ -587,24 +597,10 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that rewrite_bulk_action_handler returns early when action is not rewrite.
+	 * Tests that the bulk rewrite skips posts user cannot edit.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
-	 *
-	 * @return void
-	 */
-	public function test_rewrite_bulk_action_handler_returns_early_for_wrong_action() {
-		$redirect_to = 'http://example.com/wp-admin/edit.php';
-
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'trash', [ 1, 2 ] );
-
-		$this->assertSame( $redirect_to, $result );
-	}
-
-	/**
-	 * Tests that rewrite_bulk_action_handler skips posts user cannot edit.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
@@ -623,12 +619,12 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies
+		$this->copy_links
 			->allows( 'can_be_rewritten' )
 			->with( $post1 )
 			->andReturn( true );
 
-		$this->rewrite_copies
+		$this->copy_links
 			->allows( 'can_be_rewritten' )
 			->with( $post2 )
 			->andReturn( true );
@@ -660,16 +656,17 @@ final class Bulk_Handler_Test extends TestCase {
 				},
 			);
 
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1, 2 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1, 2 ] );
 
 		$this->assertStringContainsString( 'bulk_rewriting=0', $result );
 		$this->assertStringContainsString( 'bulk_rewriting_skipped=2', $result );
 	}
 
 	/**
-	 * Tests that rewrite_bulk_action_handler processes posts user can edit.
+	 * Tests that the bulk rewrite processes posts user can edit.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::rewrite_bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
+	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
@@ -689,7 +686,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
+		$this->copy_links
 			->expects( 'can_be_rewritten' )
 			->with( $post )
 			->andReturn( true );
@@ -707,7 +704,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 'bulk_rewriting', 1, $redirect_to )
 			->andReturn( $redirect_to . '?bulk_rewriting=1' );
 
-		$result = $this->instance->rewrite_bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1 ] );
+		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1 ] );
 
 		$this->assertSame( $redirect_to . '?bulk_rewriting=1', $result );
 	}

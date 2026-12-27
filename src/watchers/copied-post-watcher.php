@@ -3,20 +3,22 @@
 namespace Yoast\WP\Duplicate_Post\Watchers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 
 /**
  * Duplicate Post class to watch if the current post has a Rewrite & Republish copy.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Copied_Post_Watcher {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -28,12 +30,12 @@ class Copied_Post_Watcher {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
-	 * @param Edit_Screen    $edit_screen    The edit screen of a post.
+	 * @param Copy_Links  $copy_links  The links between a post and its copies.
+	 * @param Edit_Screen $edit_screen The edit screen of a post.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Edit_Screen $edit_screen ) {
-		$this->rewrite_copies = $rewrite_copies;
-		$this->edit_screen    = $edit_screen;
+	public function __construct( Copy_Links $copy_links, Edit_Screen $edit_screen ) {
+		$this->copy_links  = $copy_links;
+		$this->edit_screen = $edit_screen;
 	}
 
 	/**
@@ -53,8 +55,8 @@ class Copied_Post_Watcher {
 	 *
 	 * @return string The translated text for the notice.
 	 */
-	public function get_notice_text( $post ) {
-		$copy = $this->rewrite_copies->get_copy( $post );
+	private function build_notice_text( $post ) {
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( $copy && $copy->post_status === 'trash' ) {
 			$trash_url       = \add_query_arg(
@@ -120,9 +122,9 @@ class Copied_Post_Watcher {
 			return;
 		}
 
-		if ( $this->rewrite_copies->has_copy( $post ) ) {
+		if ( $this->copy_links->has_rewrite_copy( $post ) ) {
 			print '<div id="message" class="notice notice-warning is-dismissible fade"><p>'
-				. \wp_kses( $this->get_notice_text( $post ), [ 'a' => [ 'href' => [] ] ] )
+				. \wp_kses( $this->build_notice_text( $post ), [ 'a' => [ 'href' => [] ] ] )
 				. '</p></div>';
 		}
 	}
@@ -139,10 +141,10 @@ class Copied_Post_Watcher {
 			return;
 		}
 
-		if ( $this->rewrite_copies->has_copy( $post ) ) {
+		if ( $this->copy_links->has_rewrite_copy( $post ) ) {
 
 			$notice = [
-				'text'          => $this->get_notice_text( $post ),
+				'text'          => $this->build_notice_text( $post ),
 				'status'        => 'warning',
 				'isDismissible' => true,
 				'isHTML'        => true,
@@ -154,5 +156,23 @@ class Copied_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post The current post object.
+	 *
+	 * @return string The translated text for the notice.
+	 */
+	public function get_notice_text( $post ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text( $post );
 	}
 }

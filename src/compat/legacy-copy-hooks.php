@@ -11,6 +11,8 @@ use Yoast\WP\Duplicate_Post\Plugin_Options;
  * duplicate_post_after_duplicated action, and other code removed a function to leave its part out.
  * The functions are still attached, so that a removal can be noticed and turned into the matching option.
  * The duplicate_post_copy_options filter replaces this way of working.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Legacy_Copy_Hooks {
 

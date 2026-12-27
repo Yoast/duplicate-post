@@ -2,9 +2,9 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Handlers;
 
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -43,7 +43,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	public function set_up() {
 		parent::set_up();
 
-		$this->instance = new Save_Post_Handler( new Rewrite_Copies(), new Plugin_Options() );
+		$this->instance = new Save_Post_Handler( new Copy_Links(), new Plugin_Options() );
 
 		// Create test users.
 		$this->admin_user_id      = $this->factory->user->create( [ 'role' => 'administrator' ] );

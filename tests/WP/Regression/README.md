@@ -22,9 +22,10 @@ What is put back after a test: every setting that was changed for the test, with
 | --- | --- |
 | `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the settings page and the bulk actions. |
 | `Upgrade_Test` | What the first wp-admin page stores after an install or an update. |
+| `Activation_Test` | What the plugin stores when it is activated in a request that is not a wp-admin page, and that the user of that request can copy posts right away. |
 | `Saved_Roles_Test` | Which roles can copy posts after the Permissions tab is saved. |
-| `Copy_Settings_Test` | What a copy contains for each setting of the "What to copy" tab. |
-| `Copy_Details_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
+| `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test` | What a copy contains for each setting of the "What to copy" tab. |
+| `Copy_Details_Function_Test`, `Copy_Details_Bulk_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
 | `Bulk_Clone_Test` | Which of the ticked posts the bulk action "Clone" copies, and which it passes over. Also that products get no bulk actions on a site where WooCommerce is active. |
 | `Rewrite_Start_Test`, `Scheduled_Republish_Test` | What a Rewrite & Republish stores when it starts, which ticked posts the bulk action passes over, and what happens when a rewrite is scheduled and when its moment arrives, with the texts of the earlier versions of the post. |
 | `Rest_Api_Test` | What happens when the block editor publishes, schedules or saves a rewrite copy, also for a page, a private copy, an original in the trash and a user who may not edit the original. Also the request that removes the link from a copy to its original. |
@@ -32,7 +33,7 @@ What is put back after a test: every setting that was changed for the test, with
 | `Original_Reference_Test` | The box "Duplicate Post" of the classic editor, and its tick box that removes the link to the original: for which settings, which kind of save and which user. |
 | `Theme_Functions_Test` | The functions for theme authors, called from a page of the site. |
 | `Plugins_Screen_Test` | The links on the Plugins screen, and for whom and where the welcome notice is shown. |
-| `Jetpack_Fields_Test`, `Jetpack_Markdown_Test`, `WPML_Test` | How the plugin works together with Jetpack and WPML. Stand-ins from `tests/WP/Doubles/` take the place of those plugins. They are loaded before the plugins of the site finish loading. |
+| `Jetpack_Fields_Test`, `Jetpack_Markdown_Test`, `WPML_Function_Test`, `WPML_Bulk_Test` | How the plugin works together with Jetpack and WPML. Stand-ins from `tests/WP/Doubles/` take the place of those plugins. They are loaded before the plugins of the site finish loading. |
 
 ### The start-up tests
 
@@ -45,6 +46,20 @@ The second array has two limits. A hook and priority is listed once, however man
 What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
 
 When the plugin changes on purpose, change the arrays. The failure message of the test shows what differs.
+
+### Two ways to make a copy
+
+A test makes a copy with `copy_post()` of `Plugin_Entry_Points`. By default that is the documented function `duplicate_post_create_duplicate()`. A test class whose `get_way_to_copy()` answers "the bulk action" makes the copy the way a user does who ticks the post in the list and chooses "Clone".
+
+The tests of a copy are written once, in the base classes `Copy_Settings_TestCase`, `Copy_Details_TestCase` and `WPML_TestCase`. Each has two test classes that add nothing but the way to copy: the one with `Bulk` in its name uses the bulk action, the one with `Function` in its name the documented function. So both ways into a copy are held to the same checks.
+
+Three kinds of copy use the documented function in every class:
+
+- A copy for which other code gives a status or a parent. The bulk action takes neither.
+- A copy that the bulk action passes over or is not offered for: a post that carries the mark of a rewrite copy, a post type that is not enabled, an attachment, and a user who may not copy.
+- A copy of which the test checks what the documented function hands back or how it stops the request.
+
+A test of the last two kinds calls `copy_post_with_documented_function()`.
 
 ## What the tests do not cover
 

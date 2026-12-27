@@ -4,10 +4,12 @@ namespace Yoast\WP\Duplicate_Post\Admin;
 
 use WP_Taxonomy;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Post_Types;
 
 /**
  * Class Options_Form_Generator.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Options_Form_Generator {
 
@@ -26,14 +28,23 @@ class Options_Form_Generator {
 	protected $plugin_options;
 
 	/**
+	 * The post types that the plugin works on.
+	 *
+	 * @var Post_Types
+	 */
+	protected $post_types;
+
+	/**
 	 * Options_Form_Generator constructor.
 	 *
 	 * @param Options_Inputs $inputs         The Options_Inputs instance.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
+	 * @param Post_Types     $post_types     The post types that the plugin works on.
 	 */
-	public function __construct( Options_Inputs $inputs, Plugin_Options $plugin_options ) {
+	public function __construct( Options_Inputs $inputs, Plugin_Options $plugin_options, Post_Types $post_types ) {
 		$this->options_inputs = $inputs;
 		$this->plugin_options = $plugin_options;
+		$this->post_types     = $post_types;
 	}
 
 	/**
@@ -75,10 +86,10 @@ class Options_Form_Generator {
 				continue;
 			}
 
-			$id = ( \array_key_exists( 'id', $option_values ) ? $option_values['id'] : $this->prepare_input_id( $option ) );
+			$id = ( \array_key_exists( 'id', $option_values ) ? $option_values['id'] : $this->format_input_id( $option ) );
 
 			if ( $parent_option !== '' ) {
-				$id     = \sprintf( '%s-%s', $this->prepare_input_id( $parent_option ), $id );
+				$id     = \sprintf( '%s-%s', $this->format_input_id( $parent_option ), $id );
 				$option = \sprintf( '%s[%s]', $parent_option, $option );
 			}
 
@@ -88,7 +99,7 @@ class Options_Form_Generator {
 						$option,
 						$option_values['value'],
 						$id,
-						$this->is_checked( $option, $option_values, $parent_option ),
+						$this->is_option_checked( $option, $option_values, $parent_option ),
 					);
 
 					$output .= \sprintf( '<label for="%s">%s</label>', $id, \esc_html( $option_values['label'] ) );
@@ -103,7 +114,7 @@ class Options_Form_Generator {
 			}
 
 			if ( \array_key_exists( 'description', $option_values ) ) {
-				$output .= ' ' . $this->extract_description( $option_values['description'], $id );
+				$output .= ' ' . $this->format_description( $option_values['description'], $id );
 			}
 
 			$output .= '<br />';
@@ -122,7 +133,7 @@ class Options_Form_Generator {
 	 * @return int An integer less than, equal to, or greater than zero indicating respectively
 	 *             the first taxonomy should be sorted before, at the same level or after the second taxonomy.
 	 */
-	public function sort_taxonomy_objects( $taxonomy1, $taxonomy2 ) {
+	private function compare_taxonomies( $taxonomy1, $taxonomy2 ) {
 		if ( $taxonomy1->public === true && $taxonomy2->public === false ) {
 			return -1;
 		}
@@ -142,7 +153,7 @@ class Options_Form_Generator {
 	 *
 	 * @return string The description HTML for the input.
 	 */
-	public function extract_description( $description, $id ) {
+	private function format_description( $description, $id ) {
 		if ( ! \is_array( $description ) ) {
 			return \sprintf( '<span id="%s-description">(%s)</span>', $id, \esc_html( $description ) );
 		}
@@ -155,10 +166,10 @@ class Options_Form_Generator {
 	 *
 	 * @return string The generated taxonomies list.
 	 */
-	public function generate_taxonomy_exclusion_list() {
+	private function list_taxonomies_to_exclude() {
 		$taxonomies = \get_taxonomies( [], 'objects' );
 
-		\usort( $taxonomies, [ $this, 'sort_taxonomy_objects' ] );
+		\usort( $taxonomies, [ $this, 'compare_taxonomies' ] );
 
 		$taxonomies_blacklist = $this->plugin_options->get( 'duplicate_post_taxonomies_blacklist' );
 
@@ -181,7 +192,7 @@ class Options_Form_Generator {
 				[
 					'duplicate_post_taxonomies_blacklist[]' => [
 						'type'    => 'checkbox',
-						'id'      => 'duplicate-post-' . $this->prepare_input_id( $name ),
+						'id'      => 'duplicate-post-' . $this->format_input_id( $name ),
 						'value'   => $name,
 						'checked' => \in_array( $taxonomy->name, $taxonomies_blacklist, true ),
 						'label'   => $taxonomy->labels->name . ' [' . $taxonomy->name . ']',
@@ -199,7 +210,7 @@ class Options_Form_Generator {
 	 *
 	 * @return string The generated roles list.
 	 */
-	public function generate_roles_permission_list() {
+	private function list_roles() {
 		$post_types        = \get_post_types( [ 'show_ui' => true ], 'objects' );
 		$edit_capabilities = [ 'edit_posts' => true ];
 
@@ -209,7 +220,7 @@ class Options_Form_Generator {
 
 		$output = '';
 
-		foreach ( Utils::get_roles() as $name => $display_name ) {
+		foreach ( \wp_roles()->get_names() as $name => $display_name ) {
 			$role = \get_role( $name );
 
 			if ( \count( \array_intersect_key( $role->capabilities, $edit_capabilities ) ) > 0 ) {
@@ -217,7 +228,7 @@ class Options_Form_Generator {
 					[
 						'duplicate_post_roles[]' => [
 							'type'    => 'checkbox',
-							'id'      => 'duplicate-post-' . $this->prepare_input_id( $name ),
+							'id'      => 'duplicate-post-' . $this->format_input_id( $name ),
 							'value'   => $name,
 							'checked' => $role->has_cap( 'copy_posts' ),
 							'label'   => \translate_user_role( $display_name ),
@@ -235,9 +246,9 @@ class Options_Form_Generator {
 	 *
 	 * @return string The generated post types list.
 	 */
-	public function generate_post_types_list() {
+	private function list_post_types() {
 		$post_types        = \get_post_types( [ 'show_ui' => true ], 'objects' );
-		$hidden_post_types = $this->get_hidden_post_types();
+		$hidden_post_types = $this->get_post_types_to_hide();
 		$output            = '';
 
 		foreach ( $post_types as $post_type_object ) {
@@ -251,9 +262,9 @@ class Options_Form_Generator {
 				[
 					'duplicate_post_types_enabled[]' => [
 						'type'    => 'checkbox',
-						'id'      => 'duplicate-post-' . $this->prepare_input_id( $name ),
+						'id'      => 'duplicate-post-' . $this->format_input_id( $name ),
 						'value'   => $name,
-						'checked' => $this->is_post_type_enabled( $post_type_object->name ),
+						'checked' => $this->is_post_type_ticked( $post_type_object->name ),
 						'label'   => $post_type_object->labels->name,
 					],
 				],
@@ -266,13 +277,13 @@ class Options_Form_Generator {
 	/**
 	 * Determines whether the passed option should result in a checked checkbox or not.
 	 *
-	 * @param string $option        The option to search for.
-	 * @param array  $option_values The option's values.
-	 * @param string $parent_option The parent option. Optional.
+	 * @param string                                       $option        The option to search for.
+	 * @param array<string, string|int|bool|array<string>> $option_values The option's values.
+	 * @param string                                       $parent_option The parent option. Optional.
 	 *
 	 * @return bool Whether or not the checkbox should be checked.
 	 */
-	public function is_checked( $option, $option_values, $parent_option = '' ) {
+	private function is_option_checked( $option, $option_values, $parent_option = '' ) {
 		if ( \array_key_exists( 'checked', $option_values ) ) {
 			return $option_values['checked'];
 		}
@@ -297,20 +308,18 @@ class Options_Form_Generator {
 	 *
 	 * @return string The prepared input ID.
 	 */
-	public function prepare_input_id( $id ) {
+	private function format_input_id( $id ) {
 		return \str_replace( '_', '-', $id );
 	}
 
 	/**
 	 * Checks whether or not a post type is enabled.
 	 *
-	 * @codeCoverageIgnore As this is a simple wrapper for a function that is also being used elsewhere, we can skip testing for now.
-	 *
 	 * @param string $post_type The post type.
 	 *
 	 * @return bool Whether or not the post type is enabled.
 	 */
-	public function is_post_type_enabled( $post_type ) {
+	private function is_post_type_ticked( $post_type ) {
 		$duplicate_post_types_enabled = $this->plugin_options->get( 'duplicate_post_types_enabled' );
 		if ( ! \is_array( $duplicate_post_types_enabled ) ) {
 			$duplicate_post_types_enabled = [ $duplicate_post_types_enabled ];
@@ -321,18 +330,162 @@ class Options_Form_Generator {
 	/**
 	 * Generates a list of post types that should be hidden from the options page.
 	 *
-	 * @return array The array of names of the post types to hide.
+	 * @return array<string> The array of names of the post types to hide.
 	 */
-	public function get_hidden_post_types() {
+	private function get_post_types_to_hide() {
 		$hidden_post_types = [
 			'attachment',
 			'wp_block',
 		];
 
-		if ( Utils::is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
+		if ( $this->post_types->is_woocommerce_active() ) {
 			$hidden_post_types[] = 'product';
 		}
 
 		return $hidden_post_types;
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Sorts taxonomy objects based on being public, followed by being private
+	 * and when the visibility is equal, on the taxonomy public name (case-sensitive).
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Taxonomy $taxonomy1 First taxonomy object.
+	 * @param WP_Taxonomy $taxonomy2 Second taxonomy object.
+	 *
+	 * @return int An integer less than, equal to, or greater than zero indicating respectively
+	 *             the first taxonomy should be sorted before, at the same level or after the second taxonomy.
+	 */
+	public function sort_taxonomy_objects( $taxonomy1, $taxonomy2 ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->compare_taxonomies( $taxonomy1, $taxonomy2 );
+	}
+
+	/**
+	 * Extracts and formats the description associated with the input field.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string|array<string> $description The description string. Can be an array of strings.
+	 * @param string               $id          The ID of the input field.
+	 *
+	 * @return string The description HTML for the input.
+	 */
+	public function extract_description( $description, $id ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->format_description( $description, $id );
+	}
+
+	/**
+	 * Generates a list of checkboxes for registered taxonomies.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The generated taxonomies list.
+	 */
+	public function generate_taxonomy_exclusion_list() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->list_taxonomies_to_exclude();
+	}
+
+	/**
+	 * Generates a list of checkboxes for registered roles.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The generated roles list.
+	 */
+	public function generate_roles_permission_list() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->list_roles();
+	}
+
+	/**
+	 * Generates a list of checkboxes for registered post types.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The generated post types list.
+	 */
+	public function generate_post_types_list() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->list_post_types();
+	}
+
+	/**
+	 * Determines whether the passed option should result in a checked checkbox or not.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string                                       $option        The option to search for.
+	 * @param array<string, string|int|bool|array<string>> $option_values The option's values.
+	 * @param string                                       $parent_option The parent option. Optional.
+	 *
+	 * @return bool Whether or not the checkbox should be checked.
+	 */
+	public function is_checked( $option, $option_values, $parent_option = '' ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_option_checked( $option, $option_values, $parent_option );
+	}
+
+	/**
+	 * Prepares the passed ID so it's properly formatted.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $id The ID to prepare.
+	 *
+	 * @return string The prepared input ID.
+	 */
+	public function prepare_input_id( $id ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->format_input_id( $id );
+	}
+
+	/**
+	 * Checks whether or not a post type is enabled.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $post_type The post type.
+	 *
+	 * @return bool Whether or not the post type is enabled.
+	 */
+	public function is_post_type_enabled( $post_type ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->is_post_type_ticked( $post_type );
+	}
+
+	/**
+	 * Generates a list of post types that should be hidden from the options page.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return array<string> The array of names of the post types to hide.
+	 */
+	public function get_hidden_post_types() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->get_post_types_to_hide();
 	}
 }

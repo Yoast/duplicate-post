@@ -6,6 +6,8 @@ use Yoast\WP\Duplicate_Post\Plugin_Options;
 
 /**
  * Sets up the plugin when it is installed or updated.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Plugin_Upgrade {
 
@@ -30,7 +32,7 @@ class Plugin_Upgrade {
 	 *
 	 * @return string|false The value of the option 'duplicate_post_version', false when the option does not exist.
 	 */
-	public function get_installed_version() {
+	private function get_installed_version() {
 		return \get_option( 'duplicate_post_version' );
 	}
 
@@ -39,7 +41,7 @@ class Plugin_Upgrade {
 	 *
 	 * @return string The value of the constant DUPLICATE_POST_CURRENT_VERSION.
 	 */
-	public function get_current_version() {
+	private function get_current_version() {
 		return \DUPLICATE_POST_CURRENT_VERSION;
 	}
 
@@ -70,6 +72,9 @@ class Plugin_Upgrade {
 					$role->add_cap( 'copy_posts' );
 				}
 			}
+			// WordPress built the rights of the current user before the roles got the right to copy.
+			\wp_get_current_user()->get_role_caps();
+
 			\add_option( 'duplicate_post_show_notice', 1 );
 		}
 		else {

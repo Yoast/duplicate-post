@@ -6,6 +6,8 @@ namespace Yoast\WP\Duplicate_Post\Handlers;
  * Duplicate Post handler class for duplication actions.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Handler {
 

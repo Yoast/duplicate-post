@@ -36,7 +36,7 @@ class Post_Types {
 			$enabled_post_types = [ $enabled_post_types ];
 		}
 
-		if ( Utils::is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
+		if ( $this->is_woocommerce_active() ) {
 			$enabled_post_types = \array_diff( $enabled_post_types, [ 'product' ] );
 		}
 
@@ -48,6 +48,28 @@ class Post_Types {
 		 * @return array<string> The filtered array of post types names.
 		 */
 		return \apply_filters( 'duplicate_post_enabled_post_types', $enabled_post_types );
+	}
+
+	/**
+	 * Determines whether WooCommerce is active, on this site or for the whole network.
+	 *
+	 * This must work on the front end too, where is_plugin_active() of WordPress is not loaded.
+	 *
+	 * @return bool Whether WooCommerce is active.
+	 */
+	public function is_woocommerce_active() {
+		$plugin = 'woocommerce/woocommerce.php';
+
+		if ( \in_array( $plugin, (array) \get_option( 'active_plugins', [] ), true ) ) {
+			return true;
+		}
+
+		if ( ! \is_multisite() ) {
+			return false;
+		}
+
+		$plugins = \get_site_option( 'active_sitewide_plugins' );
+		return isset( $plugins[ $plugin ] );
 	}
 
 	/**

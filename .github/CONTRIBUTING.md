@@ -88,7 +88,7 @@ The top-level paths you will touch (or explicitly avoid):
 | `tests/` | PHPUnit tests (`tests/Unit`, `tests/WP`). | Yes |
 | `config/` | Grunt, webpack, wp-env, composer actions, build scripts. | Yes, with care |
 | `compat/` | Compatibility shims for third-party plugins. | Yes, with care |
-| `admin-functions.php`, `common-functions.php`, `options.php` | Legacy procedural PHP. | **Maintenance only** — see below |
+| `admin-functions.php`, `common-functions.php` | Legacy procedural PHP. | **Maintenance only** — see below |
 | `duplicate-post.php` | Plugin bootstrap. | With care |
 | `vendor/`, `node_modules/` | Composer / Yarn dependencies. | Never hand-edit |
 | `js/dist/`, `artifact/`, `languages/` | Generated or distribution artifacts. | Never hand-edit — regenerate via Grunt |
@@ -105,14 +105,14 @@ src/
 ├── handlers/     Request handlers (bulk, REST, save-post, links, …).
 ├── ui/           User-facing surfaces (metabox, block editor, columns, row actions, …).
 ├── watchers/     Hook listeners that react to post lifecycle events.
-└── *.php         Shared services (post-duplicator, post-republisher, post-types, rewrite-copies, utils, …).
+└── *.php         Shared services (post-duplicator, post-republisher, post-types, copy-links, …).
 ```
 
 When you extend an existing feature, keep the new code in the matching folder and follow the surrounding patterns. New files are a last resort — prefer extending an existing class. PHP files are kebab-case (`link-handler.php`); class names follow Yoast's convention of snake_case with underscores (e.g. `Link_Handler`).
 
 #### Legacy procedural files
 
-`admin-functions.php`, `common-functions.php`, and `options.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
+`admin-functions.php` and `common-functions.php` contain pre-namespace procedural code. Treat them as **maintenance-only**: fix bugs and keep them compatible, but do not add new features there. When a legacy function needs significant changes, consider extracting the affected responsibility into a class under `src/`.
 
 ### Public surface
 
@@ -124,6 +124,7 @@ The public surface of the plugin is what other code can rely on:
 Changing or removing one of these needs a deprecation period of at least one year.
 
 * A class marked `@internal` is not part of the public surface. It can change or go away in any release.
+* A public method that release 4.7 had still gets the deprecation period when it changes or goes away. A method that was added later does not.
 * Mark a class that you add under `src/` as `@internal`, unless it is meant for other code.
 * Keep a method private when only its own class calls it.
 * A class in the root of `src/` never names a class from `src/admin/`, `src/compat/`, `src/handlers/`, `src/ui/` or `src/watchers/`. Only `src/duplicate-post.php` and `src/service-provider.php` do, because they create the objects of the plugin. A unit test fails when another file does.
@@ -173,7 +174,10 @@ The block-editor JavaScript is built through Grunt (which drives webpack). `pack
 
 - **Every PR that changes PHP behaviour should ship unit tests.** Place them under `tests/Unit/…`, mirroring the path of the class under test.
 - **Integration tests** (those that boot WordPress) live under `tests/WP/…` and run via `composer test-wp-env`, which starts an isolated WP in Docker through `@wordpress/env`.
-- Test one method per test class where practical; share setup via abstract base classes or traits (examples already exist under `tests/Unit`).
+- A unit test creates the real class, with stand-ins only for the other classes that it receives. It does not replace a method of the class under test. The only exception is a method that loads a WordPress file that a unit test cannot load.
+- A unit test calls the class the way the plugin does: through a method that a hook is attached to, or through a method that another class calls. It does not call a private method.
+- A unit test checks what comes out: what is printed, stored or returned, and which WordPress function is called with which values.
+- The cases of a private method are cases of the public method that uses it, in a data provider where that fits. Share setup via abstract base classes, traits or private helper methods (examples already exist under `tests/Unit`).
 - If you cannot run the integration tests in your environment, say so explicitly in the PR description rather than skipping them silently.
 
 ### Code style

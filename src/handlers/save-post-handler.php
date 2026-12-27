@@ -2,22 +2,24 @@
 
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 
 /**
  * Duplicate Post handler class for save_post action.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Save_Post_Handler {
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies
+	 * @var Copy_Links
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The options of the plugin.
@@ -29,11 +31,11 @@ class Save_Post_Handler {
 	/**
 	 * Initializes the class.
 	 *
-	 * @param Rewrite_Copies $rewrite_copies The relationship between a post and its Rewrite & Republish copy.
+	 * @param Copy_Links     $copy_links     The links between a post and its copies.
 	 * @param Plugin_Options $plugin_options The options of the plugin.
 	 */
-	public function __construct( Rewrite_Copies $rewrite_copies, Plugin_Options $plugin_options ) {
-		$this->rewrite_copies = $rewrite_copies;
+	public function __construct( Copy_Links $copy_links, Plugin_Options $plugin_options ) {
+		$this->copy_links     = $copy_links;
 		$this->plugin_options = $plugin_options;
 	}
 
@@ -73,7 +75,7 @@ class Save_Post_Handler {
 			return;
 		}
 
-		if ( $this->rewrite_copies->is_copy( $post ) ) {
+		if ( $this->copy_links->is_rewrite_copy( $post ) ) {
 			return;
 		}
 

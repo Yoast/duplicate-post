@@ -6,8 +6,24 @@ use WPCom_Markdown;
 
 /**
  * Makes the copy of a post work together with Jetpack.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Jetpack {
+
+	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		\add_filter( 'duplicate_post_excludelist_filter', [ $this, 'add_to_excludelist' ] );
+
+		if ( \class_exists( WPCom_Markdown::class ) ) {
+			\add_action( 'duplicate_post_pre_copy', [ $this, 'disable_markdown' ] );
+			\add_action( 'duplicate_post_post_copy', [ $this, 'enable_markdown' ] );
+		}
+	}
 
 	/**
 	 * Adds some Jetpack custom field wildcards to be filtered out when cloning.

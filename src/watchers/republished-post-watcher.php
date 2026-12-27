@@ -8,6 +8,8 @@ use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
  * Duplicate Post class to watch if the post has been republished for Rewrite & Republish.
  *
  * @since 4.0
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Republished_Post_Watcher {
 
@@ -59,7 +61,7 @@ class Republished_Post_Watcher {
 	 *
 	 * @return string The translated text for the republished notice.
 	 */
-	public function get_notice_text() {
+	private function build_notice_text() {
 		return \__(
 			'Your original post has been replaced with the rewritten post. You are now viewing the (rewritten) original post.',
 			'duplicate-post',
@@ -78,7 +80,7 @@ class Republished_Post_Watcher {
 
 		if ( ! empty( $_REQUEST['dprepublished'] ) ) {
 			echo '<div id="message" class="notice notice-success is-dismissible"><p>'
-				. \esc_html( $this->get_notice_text() )
+				. \esc_html( $this->build_notice_text() )
 				. '</p></div>';
 		}
 	}
@@ -91,7 +93,7 @@ class Republished_Post_Watcher {
 	public function add_block_editor_notice() {
 		if ( ! empty( $_REQUEST['dprepublished'] ) ) {
 			$notice = [
-				'text'          => $this->get_notice_text(),
+				'text'          => $this->build_notice_text(),
 				'status'        => 'success',
 				'isDismissible' => true,
 			];
@@ -102,5 +104,21 @@ class Republished_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Generates the translated text for the republished notice.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @return string The translated text for the republished notice.
+	 */
+	public function get_notice_text() {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		return $this->build_notice_text();
 	}
 }

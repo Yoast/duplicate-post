@@ -6,6 +6,8 @@ use Yoast\WP\Duplicate_Post\UI\Edit_Screen;
 
 /**
  * Duplicate Post class to watch for the link actions and show notices.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Link_Actions_Watcher {
 
