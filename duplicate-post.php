@@ -35,6 +35,7 @@
 
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Info_Command;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Routes\Info_Route;
 use Yoast\WP\Duplicate_Post\Service_Provider;
@@ -91,6 +92,10 @@ if ( class_exists( Duplicate_Post::class ) ) {
 			Service_Provider::get_container()->get( Abilities_Integration::class )->register_abilities();
 		},
 	);
+
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::add_command( 'duplicate-post info', Service_Provider::get_container()->get( Info_Command::class ) );
+	}
 }
 
 /**
