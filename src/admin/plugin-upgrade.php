@@ -72,6 +72,9 @@ class Plugin_Upgrade {
 					$role->add_cap( 'copy_posts' );
 				}
 			}
+			// WordPress built the rights of the current user before the roles got the right to copy.
+			\wp_get_current_user()->get_role_caps();
+
 			\add_option( 'duplicate_post_show_notice', 1 );
 		}
 		else {

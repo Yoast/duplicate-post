@@ -86,7 +86,12 @@ class Bulk_Actions {
 	public function register_bulk_action( $bulk_actions ) {
 		$is_draft_or_trash = isset( $_REQUEST['post_status'] ) && \in_array( $_REQUEST['post_status'], [ 'draft', 'trash' ], true );
 
-		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'clone' ) === 1 ) {
+		// The name of the filter that WordPress calls this method through ends with the post type of the list.
+		$post_type = \substr( \current_filter(), \strlen( 'bulk_actions-edit-' ) );
+
+		if ( (int) $this->plugin_options->get_key( 'duplicate_post_show_link', 'clone' ) === 1
+			&& $this->copy_permissions->can_user_create_posts( $post_type )
+		) {
 			$bulk_actions['duplicate_post_bulk_clone'] = \esc_html__( 'Clone', 'duplicate-post' );
 		}
 

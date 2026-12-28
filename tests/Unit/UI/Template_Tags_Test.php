@@ -75,7 +75,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
 
@@ -105,7 +105,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
 
@@ -131,7 +131,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
 
@@ -161,7 +161,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( null );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->never();
 
 		$this->assertSame( '', $this->instance->get_clone_post_link( 7 ) );
@@ -181,7 +181,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( false );
 
@@ -298,7 +298,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( false );
 
@@ -343,7 +343,7 @@ final class Template_Tags_Test extends TestCase {
 			->andReturn( $this->post );
 
 		$this->link_builder
-			->expects( 'should_links_be_displayed' )
+			->expects( 'should_copy_links_be_displayed' )
 			->with( $this->post )
 			->andReturn( true );
 

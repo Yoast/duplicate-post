@@ -187,6 +187,121 @@ final class Bulk_Clone_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that a child page that is a rewrite copy is not copied along with its parent, ticked or not.
+	 *
+	 * @dataProvider provide_ticks_for_a_child_that_is_a_rewrite_copy
+	 *
+	 * @param array<string, mixed> $request   The request: what is stored.
+	 * @param bool                 $is_ticked Whether the child that is a rewrite copy is ticked too.
+	 *
+	 * @return void
+	 */
+	public function test_child_that_is_a_rewrite_copy_is_not_copied_along( array $request, $is_ticked ) {
+		$parent  = self::factory()->post->create_and_get(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'The parent',
+			],
+		);
+		$child   = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $parent->ID,
+			],
+		);
+		$rewrite = $this->store_rewrite_copy_of(
+			$this->create_original( 'publish', 'page' ),
+			[
+				'post_title'  => 'The child that is a rewrite copy',
+				'post_parent' => $parent->ID,
+			],
+		);
+
+		$ticked = [ $parent->ID, $child->ID ];
+		if ( $is_ticked ) {
+			$ticked[] = $rewrite->ID;
+		}
+
+		$pages_before = $this->get_post_ids( 'page' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'page', $ticked );
+		$new_pages    = \array_values( \array_diff( $this->get_post_ids( 'page' ), $pages_before ) );
+
+		$titles = [];
+		foreach ( $new_pages as $page_id ) {
+			$titles[] = \get_post( $page_id )->post_title;
+		}
+
+		$this->assertSame( \admin_url( 'edit.php?bulk_cloned=1' ), $address );
+		$this->assertSame( [ 'The child', 'The parent' ], $this->sorted( $titles ) );
+	}
+
+	/**
+	 * Provides a site that copies child pages, and whether the child that is a rewrite copy is ticked.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool}>
+	 */
+	public static function provide_ticks_for_a_child_that_is_a_rewrite_copy() {
+		$request = [
+			'settings' => [ 'duplicate_post_copychildren' => '1' ],
+		];
+
+		return [
+			'the child that is a rewrite copy is ticked' => [ $request, true ],
+			'the child that is a rewrite copy is not ticked' => [ $request, false ],
+		];
+	}
+
+	/**
+	 * Tests that a ticked page is copied on its own when the ticked page above it is a rewrite copy.
+	 *
+	 * @dataProvider provide_site_that_copies_child_pages
+	 *
+	 * @param array<string, mixed> $request          The request: what is stored.
+	 * @param string               $expected_address The address that WordPress goes to afterwards.
+	 *
+	 * @return void
+	 */
+	public function test_ticked_child_of_a_ticked_rewrite_copy_is_copied( array $request, $expected_address ) {
+		$rewrite = $this->store_rewrite_copy_of(
+			$this->create_original( 'publish', 'page' ),
+			[ 'post_title' => 'The parent that is a rewrite copy' ],
+		);
+		$child   = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $rewrite->ID,
+			],
+		);
+
+		$pages_before = $this->get_post_ids( 'page' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'page', [ $rewrite->ID, $child->ID ] );
+		$new_pages    = \array_values( \array_diff( $this->get_post_ids( 'page' ), $pages_before ) );
+
+		$this->assertSame( \admin_url( $expected_address ), $address );
+		$this->assertCount( 1, $new_pages );
+		$this->assertSame( 'The child', \get_post( $new_pages[0] )->post_title );
+		$this->assertSame( $rewrite->ID, \get_post( $new_pages[0] )->post_parent );
+	}
+
+	/**
+	 * Provides a site that copies child pages, and the address after a bulk action that copies one page.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 */
+	public static function provide_site_that_copies_child_pages() {
+		return [
+			'"Children" ticked' => [
+				[
+					'settings' => [ 'duplicate_post_copychildren' => '1' ],
+				],
+				'edit.php?bulk_cloned=1',
+			],
+		];
+	}
+
+	/**
 	 * Tests that a post that the user may not edit is not copied, and is counted as passed over.
 	 *
 	 * @dataProvider provide_user_who_may_not_edit_every_post
@@ -446,6 +561,93 @@ final class Bulk_Clone_Test extends Separate_Request_TestCase {
 					],
 				],
 				[ 'The own child', 'The parent' ],
+			],
+		];
+	}
+
+	/**
+	 * Tests what a user gets who may edit the posts of a post type: "Rewrite & Republish" always, and "Clone" and "New Draft"
+	 * only with the right to create posts of that post type. The documented function makes a copy without that right.
+	 *
+	 * @dataProvider provide_users_who_may_edit_posts_of_a_type
+	 *
+	 * @param array<string, mixed> $request  The request: who makes it and what is stored.
+	 * @param array<string, mixed> $expected What the user is offered, and what the bulk action "Clone" does.
+	 *
+	 * @return void
+	 */
+	public function test_copy_needs_the_right_to_create_posts_of_the_post_type( array $request, array $expected ) {
+		\register_post_type(
+			'dp_leaflet',
+			[
+				'public'       => true,
+				'map_meta_cap' => true,
+				'capabilities' => [ 'create_posts' => 'create_dp_leaflets' ],
+			],
+		);
+
+		$leaflet = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'dp_leaflet',
+				'post_status' => 'publish',
+				'post_author' => \get_current_user_id(),
+			],
+		);
+		$this->assertTrue( \current_user_can( 'edit_post', $leaflet->ID ) );
+
+		$bulk_actions = \array_values( \array_intersect( $this->get_bulk_actions( 'dp_leaflet' ), [ 'duplicate_post_bulk_clone', 'duplicate_post_bulk_rewrite_republish' ] ) );
+		$row_links    = $this->get_row_links( $leaflet );
+		$posts_before = $this->get_post_ids( 'dp_leaflet' );
+		$address      = $this->do_bulk_action( 'duplicate_post_bulk_clone', 'dp_leaflet', [ $leaflet->ID ] );
+
+		$this->assertSame(
+			$expected,
+			[
+				'bulk actions'              => $bulk_actions,
+				'links under the post'      => $row_links,
+				'address after "Clone"'     => $address,
+				'copies by the bulk action' => \count( \array_diff( $this->get_post_ids( 'dp_leaflet' ), $posts_before ) ),
+			],
+		);
+
+		$this->assertIsInt( $this->copy_post_with_documented_function( $leaflet ) );
+	}
+
+	/**
+	 * Provides an editor with and without the right to create posts of the post type.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>}>
+	 */
+	public static function provide_users_who_may_edit_posts_of_a_type() {
+		$settings = [ 'duplicate_post_types_enabled' => [ 'post', 'page', 'dp_leaflet' ] ];
+
+		return [
+			'an editor who may not create posts of the post type' => [
+				[
+					'role of the user' => 'editor',
+					'settings'         => $settings,
+				],
+				[
+					'bulk actions'              => [ 'duplicate_post_bulk_rewrite_republish' ],
+					'links under the post'      => [ 'rewrite' ],
+					'address after "Clone"'     => \admin_url( 'edit.php?bulk_cloned=0&bulk_cloned_skipped=1' ),
+					'copies by the bulk action' => 0,
+				],
+			],
+			'an editor who may create posts of the post type' => [
+				[
+					'role of the user' => 'editor',
+					'settings'         => $settings,
+					'rights'           => [
+						'editor' => [ 'create_dp_leaflets' => true ],
+					],
+				],
+				[
+					'bulk actions'              => [ 'duplicate_post_bulk_clone', 'duplicate_post_bulk_rewrite_republish' ],
+					'links under the post'      => [ 'clone', 'edit_as_new_draft', 'rewrite' ],
+					'address after "Clone"'     => \admin_url( 'edit.php?bulk_cloned=1' ),
+					'copies by the bulk action' => 1,
+				],
 			],
 		];
 	}

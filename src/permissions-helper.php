@@ -43,7 +43,7 @@ class Permissions_Helper {
 	public function __construct( ?Plugin_Options $plugin_options = null ) {
 		$this->post_types       = new Post_Types( ( $plugin_options ?? new Plugin_Options() ) );
 		$this->copy_links       = new Copy_Links();
-		$this->copy_permissions = new Copy_Permissions();
+		$this->copy_permissions = new Copy_Permissions( $this->post_types, $this->copy_links );
 	}
 
 	/**

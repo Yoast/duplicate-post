@@ -59,6 +59,8 @@ class Copy_Links {
 	/**
 	 * Gets the copy post object for the passed post.
 	 *
+	 * A copy that was republished does not count.
+	 *
 	 * @param WP_Post $post The post to get the copy for.
 	 *
 	 * @return WP_Post|null The copy's post object or null if it doesn't exist.
@@ -75,6 +77,8 @@ class Copy_Links {
 
 	/**
 	 * Determines if the post has a copy intended for Rewrite & Republish.
+	 *
+	 * A copy that was republished does not count.
 	 *
 	 * @param WP_Post $post The post object.
 	 *
@@ -98,13 +102,62 @@ class Copy_Links {
 	}
 
 	/**
+	 * Determines if a Rewrite & Republish copy has overwritten its original.
+	 *
+	 * @param int $copy_id The ID of the copy.
+	 *
+	 * @return bool Whether the copy was republished.
+	 */
+	public function was_republished( $copy_id ) {
+		return ( (int) \get_post_meta( $copy_id, '_dp_has_been_republished', true ) === 1 );
+	}
+
+	/**
+	 * Deletes the Rewrite & Republish copy that the passed post names, if that copy was republished and stayed behind.
+	 *
+	 * @param WP_Post $original The original post.
+	 *
+	 * @return void
+	 */
+	public function delete_republished_copy( WP_Post $original ) {
+		$copy_id = (int) $this->get_stored_copy_id( $original );
+
+		if ( $copy_id === 0 || ! $this->was_republished( $copy_id ) ) {
+			return;
+		}
+
+		/** This action is documented in src/post-republisher.php */
+		\do_action( 'duplicate_post_after_rewriting', $copy_id, $original->ID );
+
+		\wp_delete_post( $copy_id, true );
+		\delete_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', $copy_id );
+	}
+
+	/**
+	 * Gets the ID of the Rewrite & Republish copy of the passed post, unless that copy was republished.
+	 *
+	 * @param WP_Post $post The post object.
+	 *
+	 * @return int|string The ID of the copy, or an empty string when the post has no copy that counts.
+	 */
+	private function get_rewrite_copy_id( WP_Post $post ) {
+		$copy_id = $this->get_stored_copy_id( $post );
+
+		if ( ! empty( $copy_id ) && $this->was_republished( (int) $copy_id ) ) {
+			return '';
+		}
+
+		return $copy_id;
+	}
+
+	/**
 	 * Gets the stored ID of the Rewrite & Republish copy of the passed post.
 	 *
 	 * @param WP_Post $post The post object.
 	 *
-	 * @return int|string The stored ID of the copy, or an empty string when the post has no copy.
+	 * @return int|string The stored ID of the copy, or an empty string when none is stored.
 	 */
-	private function get_rewrite_copy_id( WP_Post $post ) {
+	private function get_stored_copy_id( WP_Post $post ) {
 		return \get_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', true );
 	}
 }

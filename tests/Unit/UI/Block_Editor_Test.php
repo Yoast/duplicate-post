@@ -114,7 +114,7 @@ final class Block_Editor_Test extends TestCase {
 	 * Stubs what the class reads about the current post.
 	 *
 	 * Without changes it is the edit screen of the post 123. The post is no copy and has no copy, and the links
-	 * are displayed for it.
+	 * are displayed for it. The links that make a copy follow the other links, unless "show_copy_links" says otherwise.
 	 *
 	 * @param array<string, bool|string|int> $changes What is different from that.
 	 *
@@ -157,6 +157,7 @@ final class Block_Editor_Test extends TestCase {
 		$this->copy_links->allows( 'get_original' )->with( $post )->andReturn( ( $state['original_id'] === '' ) ? null : $original );
 
 		$this->link_builder->allows( 'should_links_be_displayed' )->with( $post )->andReturn( $state['show_links'] );
+		$this->link_builder->allows( 'should_copy_links_be_displayed' )->with( $post )->andReturn( ( $state['show_copy_links'] ?? $state['show_links'] ) );
 		$this->link_builder->allows( 'build_new_draft_link' )->with( $post )->andReturn( 'http://fakeu.rl/new_draft' );
 		$this->link_builder->allows( 'build_rewrite_and_republish_link' )->with( $post )->andReturn( 'http://fakeu.rl/rewrite_and_republish' );
 		$this->link_builder->allows( 'build_check_link' )->with( $post )->andReturn( 'http://fakeu.rl/check' );
@@ -481,6 +482,11 @@ final class Block_Editor_Test extends TestCase {
 					'newDraftLink'            => '',
 					'rewriteAndRepublishLink' => '',
 				],
+				'expected_strings' => null,
+			],
+			'a post without the links that make a copy' => [
+				'changes'          => [ 'show_copy_links' => false ],
+				'expected'         => [ 'newDraftLink' => '' ],
 				'expected_strings' => null,
 			],
 			'a post that has a Rewrite & Republish copy' => [
