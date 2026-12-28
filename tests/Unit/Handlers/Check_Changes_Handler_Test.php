@@ -92,9 +92,11 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$GLOBALS['wp_version']  = '5.6';
 
 		Monkey\Functions\expect( '\check_admin_referer' )
+			->once()
 			->with( 'duplicate_post_check_changes_123' );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -103,6 +105,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->andReturn( $original );
 
 		Monkey\Functions\expect( 'get_edit_post_link' )
+			->once()
 			->with( $post->ID )
 			->andReturn( $post_link );
 
@@ -124,11 +127,23 @@ final class Check_Changes_Handler_Test extends TestCase {
 			);
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( $post, \ARRAY_A );
 
 		Monkey\Functions\expect( '\wp_text_diff' )
-			->with( $original->post_title, $post->post_title )
-			->andReturn( null, 'diff-content', 'diff-excerpt' );
+			->once()
+			->with( $original->post_title, $post->post_title, [ 'show_split_view' => true ] )
+			->andReturn( null );
+
+		Monkey\Functions\expect( '\wp_text_diff' )
+			->once()
+			->with( $original->post_content, $post->post_content, [ 'show_split_view' => true ] )
+			->andReturn( 'diff-content' );
+
+		Monkey\Functions\expect( '\wp_text_diff' )
+			->once()
+			->with( $original->post_excerpt, $post->post_excerpt, [ 'show_split_view' => true ] )
+			->andReturn( 'diff-excerpt' );
 
 		$this->instance->expects( 'require_wordpress_footer' );
 
@@ -176,6 +191,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 	 */
 	public function test_check_changes_action_handler_no_id_in_query() {
 		Monkey\Functions\expect( '\wp_die' )
+			->once()
 			->with( 'No post has been supplied!' );
 
 		$this->instance->check_changes_action_handler();
@@ -193,13 +209,16 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$_REQUEST['action'] = 'duplicate_post_check_changes';
 
 		Monkey\Functions\expect( '\check_admin_referer' )
+			->once()
 			->with( 'duplicate_post_check_changes_123' );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturnNull();
 
 		Monkey\Functions\expect( '\wp_die' )
+			->once()
 			->with( 'Changes overview failed, could not find post with ID 123.' );
 
 		$this->instance->check_changes_action_handler();
@@ -221,9 +240,11 @@ final class Check_Changes_Handler_Test extends TestCase {
 		$post               = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\check_admin_referer' )
+			->once()
 			->with( 'duplicate_post_check_changes_123' );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -232,6 +253,7 @@ final class Check_Changes_Handler_Test extends TestCase {
 			->andReturnNull();
 
 		Monkey\Functions\expect( '\wp_die' )
+			->once()
 			->with( 'Changes overview failed, could not find original post.' );
 
 		$this->instance->check_changes_action_handler();

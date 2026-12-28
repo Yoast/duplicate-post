@@ -120,6 +120,23 @@ trait Stored_Rewrites {
 	}
 
 	/**
+	 * Gives the rewrite copy the tags of the original before the republish, with the example of the developer documentation.
+	 *
+	 * @return void
+	 */
+	protected function keep_the_tags_of_the_original() {
+		\add_action(
+			'duplicate_post_before_republish',
+			static function ( $copy, $original ) {
+				$terms = \wp_get_object_terms( $original->ID, 'post_tag', [ 'fields' => 'ids' ] );
+				\wp_set_object_terms( $copy->ID, $terms, 'post_tag' );
+			},
+			10,
+			2,
+		);
+	}
+
+	/**
 	 * Reads the custom fields that the plugin keeps for itself on a post.
 	 *
 	 * @param int $post_id The post.

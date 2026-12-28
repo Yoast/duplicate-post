@@ -17,6 +17,25 @@ use Yoast\WP\Duplicate_Post\Post_Duplicator;
 final class Post_Duplicator_Test extends TestCase {
 
 	/**
+	 * The names of the custom fields of a post, with all of those that belong to that post alone.
+	 *
+	 * @var array<string>
+	 */
+	private const FIELDS = [
+		'_edit_lock',
+		'_edit_last',
+		'_dp_original',
+		'_dp_is_rewrite_republish_copy',
+		'_dp_has_rewrite_republish_copy',
+		'_dp_has_been_republished',
+		'_dp_creation_date_gmt',
+		'_wp_page_template',
+		'_thumbnail_id',
+		'a_field',
+		'another_field',
+	];
+
+	/**
 	 * The instance.
 	 *
 	 * @var Post_Duplicator
@@ -64,22 +83,18 @@ final class Post_Duplicator_Test extends TestCase {
 	 *
 	 * The current user has the ID 2. The author of the original has the ID 1.
 	 *
+	 * @param string                    $method       The method that makes the copy.
 	 * @param array<string, string|int> $post_values  The values of the original post that differ from the ones below.
-	 * @param array<string, mixed>|null $options      The options for the copy. Null to make the copy without options.
+	 * @param array<string, string>     $settings     The settings that do not have their default value, by name.
 	 * @param array<string, bool>       $capabilities What the current user is allowed to do.
 	 *
-	 * @return array<string, mixed> The values for the new post.
+	 * @return array<string, int|string> The values for the new post.
 	 */
-	private function get_new_post_values( array $post_values, $options, array $capabilities = [] ) {
-		$post = $this->mock_post( ( $post_values + [ 'post_parent' => 7 ] ) );
+	private function get_new_post_values( $method, array $post_values, array $settings, array $capabilities = [] ) {
+		$this->stub_wordpress_for_a_copy_from_settings( $settings );
 
-		$user     = Mockery::mock( WP_User::class );
-		$user->ID = 2;
-
-		Monkey\Functions\when( '\wp_get_current_user' )->justReturn( $user );
-		Monkey\Functions\when( '\wp_slash' )->returnArg();
-		Monkey\Functions\when( '\is_wp_error' )->justReturn( false );
-		Monkey\Functions\when( '\delete_post_meta' )->justReturn( true );
+		Monkey\Functions\when( '\current_time' )->justReturn( '2026-01-02 03:04:05' );
+		Monkey\Functions\when( '\update_post_meta' )->justReturn( true );
 
 		Monkey\Functions\when( '\is_post_type_hierarchical' )->alias(
 			static function ( $post_type ) {
@@ -93,27 +108,19 @@ final class Post_Duplicator_Test extends TestCase {
 			},
 		);
 
-		Monkey\Functions\expect( '\add_post_meta' )
-			->once()
-			->with( 999, '_dp_original', 123 );
+		$new_posts = [];
+		Monkey\Functions\when( '\wp_insert_post' )->alias(
+			static function ( $values ) use ( &$new_posts ) {
+				$new_posts[] = $values;
 
-		$new_post = null;
+				return 999;
+			},
+		);
 
-		Monkey\Functions\expect( '\wp_insert_post' )
-			->once()
-			->andReturnUsing(
-				static function ( $values ) use ( &$new_post ) {
-					$new_post = $values;
+		$this->assertSame( 999, $this->instance->$method( $this->mock_post( ( $post_values + [ 'post_parent' => 7 ] ) ) ) );
+		$this->assertCount( 1, $new_posts );
 
-					return 999;
-				},
-			);
-
-		$new_post_id = ( $options === null ) ? $this->instance->create_duplicate( $post ) : $this->instance->create_duplicate( $post, $options );
-
-		$this->assertSame( 999, $new_post_id );
-
-		return $new_post;
+		return $new_posts[0];
 	}
 
 	/**
@@ -136,120 +143,179 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the values of the new post when the copy is made without options.
+	 * Tests the values of a rewrite copy: those of the original without its slug, as a draft, whatever the settings say.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_copy_options
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_without_options() {
+	public function test_rewrite_copy_has_the_values_of_the_original() {
 		Monkey\Filters\expectApplied( 'duplicate_post_new_post' )
-			->once();
+			->never();
+		Monkey\Filters\expectApplied( 'duplicate_post_copy_options' )
+			->never();
+
+		$settings = [
+			'duplicate_post_copytitle'              => '0',
+			'duplicate_post_copydate'               => '0',
+			'duplicate_post_copystatus'             => '1',
+			'duplicate_post_copyslug'               => '1',
+			'duplicate_post_copyexcerpt'            => '0',
+			'duplicate_post_copycontent'            => '0',
+			'duplicate_post_copyauthor'             => '0',
+			'duplicate_post_copypassword'           => '0',
+			'duplicate_post_copymenuorder'          => '0',
+			'duplicate_post_title_prefix'           => 'Copy of',
+			'duplicate_post_title_suffix'           => '(dup)',
+			'duplicate_post_increase_menu_order_by' => '5',
+		];
+
+		$new_post = $this->get_new_post_values( 'create_duplicate_for_rewrite_and_republish', [], $settings, self::get_capabilities( 'post', true ) );
+		\ksort( $new_post );
 
 		$this->assertSame(
 			[
-				'post_author'           => 2,
+				'comment_status'        => 'open',
+				'menu_order'            => 3,
+				'ping_status'           => 'closed',
+				'post_author'           => 1,
 				'post_content'          => 'Content',
 				'post_content_filtered' => 'Filtered content',
-				'post_title'            => 'Title',
+				'post_date'             => '2020-12-01 10:00:00',
+				'post_date_gmt'         => '2020-12-01 10:00:00',
 				'post_excerpt'          => 'Excerpt',
-				'post_status'           => 'draft',
-				'post_type'             => 'post',
-				'comment_status'        => 'open',
-				'ping_status'           => 'closed',
-				'post_password'         => '',
+				'post_mime_type'        => '',
 				'post_name'             => '',
 				'post_parent'           => 7,
-				'menu_order'            => 3,
-				'post_mime_type'        => '',
+				'post_password'         => 'secret',
+				'post_status'           => 'draft',
+				'post_title'            => 'Title',
+				'post_type'             => 'post',
 			],
-			$this->get_new_post_values( [], null, self::get_capabilities( 'post', true ) ),
+			$new_post,
 		);
+	}
+
+	/**
+	 * Tests the author of a rewrite copy.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author_id
+	 *
+	 * @dataProvider provide_authors_of_a_rewrite_copy
+	 *
+	 * @param string $post_type  The type of the post.
+	 * @param bool   $capability Whether the user can edit the posts or the pages of others, according to the type of the post.
+	 * @param int    $expected   The ID of the author.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_copy_author( $post_type, $capability, $expected ) {
+		$new_post = $this->get_new_post_values(
+			'create_duplicate_for_rewrite_and_republish',
+			[ 'post_type' => $post_type ],
+			[],
+			self::get_capabilities( $post_type, $capability ),
+		);
+
+		$this->assertSame( $expected, $new_post['post_author'] );
+	}
+
+	/**
+	 * Provides types of posts and capabilities, with the author of the rewrite copy.
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: int}>
+	 */
+	public static function provide_authors_of_a_rewrite_copy() {
+		return [
+			'A post, for a user who can edit the posts of others'    => [ 'post', true, 1 ],
+			'A post, for a user who cannot edit the posts of others' => [ 'post', false, 2 ],
+			'A page, for a user who can edit the pages of others'    => [ 'page', true, 1 ],
+			'A page, for a user who cannot edit the pages of others' => [ 'page', false, 2 ],
+		];
 	}
 
 	/**
 	 * Tests the title of the copy.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::build_copy_title
 	 * @dataProvider generate_copy_title_provider
 	 *
-	 * @param array<string, string|bool> $original Input value.
-	 * @param string                     $expected Expected output.
+	 * @param array<string, string> $original Input value.
+	 * @param string                $expected Expected output.
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_title( $original, $expected ) {
-		$new_post = $this->get_new_post_values( [], $original );
+	public function test_create_duplicate_from_settings_title( $original, $expected ) {
+		$new_post = $this->get_new_post_values( 'create_duplicate_from_settings', [], $original );
 
 		$this->assertSame( $expected, $new_post['post_title'] );
 	}
 
 	/**
-	 * Data provider for test_create_duplicate_title.
+	 * Data provider for test_create_duplicate_from_settings_title.
 	 *
-	 * @return array<array<string|array<string, string|bool>>>
+	 * @return array<array<string|array<string, string>>>
 	 */
 	public static function generate_copy_title_provider() {
 		$data = [];
 
 		$data[] = [
 			[
-				'title_prefix' => '',
-				'title_suffix' => '',
-				'copy_title'   => true,
+				'duplicate_post_title_prefix' => '',
+				'duplicate_post_title_suffix' => '',
+				'duplicate_post_copytitle'    => '1',
 			],
 			'Title',
 		];
 
 		$data[] = [
 			[
-				'title_prefix' => 'Copy of',
-				'title_suffix' => '',
-				'copy_title'   => true,
+				'duplicate_post_title_prefix' => 'Copy of',
+				'duplicate_post_title_suffix' => '',
+				'duplicate_post_copytitle'    => '1',
 			],
 			'Copy of Title',
 		];
 
 		$data[] = [
 			[
-				'title_prefix' => '',
-				'title_suffix' => '(dup)',
-				'copy_title'   => true,
+				'duplicate_post_title_prefix' => '',
+				'duplicate_post_title_suffix' => '(dup)',
+				'duplicate_post_copytitle'    => '1',
 			],
 			'Title (dup)',
 		];
 
 		$data[] = [
 			[
-				'title_prefix' => 'Copy of',
-				'title_suffix' => '(dup)',
-				'copy_title'   => true,
+				'duplicate_post_title_prefix' => 'Copy of',
+				'duplicate_post_title_suffix' => '(dup)',
+				'duplicate_post_copytitle'    => '1',
 			],
 			'Copy of Title (dup)',
 		];
 
 		$data[] = [
 			[
-				'title_prefix' => '',
-				'title_suffix' => '',
-				'copy_title'   => false,
+				'duplicate_post_title_prefix' => '',
+				'duplicate_post_title_suffix' => '',
+				'duplicate_post_copytitle'    => '0',
 			],
 			'',
 		];
 
 		$data[] = [
 			[
-				'title_prefix' => 'Copy of',
-				'title_suffix' => '(dup)',
-				'copy_title'   => false,
+				'duplicate_post_title_prefix' => 'Copy of',
+				'duplicate_post_title_suffix' => '(dup)',
+				'duplicate_post_copytitle'    => '0',
 			],
-			'Copy of(dup)',
+			'Copy of (dup)',
 		];
 
 		return $data;
@@ -258,8 +324,8 @@ final class Post_Duplicator_Test extends TestCase {
 	/**
 	 * Tests the status of the copy.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::limit_status_to_capabilities
 	 * @dataProvider generate_copy_status_provider
 	 *
@@ -268,13 +334,14 @@ final class Post_Duplicator_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_status( $original, $expected ) {
+	public function test_create_duplicate_from_settings_status( $original, $expected ) {
 		$new_post = $this->get_new_post_values(
+			'create_duplicate_from_settings',
 			[
 				'post_status' => $original['post_status'],
 				'post_type'   => $original['post_type'],
 			],
-			[ 'copy_status' => $original['copy_status'] ],
+			[ 'duplicate_post_copystatus' => ( $original['copy_status'] ) ? '1' : '0' ],
 			self::get_capabilities( $original['post_type'], $original['capability'] ),
 		);
 
@@ -282,7 +349,7 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Data provider for test_create_duplicate_status.
+	 * Data provider for test_create_duplicate_from_settings_status.
 	 *
 	 * @return array<array<string|array<string, string|bool>>>
 	 */
@@ -345,8 +412,8 @@ final class Post_Duplicator_Test extends TestCase {
 	/**
 	 * Tests the author of the copy.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author_id
 	 * @dataProvider generate_copy_author_provider
 	 *
@@ -355,10 +422,11 @@ final class Post_Duplicator_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_create_duplicate_author( $original, $expected ) {
+	public function test_create_duplicate_from_settings_author( $original, $expected ) {
 		$new_post = $this->get_new_post_values(
+			'create_duplicate_from_settings',
 			[ 'post_type' => $original['post_type'] ],
-			[ 'copy_author' => $original['copy_author'] ],
+			[ 'duplicate_post_copyauthor' => ( $original['copy_author'] ) ? '1' : '0' ],
 			self::get_capabilities( $original['post_type'], $original['capability'] ),
 		);
 
@@ -366,7 +434,7 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Data provider for test_create_duplicate_author.
+	 * Data provider for test_create_duplicate_from_settings_author.
 	 *
 	 * @return array<array<int|array<string, string|bool>>>
 	 */
@@ -683,6 +751,7 @@ final class Post_Duplicator_Test extends TestCase {
 			->andReturn( $error );
 		$this->copy_links->expects( 'delete_republished_copy' )->never();
 
+		Monkey\Actions\expectDone( 'duplicate_post_before_rewriting' )->never();
 		Monkey\Functions\expect( '\wp_insert_post' )->never();
 		Monkey\Functions\expect( '\update_post_meta' )->never();
 
@@ -695,7 +764,7 @@ final class Post_Duplicator_Test extends TestCase {
 	/**
 	 * Tests that a rewrite copy gets the password of the original and that the marks are stored,
 	 * that only create_rewrite_copy() asks whether the post can be rewritten and deletes a republished copy that stayed behind before it
-	 * makes the new one, and that neither method asks whether it can be copied.
+	 * makes the new one, that neither method asks whether it can be copied, and that both tell other code about the start and the end.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_rewrite_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
@@ -746,6 +815,31 @@ final class Post_Duplicator_Test extends TestCase {
 				$marks[] = [ $post_id, $name, $value ];
 			},
 		);
+
+		Monkey\Actions\expectDone( 'duplicate_post_before_rewriting' )
+			->once()
+			->with( $post )
+			->whenHappen(
+				function () use ( &$new_posts ) {
+					$this->assertSame( [], $new_posts );
+				},
+			);
+		Monkey\Filters\expectApplied( 'duplicate_post_rewrite_excludelist_filter' )
+			->once()
+			->with( [], $post )
+			->andReturnFirstArg();
+		Monkey\Filters\expectApplied( 'duplicate_post_rewrite_taxonomies_excludelist_filter' )
+			->once()
+			->with( [], $post )
+			->andReturnFirstArg();
+		Monkey\Actions\expectDone( 'duplicate_post_rewrite_copy_created' )
+			->once()
+			->with( 999, $post )
+			->whenHappen(
+				function () use ( &$marks ) {
+					$this->assertCount( 3, $marks );
+				},
+			);
 
 		$this->assertSame( 999, $this->instance->$method( $post ) );
 		$this->assertCount( 1, $new_posts );
@@ -808,8 +902,108 @@ final class Post_Duplicator_Test extends TestCase {
 			);
 		}
 
+		Monkey\Actions\expectDone( 'duplicate_post_before_rewriting' )
+			->once()
+			->with( $post );
+		Monkey\Actions\expectDone( 'duplicate_post_rewrite_copy_created' )->never();
+
 		$this->assertSame( $error, $this->instance->$method( $post ) );
 		$this->assertSame( [], $marks );
+	}
+
+	/**
+	 * Tests what is stored for a rewrite copy after the post itself, in order: which post it was made from, the terms, the custom
+	 * fields and the marks of a rewrite. What other code leaves out is not there, and an answer of other code that is not a list is ignored.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_terms
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::remove_excluded_meta_keys
+	 *
+	 * @dataProvider provide_what_other_code_leaves_out
+	 *
+	 * @param array<int, string>|null $fields          The answer of other code for the custom fields.
+	 * @param array<int, string>|null $taxonomies      The answer of other code for the taxonomies.
+	 * @param array<int, string>      $expected_terms  The taxonomies that are written.
+	 * @param array<int, string>      $expected_fields The custom fields that are written.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_copy_gets_its_parts_in_order( $fields, $taxonomies, array $expected_terms, array $expected_fields ) {
+		$this->stub_wordpress_for_a_copy_from_settings();
+		$this->stub_map_deep();
+
+		Monkey\Filters\expectApplied( 'duplicate_post_rewrite_excludelist_filter' )
+			->once()
+			->andReturn( $fields );
+		Monkey\Filters\expectApplied( 'duplicate_post_rewrite_taxonomies_excludelist_filter' )
+			->once()
+			->andReturn( $taxonomies );
+
+		Monkey\Functions\when( '\current_time' )->justReturn( '2026-01-02 03:04:05' );
+		Monkey\Functions\when( '\maybe_unserialize' )->returnArg();
+		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( [ 'category', 'post_tag' ] );
+		Monkey\Functions\when( '\wp_get_object_terms' )->justReturn( [ (object) [ 'slug' => 'a-term' ] ] );
+		Monkey\Functions\when( '\get_post_custom_values' )->justReturn( [ 'a value' ] );
+		Monkey\Functions\when( '\get_post_custom_keys' )->justReturn( self::FIELDS );
+
+		$written = [];
+		Monkey\Functions\when( '\wp_set_object_terms' )->alias(
+			static function ( $post_id, $terms, $taxonomy ) use ( &$written ) {
+				$written[] = [ $post_id, 'terms', $taxonomy, $terms ];
+
+				return [];
+			},
+		);
+		foreach ( [ 'delete_post_meta', 'add_post_meta', 'update_post_meta' ] as $function_name ) {
+			Monkey\Functions\when( '\\' . $function_name )->alias(
+				static function ( $post_id, $name ) use ( $function_name, &$written ) {
+					$written[] = [ $post_id, $function_name, $name ];
+
+					return true;
+				},
+			);
+		}
+
+		$expected = [
+			[ 999, 'delete_post_meta', '_dp_original' ],
+			[ 999, 'add_post_meta', '_dp_original' ],
+			[ 999, 'terms', 'category', [] ],
+		];
+		foreach ( $expected_terms as $taxonomy ) {
+			$expected[] = [ 999, 'terms', $taxonomy, [ 'a-term' ] ];
+		}
+		foreach ( $expected_fields as $name ) {
+			$expected[] = [ 999, 'delete_post_meta', $name ];
+			$expected[] = [ 999, 'add_post_meta', $name ];
+		}
+		$expected[] = [ 999, 'update_post_meta', '_dp_is_rewrite_republish_copy' ];
+		$expected[] = [ 123, 'update_post_meta', '_dp_has_rewrite_republish_copy' ];
+		$expected[] = [ 999, 'update_post_meta', '_dp_creation_date_gmt' ];
+
+		$this->instance->create_duplicate_for_rewrite_and_republish( $this->mock_post() );
+
+		$this->assertSame( $expected, $written );
+	}
+
+	/**
+	 * Provides answers of other code, with the taxonomies and the custom fields that the rewrite copy gets.
+	 *
+	 * @return array<string, array<int, array<int, string>|null>>
+	 */
+	public static function provide_what_other_code_leaves_out() {
+		$all_taxonomies = [ 'category', 'post_tag' ];
+		$all_fields     = [ '_wp_page_template', '_thumbnail_id', 'a_field', 'another_field' ];
+
+		return [
+			'nothing'                  => [ [], [], $all_taxonomies, $all_fields ],
+			'answers that are no list' => [ null, null, $all_taxonomies, $all_fields ],
+			'a field and a taxonomy'   => [ [ 'a_field' ], [ 'post_tag' ], [ 'category' ], [ '_wp_page_template', '_thumbnail_id', 'another_field' ] ],
+			'a name with a wildcard'   => [ [ 'a*' ], [], $all_taxonomies, [ '_wp_page_template', '_thumbnail_id' ] ],
+			'the categories'           => [ [], [ 'category' ], [ 'post_tag' ], $all_fields ],
+		];
 	}
 
 	/**
@@ -1462,7 +1656,7 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that create_copy() ignores an entry with an unknown name and the entry use_filters.
+	 * Tests that create_copy() ignores entries with a name that is not an option.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::merge_copy_options
@@ -1492,10 +1686,10 @@ final class Post_Duplicator_Test extends TestCase {
 			],
 		);
 
-		$this->assertTrue( $received['use_filters'] );
+		$this->assertArrayNotHasKey( 'use_filters', $received );
 		$this->assertTrue( $received['copy_date'] );
 		$this->assertArrayNotHasKey( 'not_a_option', $received );
-		$this->assertCount( 23, $received );
+		$this->assertCount( 22, $received );
 	}
 
 	/**
@@ -1562,6 +1756,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::remove_excluded_meta_keys
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_values
 	 *
 	 * @dataProvider provide_options_for_the_custom_fields
@@ -1576,6 +1771,8 @@ final class Post_Duplicator_Test extends TestCase {
 	 */
 	public function test_create_copy_custom_fields_by_their_own_options( $caller_options, $removed, $added, $received, $expected ) {
 		$this->stub_wordpress_for_a_copy_from_settings();
+
+		$post = $this->mock_post();
 
 		Monkey\Functions\when( '\get_post_custom_keys' )
 			->justReturn( [ '_edit_lock', '_thumbnail_id', '_wp_page_template', 'price' ] );
@@ -1599,20 +1796,28 @@ final class Post_Duplicator_Test extends TestCase {
 		);
 
 		$filter_received = null;
-		Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )
-			->times( ( $received === null ) ? 0 : 1 )
-			->andReturnFirstArg();
-		Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )
-			->times( ( $received === null ) ? 0 : 1 )
-			->andReturnUsing(
-				static function ( $names ) use ( $removed, $added, &$filter_received ) {
-					$filter_received = \array_values( $names );
+		if ( $received === null ) {
+			Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )->never();
+			Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )->never();
+		}
+		else {
+			Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnFirstArg();
+			Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnUsing(
+					static function ( $names ) use ( $removed, $added, &$filter_received ) {
+						$filter_received = \array_values( $names );
 
-					return \array_merge( \array_diff( $names, $removed ), $added );
-				},
-			);
+						return \array_merge( \array_diff( $names, $removed ), $added );
+					},
+				);
+		}
 
-		$this->instance->create_copy( $this->mock_post(), $caller_options );
+		$this->instance->create_copy( $post, $caller_options );
 
 		$expected_copies = [];
 		foreach ( $expected as $name ) {
@@ -1716,7 +1921,7 @@ final class Post_Duplicator_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_copy
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_custom_fields
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_taxonomies_from_settings
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_taxonomies_of_post_type
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_terms
 	 *
@@ -1732,9 +1937,17 @@ final class Post_Duplicator_Test extends TestCase {
 	public function test_create_copy_post_format_by_its_own_option( $caller_options, $taxonomies, $filter_runs, $expected ) {
 		$this->stub_wordpress_for_a_copy_from_settings();
 
-		Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )
-			->times( $filter_runs )
-			->andReturnFirstArg();
+		$post = $this->mock_post();
+
+		if ( $filter_runs === 0 ) {
+			Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )->never();
+		}
+		else {
+			Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnFirstArg();
+		}
 
 		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( $taxonomies );
 		Monkey\Functions\when( '\wp_get_object_terms' )->alias(
@@ -1752,7 +1965,7 @@ final class Post_Duplicator_Test extends TestCase {
 			},
 		);
 
-		$this->instance->create_copy( $this->mock_post(), $caller_options );
+		$this->instance->create_copy( $post, $caller_options );
 
 		$this->assertSame( $expected, $stored );
 	}
@@ -1812,6 +2025,52 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the default category of the copy is removed before the filter on the taxonomies to leave out runs.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_attachments_comments_and_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_taxonomies_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_taxonomies_excludelist
+	 *
+	 * @return void
+	 */
+	public function test_create_copy_removes_the_default_category_before_the_filter_runs() {
+		$this->stub_wordpress_for_a_copy_from_settings();
+
+		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( [ 'category' ] );
+		Monkey\Functions\when( '\wp_get_object_terms' )->justReturn( [ (object) [ 'slug' => 'a-category' ] ] );
+
+		$steps = [];
+		Monkey\Functions\when( '\wp_set_object_terms' )->alias(
+			static function ( $post_id, $terms, $taxonomy ) use ( &$steps ) {
+				$steps[] = [ $post_id, $taxonomy, $terms ];
+
+				return [];
+			},
+		);
+		Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )
+			->once()
+			->andReturnUsing(
+				static function ( $taxonomies_excludelist ) use ( &$steps ) {
+					$steps[] = 'the filter';
+
+					return $taxonomies_excludelist;
+				},
+			);
+
+		$this->instance->create_copy( $this->mock_post() );
+
+		$this->assertSame(
+			[
+				[ 999, 'category', [] ],
+				'the filter',
+				[ 999, 'category', [ 'a-category' ] ],
+			],
+			$steps,
+		);
+	}
+
+	/**
 	 * Lets every setting have its default value, apart from the given ones.
 	 *
 	 * @param array<string, string> $settings The settings that have another value, by name.
@@ -1827,10 +2086,11 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that a copied custom field gets slashes in its texts only, so that WordPress stores the value unchanged.
+	 * Tests that a custom field that the original gets from its rewrite copy has slashes in its texts only, so that WordPress stores the value unchanged.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::remove_excluded_meta_keys
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_values
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::slash_strings
 	 *
@@ -1841,11 +2101,14 @@ final class Post_Duplicator_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_copy_post_meta_info_slashes_texts_only( $stored, $expected ) {
-		$post     = Mockery::mock( WP_Post::class );
-		$post->ID = 123;
+	public function test_copy_to_original_slashes_texts_only( $stored, $expected ) {
+		$post = $this->mock_post();
 
 		$this->stub_map_deep();
+
+		Monkey\Functions\when( '\wp_set_object_terms' )->justReturn( [] );
+		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( [] );
+		Monkey\Functions\when( '\post_type_supports' )->justReturn( false );
 
 		Monkey\Functions\when( '\maybe_unserialize' )->returnArg();
 		Monkey\Functions\expect( '\get_post_custom_keys' )
@@ -1863,16 +2126,7 @@ final class Post_Duplicator_Test extends TestCase {
 			->once()
 			->with( 999, 'field', $expected );
 
-		$this->instance->copy_post_meta_info(
-			999,
-			$post,
-			[
-				'meta_excludelist' => [],
-				'use_filters'      => false,
-				'copy_thumbnail'   => true,
-				'copy_template'    => true,
-			],
-		);
+		$this->instance->copy_to_original( $post, $this->mock_post( [ 'ID' => 999 ] ) );
 	}
 
 	/**
@@ -1966,81 +2220,94 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the fields that the plugin and the editor keep for one post are never copied.
+	 * Tests that the original gets the terms of its rewrite copy for every taxonomy, also when the rewrite copy has none, and then its
+	 * custom fields without the ones that belong to one post alone, and that no filter runs.
 	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_meta_keys_to_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_taxonomies_of_post_type
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_terms
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::remove_excluded_meta_keys
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_meta_values
-	 *
-	 * @dataProvider provide_lists_of_excluded_fields
-	 *
-	 * @param array<string>|string $meta_excludelist The list of excluded fields in the copy options.
-	 * @param array<string>        $expected         The names of the copied fields.
 	 *
 	 * @return void
 	 */
-	public function test_copy_post_meta_info_leaves_out_the_internal_fields( $meta_excludelist, $expected ) {
-		$post     = Mockery::mock( WP_Post::class );
-		$post->ID = 123;
-
+	public function test_copy_to_original() {
 		$this->stub_map_deep();
 
+		foreach (
+			[
+				'duplicate_post_excludelist_filter',
+				'duplicate_post_meta_keys_filter',
+				'duplicate_post_taxonomies_excludelist_filter',
+				'duplicate_post_rewrite_excludelist_filter',
+				'duplicate_post_rewrite_taxonomies_excludelist_filter',
+			] as $hook_name
+		) {
+			Monkey\Filters\expectApplied( $hook_name )->never();
+		}
+
 		Monkey\Functions\when( '\maybe_unserialize' )->returnArg();
-		Monkey\Functions\when( '\get_post_custom_values' )->justReturn( [ 'a value' ] );
-		Monkey\Functions\when( '\delete_post_meta' )->justReturn( true );
+		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( [ 'category', 'post_tag' ] );
+		Monkey\Functions\when( '\post_type_supports' )->justReturn( true );
+		Monkey\Functions\when( '\wp_get_object_terms' )->alias(
+			static function ( $post_id, $taxonomy ) {
+				return ( $post_id === 123 && $taxonomy !== 'post_tag' ) ? [ (object) [ 'slug' => 'a-term-of-' . $taxonomy ] ] : [];
+			},
+		);
+		Monkey\Functions\when( '\get_post_custom_values' )->alias(
+			static function ( $name, $post_id ) {
+				return [ 'the ' . $name . ' of post ' . $post_id ];
+			},
+		);
 		Monkey\Functions\expect( '\get_post_custom_keys' )
 			->once()
 			->with( 123 )
-			->andReturn(
-				[
-					'_edit_lock',
-					'_edit_last',
-					'_dp_original',
-					'_dp_is_rewrite_republish_copy',
-					'_dp_has_rewrite_republish_copy',
-					'_dp_has_been_republished',
-					'_dp_creation_date_gmt',
-					'_wp_page_template',
-					'_thumbnail_id',
-					'a_field',
-					'another_field',
-				],
-			);
+			->andReturn( self::FIELDS );
 
-		$copied = [];
+		$written = [];
+		Monkey\Functions\when( '\wp_set_object_terms' )->alias(
+			static function ( $post_id, $terms, $taxonomy ) use ( &$written ) {
+				$written[] = [ $post_id, $taxonomy, $terms ];
+
+				return [];
+			},
+		);
+		Monkey\Functions\when( '\delete_post_meta' )->alias(
+			static function ( $post_id, $name ) use ( &$written ) {
+				$written[] = [ $post_id, $name ];
+
+				return true;
+			},
+		);
 		Monkey\Functions\when( '\add_post_meta' )->alias(
-			static function ( $post_id, $meta_key ) use ( &$copied ) {
-				if ( $post_id === 999 ) {
-					$copied[] = $meta_key;
-				}
+			static function ( $post_id, $name, $value ) use ( &$written ) {
+				$written[] = [ $post_id, $name, $value ];
+
+				return true;
 			},
 		);
 
-		$this->instance->copy_post_meta_info(
-			999,
-			$post,
+		$this->instance->copy_to_original( $this->mock_post(), $this->mock_post( [ 'ID' => 999 ] ) );
+
+		$this->assertSame(
 			[
-				'meta_excludelist' => $meta_excludelist,
-				'use_filters'      => false,
-				'copy_thumbnail'   => true,
-				'copy_template'    => true,
+				[ 999, 'category', [] ],
+				[ 999, 'category', [ 'a-term-of-category' ] ],
+				[ 999, 'post_tag', [] ],
+				[ 999, 'post_format', [ 'a-term-of-post_format' ] ],
+				[ 999, '_wp_page_template' ],
+				[ 999, '_wp_page_template', 'the _wp_page_template of post 123' ],
+				[ 999, '_thumbnail_id' ],
+				[ 999, '_thumbnail_id', 'the _thumbnail_id of post 123' ],
+				[ 999, 'a_field' ],
+				[ 999, 'a_field', 'the a_field of post 123' ],
+				[ 999, 'another_field' ],
+				[ 999, 'another_field', 'the another_field of post 123' ],
 			],
+			$written,
 		);
-
-		$this->assertSame( $expected, $copied );
-	}
-
-	/**
-	 * Provides lists of excluded fields from the copy options, and the names of the fields that are copied.
-	 *
-	 * @return array<string, array<int, array<string>|string>>
-	 */
-	public static function provide_lists_of_excluded_fields() {
-		return [
-			'an empty list'           => [ [], [ '_wp_page_template', '_thumbnail_id', 'a_field', 'another_field' ] ],
-			'a value that is no list' => [ '', [ '_wp_page_template', '_thumbnail_id', 'a_field', 'another_field' ] ],
-			'a list with one field'   => [ [ 'a_field' ], [ '_wp_page_template', '_thumbnail_id', 'another_field' ] ],
-		];
 	}
 
 	/**

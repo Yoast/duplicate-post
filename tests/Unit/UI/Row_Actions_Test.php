@@ -149,6 +149,7 @@ final class Row_Actions_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
 			->with( $post )
 			->andReturnUsing(
 				static function ( $post ) {
@@ -241,6 +242,7 @@ final class Row_Actions_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
 			->with( $post )
 			->andReturnUsing(
 				static function ( $post ) {
@@ -339,6 +341,7 @@ final class Row_Actions_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\_draft_or_post_title' )
+			->once()
 			->with( $post )
 			->andReturnUsing(
 				static function ( $post ) {

@@ -121,9 +121,12 @@ final class Metabox_Test extends TestCase {
 
 		$enabled_post_types = [ 'post', 'page' ];
 		$post               = Mockery::mock( WP_Post::class );
+		$post->ID           = 2;
 		$original_item      = Mockery::mock( WP_Post::class );
+		$original_item->ID  = 1;
 
 		Monkey\Functions\expect( '\use_block_editor_for_post' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -135,6 +138,7 @@ final class Metabox_Test extends TestCase {
 			->andReturn( $original_item );
 
 		Monkey\Functions\expect( 'add_meta_box' )
+			->once()
 			->with(
 				'duplicate_post_show_original',
 				'Duplicate Post',
@@ -162,6 +166,7 @@ final class Metabox_Test extends TestCase {
 		$post               = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\use_block_editor_for_post' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -187,6 +192,7 @@ final class Metabox_Test extends TestCase {
 		$post               = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\use_block_editor_for_post' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -217,6 +223,7 @@ final class Metabox_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\use_block_editor_for_post' )
+			->once()
 			->with( $post )
 			->andReturn( true );
 

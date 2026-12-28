@@ -127,6 +127,50 @@ final class Scheduled_Republish_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the original keeps a custom field that the rewrite copy does not have and loses its tags when the rewrite copy has none,
+	 * unless other code gives the rewrite copy the tags of the original right before the republish.
+	 *
+	 * @dataProvider provide_other_code_that_keeps_the_tags
+	 *
+	 * @param bool               $is_tag_restored Whether other code gives the rewrite copy the tags of the original.
+	 * @param array<int, string> $expected_tags   The tags of the original after the republish.
+	 *
+	 * @return void
+	 */
+	public function test_republish_of_a_copy_without_a_field_and_without_tags( $is_tag_restored, array $expected_tags ) {
+		$original = $this->create_original();
+		$copy     = $this->create_scheduled_rewrite_of( $original );
+		\delete_post_meta( $copy->ID, 'colour' );
+		\wp_set_object_terms( $copy->ID, [], 'post_tag' );
+
+		$this->assertSame( [], \get_post_meta( $copy->ID, 'colour', false ) );
+		$this->assertSame( [], \wp_get_object_terms( $copy->ID, 'post_tag', [ 'fields' => 'names' ] ) );
+
+		if ( $is_tag_restored ) {
+			$this->keep_the_tags_of_the_original();
+		}
+
+		$this->let_scheduled_moment_arrive( $copy->ID );
+		\clean_post_cache( $original->ID );
+
+		$this->assertSame( 'The rewritten title, with a \\ sign', \get_post( $original->ID )->post_title );
+		$this->assertSame( [ 'green' ], \get_post_meta( $original->ID, 'colour', false ) );
+		$this->assertSame( $expected_tags, \wp_get_object_terms( $original->ID, 'post_tag', [ 'fields' => 'names' ] ) );
+	}
+
+	/**
+	 * Provides whether other code gives the rewrite copy the tags of the original, and the tags that the original has afterwards.
+	 *
+	 * @return array<string, array{0: bool, 1: array<int, string>}>
+	 */
+	public static function provide_other_code_that_keeps_the_tags() {
+		return [
+			'no other code'             => [ false, [] ],
+			'other code keeps the tags' => [ true, [ 'old' ] ],
+		];
+	}
+
+	/**
 	 * Tests that WordPress cleans the text of a post again after the rewrite replaced the original.
 	 *
 	 * @return void
