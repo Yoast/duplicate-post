@@ -118,11 +118,11 @@ class Bulk_Handler {
 				if ( empty( $post ) || ! $this->copy_links->can_be_rewritten( $post ) ) {
 					continue;
 				}
-				if ( ! $this->copy_permissions->can_user_copy_post( $post ) ) {
+				$new_post_id = $this->post_duplicator->create_rewrite_copy( $post );
+				if ( $this->post_duplicator->is_refusal( $new_post_id ) ) {
 					++$skipped;
 					continue;
 				}
-				$new_post_id = $this->post_duplicator->create_duplicate_for_rewrite_and_republish( $post );
 				if ( ! \is_wp_error( $new_post_id ) ) {
 					++$counter;
 				}

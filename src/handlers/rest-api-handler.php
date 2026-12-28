@@ -68,7 +68,7 @@ class Rest_API_Handler {
 						'type'              => 'integer',
 						'required'          => true,
 						'validate_callback' => static function ( $param ) {
-							return \is_numeric( $param ) && (int) $param > 0;
+							return \rest_is_integer( $param ) && (int) $param > 0;
 						},
 						'sanitize_callback' => 'absint',
 					],

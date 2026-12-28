@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
 use WP_Post;
 use WP_REST_Request;
+use WPDieException;
 
 /**
  * The one place where the tests make the plugin do something.
@@ -17,7 +18,7 @@ use WP_REST_Request;
 trait Plugin_Entry_Points {
 
 	/**
-	 * The way in which the tests of the class make a copy: "the documented function" or "the bulk action".
+	 * The way in which the tests of the class make a copy: "the documented function", "the bulk action" or "the REST route".
 	 *
 	 * @return string
 	 */
@@ -183,6 +184,147 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Stores a post the way other code does, such as WP-CLI.
+	 *
+	 * @param WP_Post              $post   The post.
+	 * @param array<string, mixed> $fields The fields that change.
+	 *
+	 * @return int The ID of the post, or 0 when WordPress did not store it.
+	 */
+	protected function save_from_other_code( WP_Post $post, array $fields ) {
+		return \wp_update_post( \wp_slash( \array_merge( [ 'ID' => $post->ID ], $fields ) ) );
+	}
+
+	/**
+	 * Does what WordPress does when the form of the edit screen of a post is sent, and asks to which address the browser goes afterwards.
+	 *
+	 * The second request with which the block editor saves the boxes below the editor arrives at the same place.
+	 *
+	 * @param WP_Post               $post                  The post.
+	 * @param array<string, string> $fields                The fields of the form besides those that name the post.
+	 * @param bool                  $is_for_the_meta_boxes Whether this is the second request of the block editor.
+	 *
+	 * @return array{0: string, 1: string} The address that WordPress would use, and the address after the plugins changed it.
+	 */
+	protected function send_edit_form( WP_Post $post, array $fields, $is_for_the_meta_boxes = false ) {
+		if ( $is_for_the_meta_boxes ) {
+			$_GET['meta-box-loader'] = '1';
+		}
+
+		$_REQUEST['_wpnonce'] = \wp_create_nonce( 'update-post_' . $post->ID );
+
+		$_POST = \wp_slash(
+			\array_merge(
+				[
+					'post_ID'   => (string) $post->ID,
+					'post_type' => $post->post_type,
+				],
+				$fields,
+			),
+		);
+
+		$post_id = \edit_post();
+		$address = \admin_url( 'post.php?post=' . $post_id . '&action=edit&message=6' );
+
+		return [ $address, $this->let_wordpress_ask( 'redirect_post_location', $address, $post_id ) ];
+	}
+
+	/**
+	 * Does what WordPress does when a user saves the "Quick Edit" form in the list of posts.
+	 *
+	 * @param WP_Post $post   The post.
+	 * @param string  $status The status that the user chooses.
+	 *
+	 * @return string The row of the list that WordPress sends back.
+	 */
+	protected function save_from_quick_edit( WP_Post $post, $status ) {
+		require_once \ABSPATH . 'wp-admin/includes/ajax-actions.php';
+
+		$_POST                    = [
+			'post_ID'    => (string) $post->ID,
+			'post_type'  => $post->post_type,
+			'post_title' => \wp_slash( $post->post_title ),
+			'_status'    => $status,
+			'post_view'  => 'list',
+			'screen'     => 'edit-' . $post->post_type,
+		];
+		$_REQUEST['_inline_edit'] = \wp_create_nonce( 'inlineeditnonce' );
+
+		\ob_start();
+		try {
+			\wp_ajax_inline_save();
+		} catch ( WPDieException $end_of_the_request ) {
+			return \ob_get_clean();
+		}
+
+		return \ob_get_clean();
+	}
+
+	/**
+	 * Does what WordPress does when a user saves the "Bulk edit" form in the list of posts.
+	 *
+	 * @param array<int, WP_Post> $posts  The posts that are ticked.
+	 * @param string              $status The status that the user chooses.
+	 *
+	 * @return array<string, array<int, int>> The posts that WordPress changed, passed over and found locked.
+	 */
+	protected function save_from_bulk_edit( array $posts, $status ) {
+		return \bulk_edit_posts(
+			[
+				'post_type' => 'post',
+				'post'      => \wp_list_pluck( $posts, 'ID' ),
+				'_status'   => $status,
+			],
+		);
+	}
+
+	/**
+	 * Tells WordPress that the user of the request logged in with an application password.
+	 *
+	 * @return void
+	 */
+	protected function log_in_with_application_password() {
+		$this->let_wordpress_announce( 'application_password_did_authenticate', \wp_get_current_user(), [ 'uuid' => 'the-application-password' ] );
+	}
+
+	/**
+	 * Lets another plugin offer an ability. Runs before WordPress asks for the abilities.
+	 *
+	 * @param string   $name     The name of the ability.
+	 * @param callable $callback What the ability does.
+	 *
+	 * @return void
+	 */
+	protected function offer_ability( $name, callable $callback ) {
+		\add_action(
+			'wp_abilities_api_init',
+			static function () use ( $name, $callback ) {
+				\wp_register_ability(
+					$name,
+					[
+						'label'               => $name,
+						'description'         => $name,
+						'category'            => 'duplicate-post',
+						'execute_callback'    => $callback,
+						'permission_callback' => '__return_true',
+					],
+				);
+			},
+		);
+	}
+
+	/**
+	 * Runs an ability of another plugin.
+	 *
+	 * @param string $name The name of the ability.
+	 *
+	 * @return mixed What the ability answers.
+	 */
+	protected function run_ability_of_another_plugin( $name ) {
+		return \wp_get_ability( $name )->execute();
+	}
+
+	/**
 	 * Stores what the user typed the way WordPress does when the classic editor saves on its own, without the user.
 	 *
 	 * @param WP_Post               $post   The post.
@@ -213,21 +355,138 @@ trait Plugin_Entry_Points {
 	 * after the plugins are loaded. The start file of the tests marks the request at that
 	 * moment, and not at the start.
 	 *
-	 * @param string               $method The method: `GET`, `PUT`, `DELETE`.
+	 * A `POST` request carries its fields as JSON, the way other software sends them. The other
+	 * methods carry them as the fields of a form.
+	 *
+	 * @param string               $method The method: `GET`, `POST`, `PUT`, `DELETE`.
 	 * @param string               $route  The route, without the address of the site.
 	 * @param array<string, mixed> $fields The fields that the request carries.
+	 * @param array<string, mixed> $query  The values that the request carries in its address.
 	 *
 	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
 	 */
-	protected function send_to_rest_api( $method, $route, array $fields = [] ) {
+	protected function send_to_rest_api( $method, $route, array $fields = [], array $query = [] ) {
 		$request = new WP_REST_Request( $method, $route );
-		$request->set_body_params( $fields );
+		if ( $method === 'POST' ) {
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( \wp_json_encode( (object) $fields ) );
+		}
+		else {
+			$request->set_body_params( $fields );
+		}
+		$request->set_query_params( $query );
 
 		$response = \rest_do_request( $request );
 
 		return [
 			'status' => $response->get_status(),
 			'data'   => $response->get_data(),
+		];
+	}
+
+	/**
+	 * Asks for the copy information of a post, the way other software does.
+	 *
+	 * @param string $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                        or "the ability from PHP, with an object as input".
+	 * @param int    $post_id The post.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function get_copy_info( $way, $post_id ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'GET', '/duplicate-post/v1/info/' . $post_id );
+		}
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api(
+				'GET',
+				'/wp-abilities/v1/abilities/duplicate-post/get-info/run',
+				[],
+				[ 'input' => [ 'post_id' => (string) $post_id ] ],
+			);
+		}
+
+		$input = [ 'post_id' => $post_id ];
+
+		return $this->run_ability_from_php( 'duplicate-post/get-info', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Asks for a copy of a post, the way other software does.
+	 *
+	 * @param string               $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                                      or "the ability from PHP, with an object as input".
+	 * @param int                  $post_id The post to copy.
+	 * @param array<string, mixed> $input   What the request gives besides the post: `draft` and the choices for this copy.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function ask_for_copy( $way, $post_id, array $input = [] ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/clone/' . $post_id, $input );
+		}
+
+		$input = \array_merge( [ 'post_id' => $post_id ], $input );
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api( 'POST', '/wp-abilities/v1/abilities/duplicate-post/clone/run', [ 'input' => $input ] );
+		}
+
+		return $this->run_ability_from_php( 'duplicate-post/clone', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Asks for a rewrite of a post, the way other software does.
+	 *
+	 * @param string               $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                                      or "the ability from PHP, with an object as input".
+	 * @param int                  $post_id The post to rewrite.
+	 * @param array<string, mixed> $input   What the request gives besides the post.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function ask_for_rewrite( $way, $post_id, array $input = [] ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/rewrite/' . $post_id, $input );
+		}
+
+		$input = \array_merge( [ 'post_id' => $post_id ], $input );
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api( 'POST', '/wp-abilities/v1/abilities/duplicate-post/rewrite/run', [ 'input' => $input ] );
+		}
+
+		return $this->run_ability_from_php( 'duplicate-post/rewrite', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
+	 * Runs an ability of the plugin the way PHP code of other software does.
+	 *
+	 * The answer gets the status 200. A refusal gets the status that the error carries for a REST answer,
+	 * or 0 when it carries none, and holds the code, the message and the data of the error, as a REST answer does.
+	 *
+	 * @param string                      $name  The name of the ability.
+	 * @param array<string, mixed>|object $input The input of the ability.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	private function run_ability_from_php( $name, $input ) {
+		$result = \wp_get_ability( $name )->execute( $input );
+		if ( ! \is_wp_error( $result ) ) {
+			return [
+				'status' => 200,
+				'data'   => $result,
+			];
+		}
+
+		return [
+			'status' => ( $result->get_error_data()['status'] ?? 0 ),
+			'data'   => [
+				'code'    => $result->get_error_code(),
+				'message' => $result->get_error_message(),
+				'data'    => $result->get_error_data(),
+			],
 		];
 	}
 
@@ -266,6 +525,30 @@ trait Plugin_Entry_Points {
 	 */
 	protected function do_bulk_action( $action, $post_type, array $post_ids ) {
 		return $this->let_wordpress_ask( 'handle_bulk_actions-edit-' . $post_type, \admin_url( 'edit.php' ), $action, $post_ids );
+	}
+
+	/**
+	 * Does what WordPress does when a user follows the link "Rewrite & Republish" of a post, with the check that the link carries.
+	 *
+	 * A rewrite that starts ends the process with a redirect. So this is only for a post that the plugin refuses.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return void
+	 */
+	protected function follow_rewrite_link( WP_Post $post ) {
+		$query = [
+			'action'   => 'duplicate_post_rewrite',
+			'post'     => (string) $post->ID,
+			'_wpnonce' => \wp_create_nonce( 'duplicate_post_rewrite_' . $post->ID ),
+		];
+
+		foreach ( $query as $name => $value ) {
+			$_GET[ $name ]     = $value;
+			$_REQUEST[ $name ] = $value;
+		}
+
+		$this->let_wordpress_announce( 'admin_action_duplicate_post_rewrite' );
 	}
 
 	/**
@@ -317,8 +600,8 @@ trait Plugin_Entry_Points {
 	/**
 	 * Copies a post in the way that the test class asks for.
 	 *
-	 * The bulk action "Clone" takes no status and no parent. So a copy that passes one is
-	 * always made with the documented function.
+	 * The bulk action "Clone" and the REST route take no status and no parent. So a copy that
+	 * passes one is always made with the documented function.
 	 *
 	 * @param WP_Post $post         The post to copy.
 	 * @param mixed   ...$arguments The status and the parent of the copy, as far as the other code gives them.
@@ -328,6 +611,10 @@ trait Plugin_Entry_Points {
 	protected function copy_post( WP_Post $post, ...$arguments ) {
 		if ( $arguments === [] && $this->get_way_to_copy() === 'the bulk action' ) {
 			return $this->copy_post_with_bulk_action( $post );
+		}
+
+		if ( $arguments === [] && $this->get_way_to_copy() === 'the REST route' ) {
+			return $this->copy_post_with_rest_route( $post );
 		}
 
 		return $this->copy_post_with_documented_function( $post, ...$arguments );
@@ -371,11 +658,24 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Copies a post the way other software does, with a request to the REST route of the plugin.
+	 *
+	 * @param WP_Post $post The post to copy.
+	 *
+	 * @return int|null The ID of the copy, or nothing when no copy was made.
+	 */
+	private function copy_post_with_rest_route( WP_Post $post ) {
+		$answer = $this->ask_for_copy( 'the REST route', $post->ID );
+
+		return ( $answer['status'] === 201 ) ? $answer['data']['id'] : null;
+	}
+
+	/**
 	 * Reads the IDs of all posts of the site, whatever their type and status.
 	 *
 	 * @return array<int, int>
 	 */
-	private function get_all_post_ids() {
+	protected function get_all_post_ids() {
 		return \get_posts(
 			[
 				'post_type'   => \array_values( \get_post_types() ),
