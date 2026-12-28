@@ -326,43 +326,55 @@ final class Rewrite_Request_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that a post whose mark names a rewrite copy that does not exist any more is refused with the first sentence only,
-	 * and that the copy information of the post names no rewrite copy and says that the post cannot be rewritten.
+	 * Tests that a request starts a rewrite of a post whose mark does not name a rewrite copy of that post,
+	 * and that the copy information of the post names no rewrite copy before the rewrite starts and the new one afterwards.
 	 *
-	 * @dataProvider provide_an_administrator
+	 * @dataProvider provide_marks_without_a_rewrite_copy
 	 *
 	 * @param array<string, mixed> $request The request: who makes it.
 	 * @param string               $way     The way to ask.
+	 * @param string               $named   What the mark names.
 	 *
 	 * @return void
 	 */
-	public function test_refusal_for_a_rewrite_copy_that_does_not_exist_any_more( array $request, $way ) {
+	public function test_request_starts_a_rewrite_when_the_mark_names_no_rewrite_copy_of_the_post( array $request, $way, $named ) {
 		$original = $this->create_original();
-		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', 999_999 );
+		$this->store_mark_that_names( $original, $named );
 		$posts_before = $this->get_all_post_ids();
-
-		$answer = $this->ask_for_rewrite( $way, $original->ID );
-
-		$this->assertSame( 409, $answer['status'] );
-		$this->assertSame(
-			[
-				'code'    => 'duplicate_post_has_rewrite_copy',
-				'message' => 'You cannot create a copy for Rewrite & Republish if the original already has a copy.',
-				'data'    => [
-					'status'       => 409,
-					'rewrite_copy' => null,
-				],
-			],
-			$answer['data'],
-		);
-		$this->assertSame( $posts_before, $this->get_all_post_ids() );
 
 		$info = $this->get_copy_info( $way, $original->ID );
 
 		$this->assertSame( 200, $info['status'] );
 		$this->assertFalse( $info['data']['has_rewrite_copy'] );
 		$this->assertNull( $info['data']['rewrite_copy'] );
+		$this->assertTrue( $info['data']['can_be_rewritten'] );
+
+		$answer = $this->ask_for_rewrite( $way, $original->ID );
+
+		$this->assert_answer_names_the_rewrite_copy( $original, $way, $answer );
+		$this->assertCount( ( \count( $posts_before ) + 1 ), $this->get_all_post_ids() );
+
+		$info = $this->get_copy_info( $way, $original->ID );
+
+		$this->assertSame( 200, $info['status'] );
+		$this->assertTrue( $info['data']['has_rewrite_copy'] );
+		$this->assertSame( $answer['data']['id'], $info['data']['rewrite_copy']['id'] );
 		$this->assertFalse( $info['data']['can_be_rewritten'] );
+	}
+
+	/**
+	 * Provides marks that do not name a rewrite copy of the post.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string, 2: string}>
+	 */
+	public static function provide_marks_without_a_rewrite_copy() {
+		return self::repeat_for_every_way_to_ask(
+			[
+				'a post that does not exist'     => [ [], 'no post' ],
+				'an unrelated post'              => [ [], 'an unrelated post' ],
+				'a rewrite copy of another post' => [ [], 'a rewrite copy of another post' ],
+			],
+		);
 	}
 
 	/**

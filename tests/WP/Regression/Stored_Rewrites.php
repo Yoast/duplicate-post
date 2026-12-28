@@ -68,6 +68,28 @@ trait Stored_Rewrites {
 	}
 
 	/**
+	 * Gives a post a mark that does not name a rewrite copy of that post.
+	 *
+	 * @param WP_Post $original The post.
+	 * @param string  $named    What the mark names: "no post", "an unrelated post" or "a rewrite copy of another post".
+	 *
+	 * @return int The ID that the mark names.
+	 */
+	protected function store_mark_that_names( WP_Post $original, $named ) {
+		$named_id = 999_999;
+		if ( $named === 'an unrelated post' ) {
+			$named_id = self::factory()->post->create();
+		}
+		elseif ( $named === 'a rewrite copy of another post' ) {
+			$named_id = $this->store_rewrite_copy_of( $this->create_original() )->ID;
+		}
+
+		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', $named_id );
+
+		return $named_id;
+	}
+
+	/**
 	 * Lets WordPress refuse every change of a post from now on.
 	 *
 	 * @param WP_Post $post The post.
