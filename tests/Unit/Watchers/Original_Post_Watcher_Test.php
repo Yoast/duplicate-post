@@ -175,6 +175,8 @@ final class Original_Post_Watcher_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links

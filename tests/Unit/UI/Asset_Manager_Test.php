@@ -56,10 +56,17 @@ final class Asset_Manager_Test extends TestCase {
 		$options_styles_url = 'http://basic.wordpress.test/wp-content/plugins/duplicate-post/css/duplicate-post-options.css';
 
 		Monkey\Functions\expect( '\plugins_url' )
-			->twice()
-			->andReturn( $styles_url, $options_styles_url );
+			->once()
+			->with( '/css/duplicate-post.css', \DUPLICATE_POST_FILE )
+			->andReturn( $styles_url );
+
+		Monkey\Functions\expect( '\plugins_url' )
+			->once()
+			->with( '/css/duplicate-post-options.css', \DUPLICATE_POST_FILE )
+			->andReturn( $options_styles_url );
 
 		Monkey\Functions\expect( '\wp_register_style' )
+			->once()
 			->with(
 				'duplicate-post',
 				$styles_url,
@@ -68,6 +75,7 @@ final class Asset_Manager_Test extends TestCase {
 			);
 
 		Monkey\Functions\expect( '\wp_register_style' )
+			->once()
 			->with(
 				'duplicate-post-options',
 				$options_styles_url,
@@ -92,9 +100,27 @@ final class Asset_Manager_Test extends TestCase {
 		$options_script_url    = 'http://basic.wordpress.test/wp-content/plugins/duplicate-post/js/dist/duplicate-post-options.js';
 
 		Monkey\Functions\expect( '\plugins_url' )
-			->andReturn( $edit_script_url, $strings_script_url, $quick_edit_script_url, $options_script_url );
+			->once()
+			->with( 'js/dist/duplicate-post-edit.js', \DUPLICATE_POST_FILE )
+			->andReturn( $edit_script_url );
+
+		Monkey\Functions\expect( '\plugins_url' )
+			->once()
+			->with( 'js/dist/duplicate-post-strings.js', \DUPLICATE_POST_FILE )
+			->andReturn( $strings_script_url );
+
+		Monkey\Functions\expect( '\plugins_url' )
+			->once()
+			->with( 'js/dist/duplicate-post-quick-edit.js', \DUPLICATE_POST_FILE )
+			->andReturn( $quick_edit_script_url );
+
+		Monkey\Functions\expect( '\plugins_url' )
+			->once()
+			->with( 'js/dist/duplicate-post-options.js', \DUPLICATE_POST_FILE )
+			->andReturn( $options_script_url );
 
 		Monkey\Functions\expect( '\wp_register_script' )
+			->once()
 			->with(
 				'duplicate_post_edit_script',
 				$edit_script_url,
@@ -108,12 +134,14 @@ final class Asset_Manager_Test extends TestCase {
 				true,
 			);
 		Monkey\Functions\expect( '\wp_set_script_translations' )
+			->once()
 			->with(
 				'duplicate_post_edit_script',
 				'duplicate-post',
 			);
 
 		Monkey\Functions\expect( '\wp_register_script' )
+			->once()
 			->with(
 				'duplicate_post_strings',
 				$strings_script_url,
@@ -126,12 +154,14 @@ final class Asset_Manager_Test extends TestCase {
 				true,
 			);
 		Monkey\Functions\expect( '\wp_set_script_translations' )
+			->once()
 			->with(
 				'duplicate_post_strings',
 				'duplicate-post',
 			);
 
 		Monkey\Functions\expect( '\wp_register_script' )
+			->once()
 			->with(
 				'duplicate_post_quick_edit_script',
 				$quick_edit_script_url,
@@ -141,6 +171,7 @@ final class Asset_Manager_Test extends TestCase {
 			);
 
 		Monkey\Functions\expect( '\wp_register_script' )
+			->once()
 			->with(
 				'duplicate_post_options_script',
 				$options_script_url,
@@ -161,6 +192,7 @@ final class Asset_Manager_Test extends TestCase {
 	 */
 	public function test_enqueue_styles() {
 		Monkey\Functions\expect( '\wp_enqueue_style' )
+			->once()
 			->with( 'duplicate-post' );
 
 		$this->instance->enqueue_styles();
@@ -175,12 +207,15 @@ final class Asset_Manager_Test extends TestCase {
 	 */
 	public function test_enqueue_edit_script() {
 		Monkey\Functions\expect( '\wp_enqueue_script' )
+			->once()
 			->with( 'duplicate_post_edit_script' );
 
 		Monkey\Functions\expect( '\wp_add_inline_script' )
+			->once()
 			->with( 'duplicate_post_edit_script', 'let duplicatePostNotices = {};', 'before' );
 
 		Monkey\Functions\expect( '\wp_localize_script' )
+			->once()
 			->with( 'duplicate_post_edit_script', 'duplicatePost', [] );
 
 		$this->instance->enqueue_edit_script();
@@ -195,9 +230,11 @@ final class Asset_Manager_Test extends TestCase {
 	 */
 	public function test_enqueue_strings_script() {
 		Monkey\Functions\expect( '\wp_enqueue_script' )
+			->once()
 			->with( 'duplicate_post_strings' );
 
 		Monkey\Functions\expect( '\wp_localize_script' )
+			->once()
 			->with( 'duplicate_post_strings', 'duplicatePostStrings', [] );
 
 		$this->instance->enqueue_strings_script();
@@ -212,6 +249,7 @@ final class Asset_Manager_Test extends TestCase {
 	 */
 	public function test_enqueue_quick_edit_script() {
 		Monkey\Functions\expect( '\wp_enqueue_script' )
+			->once()
 			->with( 'duplicate_post_quick_edit_script' );
 
 		$this->instance->enqueue_quick_edit_script();

@@ -172,6 +172,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		Monkey\Functions\expect( 'add_query_arg' )
+			->twice()
 			->andReturnUsing(
 				static function ( $key, $value, $url ) {
 					return $url . ( ( \strpos( $url, '?' ) === false ) ? '?' : '&' ) . $key . '=' . $value;
@@ -205,6 +206,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
+			->once()
 			->with( 1 )
 			->andReturn( $post );
 
@@ -214,6 +216,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
+			->once()
 			->with( 'post' )
 			->andReturn( false );
 
@@ -228,10 +231,12 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_wp_error' )
+			->once()
 			->with( 2 )
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'add_query_arg' )
+			->once()
 			->with( 'bulk_cloned', 1, $redirect_to )
 			->andReturn( $redirect_to . '?bulk_cloned=1' );
 
@@ -262,6 +267,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'get_post' )
+			->once()
 			->with( 1 )
 			->andReturn( $post );
 
@@ -271,6 +277,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
+			->once()
 			->with( 'post' )
 			->andReturn( false );
 
@@ -285,10 +292,12 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_wp_error' )
+			->once()
 			->with( $wp_error )
 			->andReturn( true );
 
 		Monkey\Functions\expect( 'add_query_arg' )
+			->once()
 			->andReturnUsing(
 				static function ( $key, $value, $url ) {
 					return $url . ( ( \strpos( $url, '?' ) === false ) ? '?' : '&' ) . $key . '=' . $value;
@@ -334,6 +343,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )
+			->once()
 			->with( 'post' )
 			->andReturn( false );
 

@@ -672,6 +672,8 @@ final class Block_Editor_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links
@@ -681,6 +683,7 @@ final class Block_Editor_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\wp_add_inline_style' )
+			->once()
 			->with(
 				'elementor-editor',
 				'.elementor-control-post_status { display: none !important; }',
@@ -700,6 +703,8 @@ final class Block_Editor_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links

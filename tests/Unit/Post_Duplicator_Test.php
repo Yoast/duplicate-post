@@ -1793,20 +1793,26 @@ final class Post_Duplicator_Test extends TestCase {
 		);
 
 		$filter_received = null;
-		Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )
-			->times( ( $received === null ) ? 0 : 1 )
-			->with( Mockery::type( 'array' ), $post )
-			->andReturnFirstArg();
-		Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )
-			->times( ( $received === null ) ? 0 : 1 )
-			->with( Mockery::type( 'array' ), $post )
-			->andReturnUsing(
-				static function ( $names ) use ( $removed, $added, &$filter_received ) {
-					$filter_received = \array_values( $names );
+		if ( $received === null ) {
+			Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )->never();
+			Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )->never();
+		}
+		else {
+			Monkey\Filters\expectApplied( 'duplicate_post_excludelist_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnFirstArg();
+			Monkey\Filters\expectApplied( 'duplicate_post_meta_keys_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnUsing(
+					static function ( $names ) use ( $removed, $added, &$filter_received ) {
+						$filter_received = \array_values( $names );
 
-					return \array_merge( \array_diff( $names, $removed ), $added );
-				},
-			);
+						return \array_merge( \array_diff( $names, $removed ), $added );
+					},
+				);
+		}
 
 		$this->instance->create_copy( $post, $caller_options );
 
@@ -1930,10 +1936,15 @@ final class Post_Duplicator_Test extends TestCase {
 
 		$post = $this->mock_post();
 
-		Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )
-			->times( $filter_runs )
-			->with( Mockery::type( 'array' ), $post )
-			->andReturnFirstArg();
+		if ( $filter_runs === 0 ) {
+			Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )->never();
+		}
+		else {
+			Monkey\Filters\expectApplied( 'duplicate_post_taxonomies_excludelist_filter' )
+				->once()
+				->with( Mockery::type( 'array' ), $post )
+				->andReturnFirstArg();
+		}
 
 		Monkey\Functions\when( '\get_object_taxonomies' )->justReturn( $taxonomies );
 		Monkey\Functions\when( '\wp_get_object_terms' )->alias(
