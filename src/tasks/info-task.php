@@ -5,9 +5,10 @@ namespace Yoast\WP\Duplicate_Post\Tasks;
 use WP_Error;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 
 /**
- * Tells whether a post is a copy, of which post, and whether it has a Rewrite & Republish copy.
+ * Tells whether a post is a copy, of which post, whether it has a Rewrite & Republish copy, and whether the user can start one.
  *
  * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
@@ -21,12 +22,21 @@ class Info_Task {
 	private $copy_links;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	private $copy_permissions;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Copy_Links $copy_links The links between a post and its copies.
+	 * @param Copy_Links       $copy_links       The links between a post and its copies.
+	 * @param Copy_Permissions $copy_permissions What the user may copy.
 	 */
-	public function __construct( Copy_Links $copy_links ) {
-		$this->copy_links = $copy_links;
+	public function __construct( Copy_Links $copy_links, Copy_Permissions $copy_permissions ) {
+		$this->copy_links       = $copy_links;
+		$this->copy_permissions = $copy_permissions;
 	}
 
 	/**
@@ -67,6 +77,7 @@ class Info_Task {
 			'original'         => $this->describe_original( $original ),
 			'has_rewrite_copy' => ( $rewrite_copy instanceof WP_Post ),
 			'rewrite_copy'     => $this->describe_rewrite_copy( $rewrite_copy ),
+			'can_be_rewritten' => ( $this->copy_permissions->check_rewrite( $post ) === true ),
 		];
 	}
 

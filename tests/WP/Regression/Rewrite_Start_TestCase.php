@@ -3,21 +3,28 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
 use WP_Post;
-use WPDieException;
 
 /**
  * Describes what a Rewrite & Republish stores when it is started, and when it is scheduled.
  *
- * Every test is one wp-admin request of an administrator.
- *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `Rewrite_Start_Bulk_Test` and `Rewrite_Start_Route_Test` run these tests: the first with the rewrites started
+ * by the bulk action "Rewrite & Republish" on a wp-admin page, the second with the rewrites started by a request to the
+ * REST route of the plugin.
  *
  * @coversNothing
  */
-final class Rewrite_Start_Test extends Separate_Request_TestCase {
+abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 
 	use Stored_Rewrites;
+
+	/**
+	 * Asks the plugin to start a rewrite of a post, in the way of the test class, and checks the form of the answer.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return bool Whether the answer says that the rewrite was started.
+	 */
+	abstract protected function ask_to_start_rewrite( WP_Post $post );
 
 	/**
 	 * The role of the user who makes the request.
@@ -25,12 +32,7 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	 * @return string
 	 */
 	protected function get_user_role() {
-		$roles = [
-			'test_post_that_the_user_may_not_edit_is_counted_as_passed_over' => 'author',
-			'test_rewrite_needs_no_right_to_create_posts_of_the_post_type'   => 'editor',
-		];
-
-		return ( $roles[ $this->getName( false ) ] ?? 'administrator' );
+		return ( $this->getName( false ) === 'test_rewrite_needs_no_right_to_create_posts_of_the_post_type' ) ? 'editor' : 'administrator';
 	}
 
 	/**
@@ -44,17 +46,6 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 		}
 
 		return [];
-	}
-
-	/**
-	 * The rights that differ from the ones the roles have after the plugin is installed, by role and by name.
-	 *
-	 * @return array<string, array<string, bool>>
-	 */
-	protected function get_changed_rights() {
-		return [
-			'author' => [ 'copy_posts' => true ],
-		];
 	}
 
 	/**
@@ -78,16 +69,8 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 		\update_post_meta( $original->ID, 'colour', \wp_slash( 'green, with a \\ sign' ) );
 
 		$moment_before = \time();
-		$address       = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'post', [ $original->ID ] );
+		$copy          = $this->start_rewrite( $original );
 		$moment_after  = \time();
-
-		$this->assertSame( \admin_url( 'edit.php?bulk_rewriting=1' ), $address );
-
-		$copy_id = (int) \get_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', true );
-		$copy    = \get_post( $copy_id );
-
-		$this->assertInstanceOf( WP_Post::class, $copy );
-		$this->assertNotSame( $original->ID, $copy->ID );
 
 		$created = \get_post_meta( $copy->ID, '_dp_creation_date_gmt', true );
 		$this->assertMatchesRegularExpression( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $created, 'The moment at which the rewrite started is not stored as a date.' );
@@ -125,14 +108,14 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	 *
 	 * @dataProvider provide_posts_that_cannot_be_rewritten
 	 *
-	 * @param string $kind_of_post The kind of post that is ticked in the list.
+	 * @param string $kind_of_post The kind of post.
 	 *
 	 * @return void
 	 */
 	public function test_no_rewrite_is_started_when_it_is_not_possible( $kind_of_post ) {
 		$original = $this->create_original( ( $kind_of_post === 'a draft' ) ? 'draft' : 'publish' );
 		$copy     = $this->create_rewrite_copy_of( $original, ( $kind_of_post !== 'a draft' ) );
-		$ticked   = ( $kind_of_post === 'a rewrite copy' ) ? $copy : $original;
+		$post     = ( $kind_of_post === 'a rewrite copy' ) ? $copy : $original;
 
 		if ( $kind_of_post === 'a post with a rewrite copy in the trash' ) {
 			\wp_trash_post( $copy->ID );
@@ -140,13 +123,11 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 		}
 
 		$posts_before = $this->count_posts();
-		$marks_before = $this->describe( \get_post( $ticked->ID ) )['marks'];
+		$marks_before = $this->describe( \get_post( $post->ID ) )['marks'];
 
-		$address = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'post', [ $ticked->ID ] );
-
-		$this->assertSame( \admin_url( 'edit.php?bulk_rewriting=0' ), $address );
+		$this->assertFalse( $this->ask_to_start_rewrite( $post ) );
 		$this->assertSame( $posts_before, $this->count_posts() );
-		$this->assertSame( $marks_before, $this->describe( \get_post( $ticked->ID ) )['marks'] );
+		$this->assertSame( $marks_before, $this->describe( \get_post( $post->ID ) )['marks'] );
 	}
 
 	/**
@@ -161,33 +142,6 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 			'a post that is not published'              => [ 'a draft' ],
 			'a rewrite copy'                            => [ 'a rewrite copy' ],
 		];
-	}
-
-	/**
-	 * Tests that no rewrite is started for a post that the user may not edit, and that the post is counted as passed over.
-	 *
-	 * @return void
-	 */
-	public function test_post_that_the_user_may_not_edit_is_counted_as_passed_over() {
-		$own    = self::factory()->post->create_and_get(
-			[
-				'post_status' => 'publish',
-				'post_author' => \get_current_user_id(),
-			],
-		);
-		$others = $this->create_original( 'publish' );
-
-		$this->assertTrue( \current_user_can( 'edit_post', $own->ID ) );
-		$this->assertFalse( \current_user_can( 'edit_post', $others->ID ) );
-
-		$posts_before = $this->count_posts();
-
-		$address = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'post', [ $own->ID, $others->ID ] );
-
-		$this->assertSame( \admin_url( 'edit.php?bulk_rewriting=1&bulk_rewriting_skipped=1' ), $address );
-		$this->assertSame( ( $posts_before + 1 ), $this->count_posts() );
-		$this->assertNotSame( '', \get_post_meta( $own->ID, '_dp_has_rewrite_republish_copy', true ) );
-		$this->assertSame( [], $this->describe( \get_post( $others->ID ) )['marks'] );
 	}
 
 	/**
@@ -210,55 +164,11 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 		$this->assertTrue( \current_user_can( 'edit_post', $original->ID ) );
 		$this->assertFalse( \current_user_can( \get_post_type_object( 'dp_leaflet' )->cap->create_posts ) );
 
-		$address = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'dp_leaflet', [ $original->ID ] );
+		$copy = $this->start_rewrite( $original );
 
-		$this->assertSame( \admin_url( 'edit.php?bulk_rewriting=1' ), $address );
-
-		$copy = \get_post( (int) \get_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', true ) );
-
-		$this->assertInstanceOf( WP_Post::class, $copy );
-		$this->assertNotSame( $original->ID, $copy->ID );
 		$this->assertSame( 'dp_leaflet', $copy->post_type );
 		$this->assertSame( 'draft', $copy->post_status );
 		$this->assertSame( [ (string) $original->ID ], $this->get_marks( $copy->ID )['_dp_original'] );
-	}
-
-	/**
-	 * Tests that the bulk action starts no rewrite for a published post of a post type that is not enabled,
-	 * and that the post is counted as passed over.
-	 *
-	 * @return void
-	 */
-	public function test_post_of_a_type_that_is_not_enabled_is_counted_as_passed_over() {
-		$original     = $this->create_original_of_a_type_that_is_not_enabled();
-		$posts_before = $this->get_all_post_ids();
-
-		$address = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'post', [ $original->ID ] );
-
-		$this->assertSame( \admin_url( 'edit.php?bulk_rewriting=0&bulk_rewriting_skipped=1' ), $address );
-		$this->assertSame( $posts_before, $this->get_all_post_ids() );
-		$this->assertSame( [], $this->get_marks( $original->ID ) );
-	}
-
-	/**
-	 * Tests that the link "Rewrite & Republish" is refused for a published post of a post type that is not enabled, and stores nothing.
-	 *
-	 * @return void
-	 */
-	public function test_link_for_a_post_of_a_type_that_is_not_enabled_is_refused() {
-		$original     = $this->create_original_of_a_type_that_is_not_enabled();
-		$posts_before = $this->get_all_post_ids();
-		$message      = '';
-
-		try {
-			$this->follow_rewrite_link( $original );
-		} catch ( WPDieException $refusal ) {
-			$message = $refusal->getMessage();
-		}
-
-		$this->assertSame( 'Copy features for this post type are not enabled in options page: book', $message );
-		$this->assertSame( $posts_before, $this->get_all_post_ids() );
-		$this->assertSame( [], $this->get_marks( $original->ID ) );
 	}
 
 	/**
@@ -277,11 +187,8 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 			],
 		);
 
-		$this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', 'post', [ $original->ID ] );
+		$copy = $this->start_rewrite( $original );
 
-		$copy = \get_post( (int) \get_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', true ) );
-
-		$this->assertNotSame( $original->ID, $copy->ID );
 		$this->assertSame( 'the password', $copy->post_password );
 
 		$moment = \gmdate( 'Y-m-d H:i:s', ( \time() + \DAY_IN_SECONDS ) );
@@ -312,7 +219,7 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	 */
 	public function test_scheduling_a_rewrite_leaves_the_original_as_it_is() {
 		$original = $this->create_original( 'publish' );
-		$copy     = $this->create_rewrite_copy_of( $original, true );
+		$copy     = $this->start_rewrite( $original );
 		$before   = $this->describe( \get_post( $original->ID ) );
 		$moment   = \gmdate( 'Y-m-d H:i:s', ( \time() + \DAY_IN_SECONDS ) );
 
@@ -337,19 +244,21 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Creates a published post of a post type that WordPress knows and that is not enabled in the settings of the plugin.
+	 * Starts a rewrite of a post in the way of the test class, and reads the rewrite copy from the database.
 	 *
-	 * @return WP_Post The post.
+	 * @param WP_Post $original The post.
+	 *
+	 * @return WP_Post The rewrite copy.
 	 */
-	private function create_original_of_a_type_that_is_not_enabled() {
-		\register_post_type( 'book', [ 'public' => true ] );
+	private function start_rewrite( WP_Post $original ) {
+		$this->assertTrue( $this->ask_to_start_rewrite( $original ), 'No rewrite was started.' );
 
-		$original = $this->create_original( 'publish', 'book' );
+		$copy = \get_post( (int) \get_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', true ) );
 
-		$this->assertFalse( $this->is_post_type_enabled( 'book' ) );
-		$this->assertTrue( \current_user_can( 'edit_post', $original->ID ) );
+		$this->assertInstanceOf( WP_Post::class, $copy );
+		$this->assertNotSame( $original->ID, $copy->ID );
 
-		return $original;
+		return $copy;
 	}
 
 	/**
@@ -379,7 +288,7 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	 *
 	 * @return int
 	 */
-	private function count_posts() {
+	protected function count_posts() {
 		return \array_sum( (array) \wp_count_posts( 'post' ) );
 	}
 
@@ -390,7 +299,7 @@ final class Rewrite_Start_Test extends Separate_Request_TestCase {
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function describe( WP_Post $post ) {
+	protected function describe( WP_Post $post ) {
 		$fields = [];
 		$marks  = [];
 		foreach ( \array_keys( \get_post_meta( $post->ID ) ) as $name ) {

@@ -128,13 +128,16 @@ The public surface of the plugin is what other code can rely on:
 * the documented functions `duplicate_post_create_duplicate()`, `duplicate_post_get_original()`, `duplicate_post_get_clone_post_link()`, `duplicate_post_clone_post_link()` and `duplicate_post_is_post_type_enabled()`;
 * the ability `duplicate-post/get-info`, with its input and the fields of its answer, and the ability category `duplicate-post`;
 * the ability `duplicate-post/clone`, with its input and the fields of its answer;
+* the ability `duplicate-post/rewrite`, with its input and the fields of its answer;
 * the REST route `GET duplicate-post/v1/info/<id>`, with the fields of its answer;
 * the REST route `POST duplicate-post/v1/clone/<id>`, with its parameters and the fields of its answer;
+* the REST route `POST duplicate-post/v1/rewrite/<id>`, with the fields of its answer;
 * the parameter `duplicate_post_delete_copy` of the REST routes of WordPress for the enabled post types;
 * the WP-CLI command `wp duplicate-post info`, with its arguments;
 * the WP-CLI command `wp duplicate-post clone`, with its arguments;
+* the WP-CLI command `wp duplicate-post rewrite`, with its arguments;
 * the right `duplicate_post_override_settings`, which a user needs to change the copy settings for a single copy;
-* the error codes `duplicate_post_post_not_found`, `duplicate_post_cannot_edit`, `duplicate_post_cannot_copy`, `duplicate_post_cannot_create`, `duplicate_post_cannot_override_settings`, `duplicate_post_is_rewrite_copy`, `duplicate_post_post_type_not_enabled`, `duplicate_post_cannot_republish`, `duplicate_post_republish_failed` and `duplicate_post_refused`.
+* the error codes `duplicate_post_post_not_found`, `duplicate_post_cannot_edit`, `duplicate_post_cannot_copy`, `duplicate_post_cannot_create`, `duplicate_post_cannot_override_settings`, `duplicate_post_is_rewrite_copy`, `duplicate_post_post_type_not_enabled`, `duplicate_post_not_published`, `duplicate_post_has_rewrite_copy`, `duplicate_post_cannot_republish`, `duplicate_post_republish_failed` and `duplicate_post_refused`.
 
 Changing or removing one of these needs a deprecation period of at least one year.
 

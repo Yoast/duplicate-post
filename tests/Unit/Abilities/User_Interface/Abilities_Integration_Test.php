@@ -7,6 +7,7 @@ use Mockery;
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Clone_Ability;
 use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Get_Info_Ability;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Rewrite_Ability;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -29,6 +30,13 @@ final class Abilities_Integration_Test extends TestCase {
 	private $clone_ability;
 
 	/**
+	 * The ability that starts a rewrite of a post.
+	 *
+	 * @var Rewrite_Ability|Mockery\MockInterface
+	 */
+	private $rewrite_ability;
+
+	/**
 	 * The instance.
 	 *
 	 * @var Abilities_Integration
@@ -45,7 +53,8 @@ final class Abilities_Integration_Test extends TestCase {
 
 		$this->get_info_ability = Mockery::mock( Get_Info_Ability::class );
 		$this->clone_ability    = Mockery::mock( Clone_Ability::class );
-		$this->instance         = new Abilities_Integration( $this->get_info_ability, $this->clone_ability );
+		$this->rewrite_ability  = Mockery::mock( Rewrite_Ability::class );
+		$this->instance         = new Abilities_Integration( $this->get_info_ability, $this->clone_ability, $this->rewrite_ability );
 	}
 
 	/**
@@ -73,7 +82,7 @@ final class Abilities_Integration_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that both abilities are registered, each with its own name and arguments.
+	 * Tests that the three abilities are registered, each with its own name and arguments.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration::register_abilities
 	 *
@@ -92,6 +101,12 @@ final class Abilities_Integration_Test extends TestCase {
 		$this->clone_ability->expects( 'get_args' )
 			->once()
 			->andReturn( [ 'label' => 'The clone label' ] );
+		$this->rewrite_ability->expects( 'get_name' )
+			->once()
+			->andReturn( 'the-rewrite-name' );
+		$this->rewrite_ability->expects( 'get_args' )
+			->once()
+			->andReturn( [ 'label' => 'The rewrite label' ] );
 
 		Functions\expect( 'wp_register_ability' )
 			->once()
@@ -99,6 +114,9 @@ final class Abilities_Integration_Test extends TestCase {
 		Functions\expect( 'wp_register_ability' )
 			->once()
 			->with( 'the-clone-name', [ 'label' => 'The clone label' ] );
+		Functions\expect( 'wp_register_ability' )
+			->once()
+			->with( 'the-rewrite-name', [ 'label' => 'The rewrite label' ] );
 
 		$this->instance->register_abilities();
 	}
