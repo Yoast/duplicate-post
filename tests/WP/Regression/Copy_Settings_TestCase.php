@@ -12,12 +12,13 @@ use WP_Post;
  * description must differ from the one for an installed site in exactly the parts the
  * case names, so that a setting that also changes something else is noticed.
  *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test` and `Copy_Settings_Route_Test` run these tests:
+ * the first with the copies made by the documented function, the second with the copies made by the bulk action "Clone",
+ * both on a wp-admin page, and the third with the copies made by a request to the REST route of the plugin.
  *
  * @coversNothing
  */
-final class Copy_Settings_Test extends Separate_Request_TestCase {
+abstract class Copy_Settings_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * The path of the file that a test attached to its post.
@@ -40,12 +41,17 @@ final class Copy_Settings_Test extends Separate_Request_TestCase {
 	 *
 	 * @dataProvider provide_changed_settings
 	 *
-	 * @param array<string, mixed> $settings   The settings that were changed before the request.
-	 * @param array<string, mixed> $difference The parts of the copy that differ from a copy made with the installed settings.
+	 * @param array<string, mixed>      $settings        The settings that were changed before the request.
+	 * @param array<string, mixed>      $difference      The parts of the copy that differ from a copy made with the installed settings.
+	 * @param array<string, mixed>|null $bulk_difference The same for a copy made by the bulk action, when it differs in other parts.
 	 *
 	 * @return void
 	 */
-	public function test_setting_changes_its_own_part_of_the_copy( array $settings, array $difference ) {
+	public function test_setting_changes_its_own_part_of_the_copy( array $settings, array $difference, $bulk_difference = null ) {
+		if ( $bulk_difference !== null && $this->get_way_with_the_same_results() === 'the bulk action' ) {
+			$difference = $bulk_difference;
+		}
+
 		foreach ( $settings as $name => $value ) {
 			$this->assertSame( $value, \get_option( $name ), 'The setting ' . $name . ' was not stored before the request.' );
 		}
@@ -62,7 +68,7 @@ final class Copy_Settings_Test extends Separate_Request_TestCase {
 	/**
 	 * Provides one changed setting per case, and what it changes in the copy.
 	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>}>
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>, 2?: array<string, mixed>}>
 	 */
 	public static function provide_changed_settings() {
 		return [
@@ -81,12 +87,25 @@ final class Copy_Settings_Test extends Separate_Request_TestCase {
 					'date GMT' => 'of the original',
 				],
 			],
-			'"Status" ticked: WordPress gives a published copy an address and a GMT date' => [
+			'"Status" ticked: the copy loses the password, and the bulk action does not publish it' => [
 				[ 'duplicate_post_copystatus' => '1' ],
 				[
 					'status'   => 'publish',
 					'slug'     => 'the-original-title-with-a-sign',
 					'date GMT' => 'the moment of the copy',
+				],
+				[],
+			],
+			'"Status" and "Password" ticked: WordPress gives a published copy an address and a GMT date' => [
+				[
+					'duplicate_post_copystatus'   => '1',
+					'duplicate_post_copypassword' => '1',
+				],
+				[
+					'status'   => 'publish',
+					'slug'     => 'the-original-title-with-a-sign',
+					'date GMT' => 'the moment of the copy',
+					'password' => 'secret',
 				],
 			],
 			'"Slug" ticked' => [

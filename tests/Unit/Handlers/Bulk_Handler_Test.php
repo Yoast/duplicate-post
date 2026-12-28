@@ -5,12 +5,13 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey;
 use Exception;
 use Mockery;
+use WP_Error;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 use Yoast\WP\Duplicate_Post\Post_Types;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -26,11 +27,11 @@ final class Bulk_Handler_Test extends TestCase {
 	protected $post_types;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * Holds the post duplicator.
@@ -63,10 +64,10 @@ final class Bulk_Handler_Test extends TestCase {
 
 		$this->post_duplicator  = Mockery::mock( Post_Duplicator::class );
 		$this->post_types       = Mockery::mock( Post_Types::class );
-		$this->rewrite_copies   = Mockery::mock( Rewrite_Copies::class );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
 		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
 
-		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->rewrite_copies, $this->copy_permissions );
+		$this->instance = new Bulk_Handler( $this->post_duplicator, $this->post_types, $this->copy_links, $this->copy_permissions );
 	}
 
 	/**
@@ -88,8 +89,8 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -138,37 +139,37 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post1 )
 			->andReturn( false );
 
-		$this->rewrite_copies
-			->allows( 'is_copy' )
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
 			->with( $post2 )
 			->andReturn( false );
 
 		Monkey\Functions\expect( 'is_post_type_hierarchical' )->never();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post1 ) {
 					return $post === $post1;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->withArgs(
 				static function ( $post ) use ( $post2 ) {
 					return $post === $post2;
 				},
 			)
-			->andReturn( false );
+			->andReturn( new WP_Error( 'duplicate_post_cannot_edit', 'The reason' ) );
 
 		Monkey\Functions\expect( 'add_query_arg' )
 			->andReturnUsing(
@@ -198,7 +199,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$post->post_type = 'post';
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -207,8 +208,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -217,7 +218,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( 2 );
 
@@ -255,7 +256,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$wp_error        = Mockery::mock( 'WP_Error' );
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -264,8 +265,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -274,7 +275,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -317,7 +318,7 @@ final class Bulk_Handler_Test extends TestCase {
 		$this->stubEscapeFunctions();
 
 		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
+			->expects( 'check_copy' )
 			->once()
 			->with( $post )
 			->andReturn( true );
@@ -327,8 +328,8 @@ final class Bulk_Handler_Test extends TestCase {
 			->with( 1 )
 			->andReturn( $post );
 
-		$this->rewrite_copies
-			->expects( 'is_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
 			->with( $post )
 			->andReturn( false );
 
@@ -337,7 +338,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( false );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->with( $post )
 			->andReturn( $wp_error );
 
@@ -401,11 +402,11 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -418,12 +419,12 @@ final class Bulk_Handler_Test extends TestCase {
 			->andReturn( [ 'copy_children' => $grandparent_copies_children ] );
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $posts[1] )
 			->andReturn( 11 );
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->times( $expected_copies )
 			->with( $posts[3] )
 			->andReturn( 13 );
@@ -480,22 +481,22 @@ final class Bulk_Handler_Test extends TestCase {
 			},
 		);
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 		$this->post_duplicator->allows( 'get_copy_options' )->andReturn( [ 'copy_children' => true ] );
 
 		// The user may copy every page but page 2.
 		$this->copy_permissions
-			->allows( 'can_user_copy_post' )
+			->allows( 'check_copy' )
 			->andReturnUsing(
 				static function ( $post ) {
-					return ( $post->ID !== 2 );
+					return ( $post->ID !== 2 ) ? true : new WP_Error( 'duplicate_post_cannot_edit', 'The reason' );
 				},
 			);
 
 		$copied = [];
 		$this->post_duplicator
-			->allows( 'create_duplicate_from_settings' )
+			->allows( 'create_copy' )
 			->andReturnUsing(
 				static function ( $post ) use ( &$copied ) {
 					$copied[] = $post->ID;
@@ -562,11 +563,11 @@ final class Bulk_Handler_Test extends TestCase {
 		);
 		Monkey\Functions\when( 'wp_get_post_parent_id' )->justReturn( 2 );
 		Monkey\Functions\when( 'is_post_type_hierarchical' )->justReturn( true );
-		$this->copy_permissions->allows( 'can_user_copy_post' )->andReturnTrue();
+		$this->copy_permissions->allows( 'check_copy' )->andReturnTrue();
 		Monkey\Functions\when( 'is_wp_error' )->justReturn( false );
 		Monkey\Functions\when( 'add_query_arg' )->returnArg( 2 );
 
-		$this->rewrite_copies->allows( 'is_copy' )->andReturn( false );
+		$this->copy_links->allows( 'is_rewrite_copy' )->andReturn( false );
 		$this->post_duplicator->allows( 'is_refusal' )->andReturn( false );
 
 		$this->post_duplicator
@@ -574,7 +575,7 @@ final class Bulk_Handler_Test extends TestCase {
 			->never();
 
 		$this->post_duplicator
-			->expects( 'create_duplicate_from_settings' )
+			->expects( 'create_copy' )
 			->once()
 			->with( $post )
 			->andReturn( 13 );
@@ -596,115 +597,154 @@ final class Bulk_Handler_Test extends TestCase {
 	}
 
 	/**
-	 * Tests that the bulk rewrite skips posts user cannot edit.
+	 * Tests what the bulk rewrite counts: a rewrite that starts, a rewrite that is refused as skipped,
+	 * and nothing for a rewrite copy that is not stored.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
+	 * @dataProvider provide_results_of_a_bulk_rewrite
+	 *
+	 * @param array<int, int|string> $results          The answer of create_rewrite_copy() for each ticked post, by the ID of the post:
+	 *                                                 the ID of the copy, or the code of an error.
+	 * @param string                 $expected_address The address that WordPress goes to afterwards.
+	 *
 	 * @return void
 	 */
-	public function test_rewrite_bulk_action_handler_skips_posts_user_cannot_edit() {
-		$redirect_to        = 'http://example.com/wp-admin/edit.php';
-		$post1              = Mockery::mock( WP_Post::class );
-		$post1->ID          = 1;
-		$post1->post_status = 'publish';
-		$post2              = Mockery::mock( WP_Post::class );
-		$post2->ID          = 2;
-		$post2->post_status = 'publish';
+	public function test_rewrite_bulk_action_handler_counts_the_results( array $results, $expected_address ) {
+		$this->stub_wordpress_for_a_bulk_rewrite();
 
-		Monkey\Functions\when( 'get_post' )->alias(
-			static function ( $post_id ) use ( $post1, $post2 ) {
-				return ( $post_id === 1 ) ? $post1 : $post2;
-			},
-		);
-
-		$this->rewrite_copies
-			->allows( 'can_be_rewritten' )
-			->with( $post1 )
-			->andReturn( true );
-
-		$this->rewrite_copies
-			->allows( 'can_be_rewritten' )
-			->with( $post2 )
-			->andReturn( true );
-
-		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
-			->once()
-			->withArgs(
-				static function ( $post ) use ( $post1 ) {
-					return $post === $post1;
-				},
-			)
-			->andReturn( false );
-
-		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
-			->once()
-			->withArgs(
-				static function ( $post ) use ( $post2 ) {
-					return $post === $post2;
-				},
-			)
-			->andReturn( false );
-
-		Monkey\Functions\expect( 'add_query_arg' )
+		$this->copy_links->allows( 'can_be_rewritten' )->andReturnTrue();
+		$this->post_duplicator
+			->expects( 'create_rewrite_copy' )
+			->times( \count( $results ) )
 			->andReturnUsing(
-				static function ( $key, $value, $url ) {
-					return $url . ( ( \strpos( $url, '?' ) === false ) ? '?' : '&' ) . $key . '=' . $value;
+				static function ( $post ) use ( $results ) {
+					$result = $results[ $post->ID ];
+
+					return \is_int( $result ) ? $result : new WP_Error( $result, 'The reason' );
+				},
+			);
+		$this->post_duplicator
+			->allows( 'is_refusal' )
+			->andReturnUsing(
+				static function ( $result ) {
+					return $result instanceof WP_Error && $result->get_error_code() === 'duplicate_post_cannot_edit';
 				},
 			);
 
-		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1, 2 ] );
+		Monkey\Functions\expect( 'wp_die' )->never();
 
-		$this->assertStringContainsString( 'bulk_rewriting=0', $result );
-		$this->assertStringContainsString( 'bulk_rewriting_skipped=2', $result );
+		$this->assertSame(
+			$expected_address,
+			$this->instance->bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_rewrite_republish', \array_keys( $results ) ),
+		);
 	}
 
 	/**
-	 * Tests that the bulk rewrite processes posts user can edit.
+	 * Provides the answers of create_rewrite_copy() for the ticked posts, with the address that WordPress goes to afterwards.
+	 *
+	 * @return array<string, array{0: array<int, int|string>, 1: string}>
+	 */
+	public static function provide_results_of_a_bulk_rewrite() {
+		return [
+			'two rewrites that start' => [
+				[
+					1 => 11,
+					2 => 12,
+				],
+				'edit.php?&bulk_rewriting=2',
+			],
+			'two rewrites that are refused' => [
+				[
+					1 => 'duplicate_post_cannot_edit',
+					2 => 'duplicate_post_cannot_edit',
+				],
+				'edit.php?&bulk_rewriting=0&bulk_rewriting_skipped=2',
+			],
+			'a rewrite copy that is not stored' => [
+				[ 1 => 'db_insert_error' ],
+				'edit.php?&bulk_rewriting=0',
+			],
+			'a refusal, an error and then a rewrite that starts' => [
+				[
+					1 => 'duplicate_post_cannot_edit',
+					2 => 'db_insert_error',
+					3 => 13,
+				],
+				'edit.php?&bulk_rewriting=1&bulk_rewriting_skipped=1',
+			],
+		];
+	}
+
+	/**
+	 * Tests that the bulk rewrite passes over a post that cannot be rewritten and a post that does not exist, without counting them,
+	 * and goes on with the post after them.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::bulk_action_handler
 	 * @covers \Yoast\WP\Duplicate_Post\Handlers\Bulk_Handler::handle_bulk_rewrite
 	 *
 	 * @return void
 	 */
-	public function test_rewrite_bulk_action_handler_processes_posts_user_can_edit() {
-		$redirect_to       = 'http://example.com/wp-admin/edit.php';
-		$post              = Mockery::mock( WP_Post::class );
-		$post->ID          = 1;
-		$post->post_status = 'publish';
+	public function test_rewrite_bulk_action_handler_passes_over_posts_that_cannot_be_rewritten() {
+		$this->stub_wordpress_for_a_bulk_rewrite();
 
-		$this->copy_permissions
-			->expects( 'can_user_copy_post' )
-			->once()
-			->with( $post )
-			->andReturn( true );
-
-		Monkey\Functions\expect( 'get_post' )
-			->with( 1 )
-			->andReturn( $post );
-
-		$this->rewrite_copies
+		$this->copy_links
 			->expects( 'can_be_rewritten' )
-			->with( $post )
-			->andReturn( true );
-
+			->twice()
+			->andReturnUsing(
+				static function ( $post ) {
+					return $post->ID === 2;
+				},
+			);
 		$this->post_duplicator
-			->expects( 'create_duplicate_for_rewrite_and_republish' )
-			->with( $post )
-			->andReturn( 2 );
+			->expects( 'create_rewrite_copy' )
+			->once()
+			->withArgs(
+				static function ( $post ) {
+					return $post->ID === 2;
+				},
+			)
+			->andReturn( 12 );
+		$this->post_duplicator
+			->expects( 'is_refusal' )
+			->once()
+			->with( 12 )
+			->andReturnFalse();
 
-		Monkey\Functions\expect( 'is_wp_error' )
-			->with( 2 )
-			->andReturn( false );
+		$this->assertSame(
+			'edit.php?&bulk_rewriting=1',
+			$this->instance->bulk_action_handler( 'edit.php?', 'duplicate_post_bulk_rewrite_republish', [ 1, 404, 2 ] ),
+		);
+	}
 
-		Monkey\Functions\expect( 'add_query_arg' )
-			->with( 'bulk_rewriting', 1, $redirect_to )
-			->andReturn( $redirect_to . '?bulk_rewriting=1' );
+	/**
+	 * Makes WordPress find every post apart from the one with the ID 404, recognize an error, and add a value to an address.
+	 *
+	 * @return void
+	 */
+	private function stub_wordpress_for_a_bulk_rewrite() {
+		Monkey\Functions\when( 'get_post' )->alias(
+			static function ( $post_id ) {
+				if ( $post_id === 404 ) {
+					return null;
+				}
 
-		$result = $this->instance->bulk_action_handler( $redirect_to, 'duplicate_post_bulk_rewrite_republish', [ 1 ] );
+				$post     = Mockery::mock( WP_Post::class );
+				$post->ID = $post_id;
 
-		$this->assertSame( $redirect_to . '?bulk_rewriting=1', $result );
+				return $post;
+			},
+		);
+		Monkey\Functions\when( 'is_wp_error' )->alias(
+			static function ( $value ) {
+				return $value instanceof WP_Error;
+			},
+		);
+		Monkey\Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url ) {
+				return $url . '&' . $key . '=' . $value;
+			},
+		);
 	}
 }

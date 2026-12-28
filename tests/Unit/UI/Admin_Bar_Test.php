@@ -8,8 +8,8 @@ use WP_Admin_Bar;
 use WP_Post;
 use WP_Query;
 use WP_Term;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
-use Yoast\WP\Duplicate_Post\Rewrite_Copies;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
@@ -29,11 +29,11 @@ final class Admin_Bar_Test extends TestCase {
 	protected $link_builder;
 
 	/**
-	 * The relationship between a post and its Rewrite & Republish copy.
+	 * The links between a post and its copies.
 	 *
-	 * @var Rewrite_Copies|Mockery\MockInterface
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $rewrite_copies;
+	protected $copy_links;
 
 	/**
 	 * The edit screen of a post.
@@ -73,14 +73,14 @@ final class Admin_Bar_Test extends TestCase {
 
 		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->link_builder   = Mockery::mock( Link_Builder::class );
-		$this->rewrite_copies = Mockery::mock( Rewrite_Copies::class );
-		$this->edit_screen    = Mockery::mock( Edit_Screen::class );
-		$this->asset_manager  = Mockery::mock( Asset_Manager::class );
+		$this->link_builder  = Mockery::mock( Link_Builder::class );
+		$this->copy_links    = Mockery::mock( Copy_Links::class );
+		$this->edit_screen   = Mockery::mock( Edit_Screen::class );
+		$this->asset_manager = Mockery::mock( Asset_Manager::class );
 
 		$this->instance = new Admin_Bar(
 			$this->link_builder,
-			$this->rewrite_copies,
+			$this->copy_links,
 			$this->edit_screen,
 			$this->asset_manager,
 			$this->plugin_options,
@@ -169,6 +169,10 @@ final class Admin_Bar_Test extends TestCase {
 			->allows( 'should_links_be_displayed' )
 			->with( $post )
 			->andReturn( $request['show_links'] );
+		$this->link_builder
+			->allows( 'should_copy_links_be_displayed' )
+			->with( $post )
+			->andReturn( ( $request['show_copy_links'] ?? $request['show_links'] ) );
 
 		return $post;
 	}
@@ -196,7 +200,7 @@ final class Admin_Bar_Test extends TestCase {
 			->with( 'duplicate_post_show_link', 'rewrite_republish' )
 			->andReturn( $rewrite_republish );
 
-		$this->rewrite_copies
+		$this->copy_links
 			->allows( 'can_be_rewritten' )
 			->with( $post )
 			->andReturn( $can_be_rewritten );
@@ -230,8 +234,8 @@ final class Admin_Bar_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf(
-			Rewrite_Copies::class,
-			$this->getPropertyValue( $this->instance, 'rewrite_copies' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 
 		$this->assertInstanceOf(
@@ -280,14 +284,15 @@ final class Admin_Bar_Test extends TestCase {
 	 * @param string                            $rewrite_republish The setting for the "Rewrite & Republish" link.
 	 * @param bool                              $can_be_rewritten  Whether the post can be rewritten.
 	 * @param array<int, array<string, string>> $expected_menus    The entries that the admin bar gets.
+	 * @param bool                              $show_copy_links   Whether the links that make a copy are displayed for the post.
 	 *
 	 * @return void
 	 */
-	public function test_admin_bar_render( $new_draft, $rewrite_republish, $can_be_rewritten, $expected_menus ) {
+	public function test_admin_bar_render( $new_draft, $rewrite_republish, $can_be_rewritten, $expected_menus, $show_copy_links = true ) {
 		Monkey\Functions\when( '\is_admin_bar_showing' )
 			->justReturn( true );
 
-		$post         = $this->stub_request();
+		$post         = $this->stub_request( [ 'show_copy_links' => $show_copy_links ] );
 		$wp_admin_bar = $this->stub_admin_bar( $post, $new_draft, $rewrite_republish, $can_be_rewritten );
 
 		$wp_admin_bar
@@ -312,6 +317,11 @@ final class Admin_Bar_Test extends TestCase {
 			'id'    => 'new-draft',
 			'title' => '<span class="ab-icon"></span><span class="ab-label">Copy to a new draft</span>',
 			'href'  => 'http://example.com/new-draft',
+		];
+		$rewrite_alone   = [
+			'id'    => 'rewrite-republish',
+			'title' => '<span class="ab-icon"></span><span class="ab-label">Rewrite & Republish</span>',
+			'href'  => 'http://example.com/rewrite',
 		];
 
 		return [
@@ -355,13 +365,21 @@ final class Admin_Bar_Test extends TestCase {
 				'new_draft'         => '0',
 				'rewrite_republish' => '1',
 				'can_be_rewritten'  => true,
-				'expected_menus'    => [
-					[
-						'id'    => 'rewrite-republish',
-						'title' => '<span class="ab-icon"></span><span class="ab-label">Rewrite & Republish</span>',
-						'href'  => 'http://example.com/rewrite',
-					],
-				],
+				'expected_menus'    => [ $rewrite_alone ],
+			],
+			'both links, for a post without the links that make a copy' => [
+				'new_draft'         => '1',
+				'rewrite_republish' => '1',
+				'can_be_rewritten'  => true,
+				'expected_menus'    => [ $rewrite_alone ],
+				'show_copy_links'   => false,
+			],
+			'only the new draft link, for a post without the links that make a copy' => [
+				'new_draft'         => '1',
+				'rewrite_republish' => '0',
+				'can_be_rewritten'  => true,
+				'expected_menus'    => [],
+				'show_copy_links'   => false,
 			],
 			'no link' => [
 				'new_draft'         => '0',

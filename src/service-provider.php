@@ -2,11 +2,16 @@
 
 namespace Yoast\WP\Duplicate_Post;
 
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Clone_Ability;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Get_Info_Ability;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
+use Yoast\WP\Duplicate_Post\Commands\Info_Command;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
@@ -16,6 +21,10 @@ use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Link_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
+use Yoast\WP\Duplicate_Post\Routes\Clone_Route;
+use Yoast\WP\Duplicate_Post\Routes\Info_Route;
+use Yoast\WP\Duplicate_Post\Tasks\Clone_Task;
+use Yoast\WP\Duplicate_Post\Tasks\Info_Task;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
@@ -57,32 +66,40 @@ class Service_Provider {
 		Plugin_Options::class           => [],
 		Permissions_Helper::class       => [ Plugin_Options::class ],
 		Post_Types::class               => [ Plugin_Options::class ],
-		Rewrite_Copies::class           => [],
-		Copy_Permissions::class         => [],
-		Post_Duplicator::class          => [ Plugin_Options::class ],
+		Copy_Links::class               => [],
+		Copy_Permissions::class         => [ Post_Types::class, Copy_Links::class ],
+		Post_Duplicator::class          => [ Plugin_Options::class, Copy_Permissions::class, Copy_Links::class ],
 		Revisions_Migrator::class       => [],
-		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
+		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [
 			User_Interface::class,
 			Handler::class,
 			Watchers::class,
 			Post_Republisher::class,
 			Revisions_Migrator::class,
+			Options_Page::class,
+			WPML_Translations::class,
+			Jetpack::class,
+			Plugin_Upgrade::class,
+			Welcome_Notice::class,
+			Legacy_Copy_Hooks::class,
+			Plugin_Links::class,
+			Copy_Permissions::class,
 		],
 
 		Edit_Screen::class              => [],
-		Link_Builder::class             => [ Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
+		Link_Builder::class             => [ Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Asset_Manager::class            => [],
 		Admin_Bar::class                => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Block_Editor::class             => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
@@ -90,20 +107,21 @@ class Service_Provider {
 		Bulk_Actions::class             => [ Post_Types::class, Copy_Permissions::class, Plugin_Options::class ],
 		Classic_Editor::class           => [
 			Link_Builder::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
 			Edit_Screen::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
 		Column::class                   => [
 			Post_Types::class,
-			Rewrite_Copies::class,
+			Copy_Links::class,
+			Link_Builder::class,
 			Asset_Manager::class,
 			Plugin_Options::class,
 		],
-		Metabox::class                  => [ Post_Types::class, Rewrite_Copies::class, Plugin_Options::class ],
-		Post_States::class              => [ Rewrite_Copies::class, Plugin_Options::class ],
-		Row_Actions::class              => [ Link_Builder::class, Rewrite_Copies::class, Plugin_Options::class ],
+		Metabox::class                  => [ Post_Types::class, Copy_Links::class, Link_Builder::class, Plugin_Options::class ],
+		Post_States::class              => [ Copy_Links::class, Link_Builder::class, Plugin_Options::class ],
+		Row_Actions::class              => [ Link_Builder::class, Copy_Links::class, Plugin_Options::class ],
 		User_Interface::class           => [
 			Asset_Manager::class,
 			Admin_Bar::class,
@@ -121,11 +139,11 @@ class Service_Provider {
 		Template_Tags::class            => [ Link_Builder::class ],
 		Welcome_Notice::class           => [],
 
-		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Rewrite_Copies::class, Copy_Permissions::class ],
-		Link_Handler::class             => [ Post_Duplicator::class, Rewrite_Copies::class, Copy_Permissions::class ],
-		Check_Changes_Handler::class    => [],
-		Save_Post_Handler::class        => [ Rewrite_Copies::class, Plugin_Options::class ],
-		Rest_API_Handler::class         => [ Rewrite_Copies::class ],
+		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
+		Link_Handler::class             => [ Post_Duplicator::class, Copy_Permissions::class ],
+		Check_Changes_Handler::class    => [ Copy_Links::class, Link_Builder::class ],
+		Save_Post_Handler::class        => [ Copy_Links::class, Plugin_Options::class ],
+		Rest_API_Handler::class         => [ Copy_Links::class ],
 		Handler::class                  => [
 			Bulk_Handler::class,
 			Link_Handler::class,
@@ -135,9 +153,9 @@ class Service_Provider {
 		],
 
 		Bulk_Actions_Watcher::class     => [],
-		Copied_Post_Watcher::class      => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Copied_Post_Watcher::class      => [ Copy_Links::class, Edit_Screen::class ],
 		Link_Actions_Watcher::class     => [ Edit_Screen::class ],
-		Original_Post_Watcher::class    => [ Rewrite_Copies::class, Edit_Screen::class ],
+		Original_Post_Watcher::class    => [ Copy_Links::class, Edit_Screen::class ],
 		Republished_Post_Watcher::class => [ Edit_Screen::class ],
 		Watchers::class                 => [
 			Copied_Post_Watcher::class,
@@ -149,7 +167,7 @@ class Service_Provider {
 
 		Options::class                  => [ Plugin_Options::class ],
 		Options_Inputs::class           => [],
-		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class ],
+		Options_Form_Generator::class   => [ Options_Inputs::class, Plugin_Options::class, Post_Types::class ],
 		Options_Page::class             => [
 			Options::class,
 			Options_Form_Generator::class,
@@ -161,6 +179,16 @@ class Service_Provider {
 		Jetpack::class                  => [],
 		Legacy_Copy_Hooks::class        => [ Plugin_Options::class ],
 		WPML_Translations::class        => [ Post_Duplicator::class ],
+
+		Info_Task::class                => [ Copy_Links::class ],
+		Clone_Task::class               => [ Post_Duplicator::class, Copy_Permissions::class ],
+		Info_Route::class               => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Route::class              => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Get_Info_Ability::class         => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Ability::class            => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Abilities_Integration::class    => [ Get_Info_Ability::class, Clone_Ability::class ],
+		Info_Command::class             => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Command::class            => [ Clone_Task::class, Plugin_Upgrade::class ],
 	];
 
 	/**

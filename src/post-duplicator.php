@@ -22,6 +22,59 @@ class Post_Duplicator {
 	private const REFUSED_ERROR_CODE = 'duplicate_post_refused';
 
 	/**
+	 * The code of the error that is returned when create_copy() is called with a status that it does not accept.
+	 *
+	 * @var string
+	 */
+	private const INVALID_STATUS_ERROR_CODE = 'duplicate_post_invalid_status';
+
+	/**
+	 * The names of the options of a copy that follows the settings of the plugin.
+	 *
+	 * @var array<string>
+	 */
+	private const COPY_OPTION_NAMES = [
+		'copy_title',
+		'copy_date',
+		'copy_status',
+		'copy_name',
+		'copy_excerpt',
+		'copy_content',
+		'copy_thumbnail',
+		'copy_template',
+		'copy_format',
+		'copy_author',
+		'copy_password',
+		'copy_menu_order',
+		'copy_meta',
+		'copy_taxonomies',
+		'copy_children',
+		'copy_attachments',
+		'copy_comments',
+		'title_prefix',
+		'title_suffix',
+		'increase_menu_order_by',
+		'meta_excludelist',
+		'taxonomies_excludelist',
+		'use_filters',
+	];
+
+	/**
+	 * The names of the meta fields that belong to one post and are never copied to another post.
+	 *
+	 * @var array<string>
+	 */
+	private const INTERNAL_META_NAMES = [
+		'_edit_lock',
+		'_edit_last',
+		'_dp_original',
+		'_dp_is_rewrite_republish_copy',
+		'_dp_has_rewrite_republish_copy',
+		'_dp_has_been_republished',
+		'_dp_creation_date_gmt',
+	];
+
+	/**
 	 * The options of the plugin.
 	 *
 	 * @var Plugin_Options
@@ -29,12 +82,30 @@ class Post_Duplicator {
 	private $plugin_options;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions
+	 */
+	private $copy_permissions;
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	private $copy_links;
+
+	/**
 	 * Initializes the class.
 	 *
-	 * @param Plugin_Options|null $plugin_options The options of the plugin.
+	 * @param Plugin_Options|null   $plugin_options   The options of the plugin.
+	 * @param Copy_Permissions|null $copy_permissions What the user may copy.
+	 * @param Copy_Links|null       $copy_links       The links between a post and its copies.
 	 */
-	public function __construct( ?Plugin_Options $plugin_options = null ) {
-		$this->plugin_options = ( $plugin_options ?? new Plugin_Options() );
+	public function __construct( ?Plugin_Options $plugin_options = null, ?Copy_Permissions $copy_permissions = null, ?Copy_Links $copy_links = null ) {
+		$this->plugin_options   = ( $plugin_options ?? new Plugin_Options() );
+		$this->copy_links       = ( $copy_links ?? new Copy_Links() );
+		$this->copy_permissions = ( $copy_permissions ?? new Copy_Permissions( new Post_Types( $this->plugin_options ), $this->copy_links ) );
 	}
 
 	/**
@@ -169,11 +240,45 @@ class Post_Duplicator {
 	/**
 	 * Wraps the function to create a copy for the Rewrite & Republish feature.
 	 *
+	 * It does not check whether the post can be rewritten: see create_rewrite_copy().
+	 *
 	 * @param WP_Post $post The original post object.
 	 *
 	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
 	 */
 	public function create_duplicate_for_rewrite_and_republish( WP_Post $post ) {
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Creates a copy of a post for the Rewrite & Republish feature.
+	 *
+	 * The copy is refused when Copy_Permissions::check_rewrite() refuses the post.
+	 * An earlier copy that was republished and stayed behind is deleted first.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
+	 */
+	public function create_rewrite_copy( WP_Post $post ) {
+		$is_allowed = $this->copy_permissions->check_rewrite( $post );
+		if ( \is_wp_error( $is_allowed ) ) {
+			return $is_allowed;
+		}
+
+		$this->copy_links->delete_republished_copy( $post );
+
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Stores the copy of a post for the Rewrite & Republish feature, and the marks that tie the two together.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
+	 */
+	private function store_rewrite_copy( WP_Post $post ) {
 		$options  = [
 			'copy_title'      => true,
 			'copy_date'       => true,
@@ -181,6 +286,7 @@ class Post_Duplicator {
 			'copy_content'    => true,
 			'copy_excerpt'    => true,
 			'copy_author'     => true,
+			'copy_password'   => true,
 			'copy_menu_order' => true,
 			'use_filters'     => false,
 		];
@@ -202,6 +308,170 @@ class Post_Duplicator {
 	}
 
 	/**
+	 * Creates a copy of a post with options for this one copy.
+	 *
+	 * An option that is not given has the value that the settings of the plugin give it.
+	 * The duplicate_post_copy_options filter can change every option afterwards.
+	 * The child posts are copied with the same options and the same status.
+	 * The featured image and the page template follow their own options when copy_meta is off,
+	 * and so does the post format when copy_taxonomies is off.
+	 * The author and the status of the copy follow the capabilities of the current user for the post type of the copy.
+	 * A copy that would be published or scheduled without the password of the original is a draft.
+	 * The attachments are copied only when the current user can upload files.
+	 * The copy is refused when Copy_Permissions::check_copy() refuses the post. Each child post is
+	 * checked on its own, and a child post that is refused is left out.
+	 *
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options Optional. The options of this copy, by name. An entry with
+	 *                                                                   a name that is not an option is ignored, and so is use_filters.
+	 * @param string                                            $status  Optional. An empty string to let the options decide the
+	 *                                                                   status of the copy, 'draft' to always get a draft.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the status is not accepted, or when the copy is refused or fails.
+	 */
+	public function create_copy( WP_Post $post, array $options = [], $status = '' ) {
+		if ( $status !== '' && $status !== 'draft' ) {
+			return new WP_Error(
+				self::INVALID_STATUS_ERROR_CODE,
+				\__( 'A copy can only be requested with the status "draft" or without a status.', 'duplicate-post' ),
+			);
+		}
+
+		$options = \array_intersect_key( $options, \array_flip( self::COPY_OPTION_NAMES ) );
+		unset( $options['use_filters'] );
+
+		return $this->copy_with_checks( $post, $status, '', $options );
+	}
+
+	/**
+	 * Creates a copy of a post that Copy_Permissions::check_copy() allows, and then a copy of each of its child posts in the same way.
+	 *
+	 * @param WP_Post                                           $post           The original post object.
+	 * @param string                                            $status         The intended destination status.
+	 * @param int|string                                        $parent_id      The ID of the copy of the parent, when the post is copied as a child post.
+	 * @param array<string, bool|int|string|array<int, string>> $caller_options The options that the caller gives for this copy.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
+	 */
+	private function copy_with_checks( WP_Post $post, $status, $parent_id, array $caller_options ) {
+		$is_allowed = $this->copy_permissions->check_copy( $post );
+		if ( $is_allowed !== true ) {
+			return $is_allowed;
+		}
+
+		/** This action is documented in src/post-duplicator.php */
+		\do_action( 'duplicate_post_pre_copy', $post, $status, $parent_id );
+
+		/** This filter is documented in src/post-duplicator.php */
+		if ( ! \apply_filters( 'duplicate_post_allow', true, $post, $status, $parent_id ) ) {
+			return new WP_Error(
+				self::REFUSED_ERROR_CODE,
+				\__( 'You aren\'t allowed to duplicate this post', 'duplicate-post' ),
+			);
+		}
+
+		$options = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
+		if ( ! \current_user_can( 'upload_files' ) ) {
+			$options['copy_attachments'] = false;
+		}
+
+		$new_post_id = $this->store_copy( $post, $status, $parent_id, $options );
+
+		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {
+			if ( $options['copy_children'] ) {
+				foreach ( $this->get_child_posts( $post ) as $child ) {
+					$this->copy_with_checks( $child, $status, $new_post_id, $caller_options );
+				}
+			}
+
+			$this->finish_copy( $new_post_id, $post, $status );
+		}
+
+		/** This action is documented in src/post-duplicator.php */
+		\do_action( 'duplicate_post_post_copy', $new_post_id, $post, $status, $parent_id );
+
+		return $new_post_id;
+	}
+
+	/**
+	 * Stores the copy of one post with the parts that the options ask for, without its child posts.
+	 *
+	 * @param WP_Post                                           $post      The original post object.
+	 * @param string                                            $status    The intended destination status.
+	 * @param int|string                                        $parent_id The ID of the copy of the parent, when the post is copied as a child post.
+	 * @param array<string, bool|int|string|array<int, string>> $options   The options of the copy.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
+	 */
+	private function store_copy( WP_Post $post, $status, $parent_id, array $options ) {
+		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id, $options );
+		$new_post = $this->limit_new_post_to_post_type_capabilities( $new_post, $post, $status, $options );
+		$new_post = $this->keep_copy_without_password_unpublished( $new_post, $post );
+
+		/** This filter is documented in src/post-duplicator.php */
+		$new_post    = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
+		$new_post_id = \wp_insert_post( \wp_slash( $new_post ), true );
+
+		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {
+			$this->copy_custom_fields( $new_post_id, $post, $options );
+			$this->copy_attachments_comments_and_taxonomies( $new_post_id, $post, $options );
+		}
+
+		return $new_post_id;
+	}
+
+	/**
+	 * Gives a new post the author and the status that the current user may give to a post of its post type.
+	 *
+	 * A status that publishes the post or makes it private becomes 'pending' when the current user cannot publish posts of that type.
+	 * A post type that is not registered has the capabilities for posts.
+	 *
+	 * @param array<string, int|string>                         $new_post The values for the new post.
+	 * @param WP_Post                                           $post     The original post object.
+	 * @param string                                            $status   The intended destination status.
+	 * @param array<string, bool|int|string|array<int, string>> $options  The options of the copy.
+	 *
+	 * @return array<string, int|string> The values for the new post.
+	 */
+	private function limit_new_post_to_post_type_capabilities( array $new_post, WP_Post $post, $status, array $options ) {
+		$post_type_object = \get_post_type_object( $post->post_type );
+		$publish          = ( $post_type_object !== null ) ? $post_type_object->cap->publish_posts : 'publish_posts';
+		$edit_others      = ( $post_type_object !== null ) ? $post_type_object->cap->edit_others_posts : 'edit_others_posts';
+
+		$new_post['post_author'] = \wp_get_current_user()->ID;
+		if ( $options['copy_author'] && \current_user_can( $edit_others ) ) {
+			$new_post['post_author'] = $post->post_author;
+		}
+
+		if ( $post->post_type !== 'attachment' && $options['copy_status'] ) {
+			$new_post['post_status'] = ( empty( $status ) ) ? $post->post_status : $status;
+			if ( \in_array( $new_post['post_status'], [ 'publish', 'future', 'private' ], true ) && ! \current_user_can( $publish ) ) {
+				$new_post['post_status'] = 'pending';
+			}
+		}
+
+		return $new_post;
+	}
+
+	/**
+	 * Makes a new post a draft when it would be published or scheduled without the password of the original.
+	 *
+	 * @param array<string, int|string> $new_post The values for the new post.
+	 * @param WP_Post                   $post     The original post object.
+	 *
+	 * @return array<string, int|string> The values for the new post.
+	 */
+	private function keep_copy_without_password_unpublished( array $new_post, WP_Post $post ) {
+		if ( $post->post_password !== '' && $new_post['post_password'] === ''
+			&& \in_array( $new_post['post_status'], [ 'publish', 'future' ], true )
+		) {
+			$new_post['post_status'] = 'draft';
+		}
+
+		return $new_post;
+	}
+
+	/**
 	 * Creates a copy of a post, accordingly to the settings of the plugin.
 	 *
 	 * The duplicate_post_copy_options filter can change which parts of the post are copied.
@@ -214,6 +484,20 @@ class Post_Duplicator {
 	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
 	 */
 	public function create_duplicate_from_settings( $post, $status = '', $parent_id = '' ) {
+		return $this->copy_from_settings( $post, $status, $parent_id, [] );
+	}
+
+	/**
+	 * Creates a copy of a post, accordingly to the settings of the plugin and to the options of the caller.
+	 *
+	 * @param WP_Post                                           $post           The original post object.
+	 * @param string                                            $status         The intended destination status.
+	 * @param int|string                                        $parent_id      The parent post ID if this is called recursively.
+	 * @param array<string, bool|int|string|array<int, string>> $caller_options The options that the caller gives for this copy.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
+	 */
+	private function copy_from_settings( $post, $status, $parent_id, array $caller_options ) {
 		/**
 		 * Fires before duplicating a post.
 		 *
@@ -249,7 +533,7 @@ class Post_Duplicator {
 			);
 		}
 
-		$options  = $this->get_copy_options( $post, $status, $parent_id );
+		$options  = $this->merge_copy_options( $post, $status, $parent_id, $caller_options );
 		$new_post = $this->get_new_post_from_settings( $post, $status, $parent_id, $options );
 
 		/**
@@ -264,31 +548,8 @@ class Post_Duplicator {
 		$new_post_id = \wp_insert_post( \wp_slash( $new_post ), true );
 
 		if ( $new_post_id !== 0 && ! \is_wp_error( $new_post_id ) ) {
-			$this->copy_parts( $new_post_id, $post, $status, $options );
-
-			// If you have written a plugin which uses non-WP database tables to save
-			// information about a post you can hook this action to dupe that data.
-
-			/**
-			 * Fires after a post has been duplicated, when the parts that the options ask for are copied.
-			 *
-			 * @param int     $new_post_id The ID of the new post.
-			 * @param WP_Post $post        The original post object.
-			 * @param string  $status      The status of the new post.
-			 * @param string  $post_type   The post type of the duplicated post.
-			 */
-			\do_action( 'duplicate_post_after_duplicated', $new_post_id, $post, $status, $post->post_type );
-
-			// Deprecated hooks for backward compatibility.
-			if ( $post->post_type === 'page' || \is_post_type_hierarchical( $post->post_type ) ) {
-				\do_action_deprecated( 'dp_duplicate_page', [ $new_post_id, $post, $status ], 'Yoast Duplicate Post 4.6', 'duplicate_post_after_duplicated' );
-			}
-			else {
-				\do_action_deprecated( 'dp_duplicate_post', [ $new_post_id, $post, $status ], 'Yoast Duplicate Post 4.6', 'duplicate_post_after_duplicated' );
-			}
-
-			\delete_post_meta( $new_post_id, '_dp_original' );
-			\add_post_meta( $new_post_id, '_dp_original', $post->ID );
+			$this->copy_parts( $new_post_id, $post, $status, $options, $caller_options );
+			$this->finish_copy( $new_post_id, $post, $status );
 		}
 
 		/**
@@ -305,14 +566,50 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Tells whether a result of create_duplicate_from_settings() says that the copy was refused.
+	 * Tells other code that a post has been copied, and stores on the copy which post it was made from.
+	 *
+	 * @param int     $new_post_id The ID of the copy.
+	 * @param WP_Post $post        The original post object.
+	 * @param string  $status      The intended destination status.
+	 *
+	 * @return void
+	 */
+	private function finish_copy( $new_post_id, $post, $status ) {
+		// If you have written a plugin which uses non-WP database tables to save
+		// information about a post you can hook this action to dupe that data.
+
+		/**
+		 * Fires after a post has been duplicated, when the parts that the options ask for are copied.
+		 *
+		 * @param int     $new_post_id The ID of the new post.
+		 * @param WP_Post $post        The original post object.
+		 * @param string  $status      The status of the new post.
+		 * @param string  $post_type   The post type of the duplicated post.
+		 */
+		\do_action( 'duplicate_post_after_duplicated', $new_post_id, $post, $status, $post->post_type );
+
+		// Deprecated hooks for backward compatibility.
+		if ( $post->post_type === 'page' || \is_post_type_hierarchical( $post->post_type ) ) {
+			\do_action_deprecated( 'dp_duplicate_page', [ $new_post_id, $post, $status ], 'Yoast Duplicate Post 4.6', 'duplicate_post_after_duplicated' );
+		}
+		else {
+			\do_action_deprecated( 'dp_duplicate_post', [ $new_post_id, $post, $status ], 'Yoast Duplicate Post 4.6', 'duplicate_post_after_duplicated' );
+		}
+
+		\delete_post_meta( $new_post_id, '_dp_original' );
+		\add_post_meta( $new_post_id, '_dp_original', $post->ID );
+	}
+
+	/**
+	 * Tells whether a result of create_copy(), create_rewrite_copy() or create_duplicate_from_settings() says that the copy was refused.
 	 *
 	 * @param int|WP_Error $result The result to check.
 	 *
 	 * @return bool Whether the copy was refused.
 	 */
 	public function is_refusal( $result ) {
-		return $result instanceof WP_Error && $result->get_error_code() === self::REFUSED_ERROR_CODE;
+		return $result instanceof WP_Error
+			&& \in_array( $result->get_error_code(), \array_merge( [ self::REFUSED_ERROR_CODE ], Copy_Permissions::ERROR_CODES ), true );
 	}
 
 	/**
@@ -325,7 +622,21 @@ class Post_Duplicator {
 	 * @return array<string, bool|int|string|array<int, string>> The options.
 	 */
 	public function get_copy_options( $post, $status = '', $parent_id = '' ) {
-		$options = $this->get_options_from_settings();
+		return $this->merge_copy_options( $post, $status, $parent_id, [] );
+	}
+
+	/**
+	 * Returns the options of a copy: the settings of the plugin, then the options of the caller, then the answer of the filter.
+	 *
+	 * @param WP_Post                                           $post           The original post object.
+	 * @param string                                            $status         The intended destination status.
+	 * @param int|string                                        $parent_id      The parent post ID if the copy is the child of another copy.
+	 * @param array<string, bool|int|string|array<int, string>> $caller_options The options that the caller gives for this copy.
+	 *
+	 * @return array<string, bool|int|string|array<int, string>> The options.
+	 */
+	private function merge_copy_options( $post, $status, $parent_id, array $caller_options ) {
+		$options = \array_merge( $this->get_options_from_settings(), $caller_options );
 
 		/**
 		 * Filters the options of a copy that follows the settings of the plugin.
@@ -335,7 +646,7 @@ class Post_Duplicator {
 		 *
 		 * @since 4.8
 		 *
-		 * @param array<string, bool|int|string|array<int, string>> $options   The options, as the settings of the plugin give them.
+		 * @param array<string, bool|int|string|array<int, string>> $options   The options, as the settings of the plugin and the caller give them.
 		 * @param WP_Post                                           $post      The original post object.
 		 * @param string                                            $status    The intended destination status.
 		 * @param int|string                                        $parent_id The parent post ID if the copy is the child of another copy.
@@ -353,22 +664,52 @@ class Post_Duplicator {
 	/**
 	 * Copies the parts of a post that the options ask for to its copy.
 	 *
+	 * @param int                                               $new_id         The new post ID.
+	 * @param WP_Post                                           $post           The original post object.
+	 * @param string                                            $status         The intended destination status.
+	 * @param array<string, bool|int|string|array<int, string>> $options        The options of the copy.
+	 * @param array<string, bool|int|string|array<int, string>> $caller_options The options that the caller gives for this copy.
+	 *
+	 * @return void
+	 */
+	private function copy_parts( $new_id, $post, $status, $options, array $caller_options ) {
+		$this->copy_custom_fields( $new_id, $post, $options );
+
+		if ( $options['copy_children'] ) {
+			$this->copy_children( $new_id, $post, $status, $caller_options );
+		}
+
+		$this->copy_attachments_comments_and_taxonomies( $new_id, $post, $options );
+	}
+
+	/**
+	 * Copies the custom fields that the options ask for to the copy of a post.
+	 *
 	 * @param int                                               $new_id  The new post ID.
 	 * @param WP_Post                                           $post    The original post object.
-	 * @param string                                            $status  The intended destination status.
 	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
 	 *
 	 * @return void
 	 */
-	private function copy_parts( $new_id, $post, $status, $options ) {
+	private function copy_custom_fields( $new_id, $post, $options ) {
 		if ( $options['copy_meta'] ) {
 			$this->copy_post_meta_info_from_settings( $new_id, $post, $options );
 		}
-
-		if ( $options['copy_children'] ) {
-			$this->copy_post_children( $new_id, $post, $status );
+		elseif ( $options['copy_thumbnail'] || $options['copy_template'] ) {
+			$this->copy_meta_from_settings( $new_id, $post, $options, [ '_thumbnail_id', '_wp_page_template' ] );
 		}
+	}
 
+	/**
+	 * Copies the attachments, the comments and the taxonomies that the options ask for to the copy of a post.
+	 *
+	 * @param int                                               $new_id  The new post ID.
+	 * @param WP_Post                                           $post    The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options The options of the copy.
+	 *
+	 * @return void
+	 */
+	private function copy_attachments_comments_and_taxonomies( $new_id, $post, $options ) {
 		if ( $options['copy_attachments'] ) {
 			$this->copy_post_attachments( $new_id, $post, $options );
 		}
@@ -379,6 +720,9 @@ class Post_Duplicator {
 
 		if ( $options['copy_taxonomies'] ) {
 			$this->copy_post_taxonomies( $new_id, $post, $options );
+		}
+		elseif ( $options['copy_format'] ) {
+			$this->copy_terms( $new_id, $post, \array_intersect( $this->get_taxonomies_of_post_type( $post ), [ 'post_format' ] ), $options );
 		}
 	}
 
@@ -477,7 +821,7 @@ class Post_Duplicator {
 		if ( ! \is_array( $meta_excludelist ) ) {
 			$meta_excludelist = [];
 		}
-		$meta_excludelist = \array_merge( $meta_excludelist, Utils::get_default_filtered_meta_names() );
+		$meta_excludelist = \array_merge( $meta_excludelist, self::INTERNAL_META_NAMES );
 		if ( ! $options['copy_template'] ) {
 			$meta_excludelist[] = '_wp_page_template';
 		}
@@ -500,11 +844,29 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_meta_info_from_settings( $new_id, $post, $options ) {
+		$this->copy_meta_from_settings( $new_id, $post, $options, null );
+	}
+
+	/**
+	 * Copies the meta information of a post to another post, for a copy that follows the settings of the plugin.
+	 *
+	 * @param int                                               $new_id     The new post ID.
+	 * @param WP_Post                                           $post       The original post object.
+	 * @param array<string, bool|int|string|array<int, string>> $options    The options of the copy.
+	 * @param array<int, string>|null                           $only_names The only names that are copied, out of the names
+	 *                                                                      that the excludelist and the filters leave. Null for all of them.
+	 *
+	 * @return void
+	 */
+	private function copy_meta_from_settings( $new_id, $post, $options, $only_names ) {
 		$post_meta_keys = \get_post_custom_keys( $post->ID );
 		if ( empty( $post_meta_keys ) ) {
 			return;
 		}
-		$meta_excludelist   = $options['meta_excludelist'];
+		$meta_excludelist = $options['meta_excludelist'];
+		if ( ! \is_array( $meta_excludelist ) ) {
+			$meta_excludelist = [];
+		}
 		$meta_excludelist[] = '_edit_lock'; // Edit lock.
 		$meta_excludelist[] = '_edit_last'; // Edit lock.
 		$meta_excludelist[] = '_dp_is_rewrite_republish_copy';
@@ -517,6 +879,9 @@ class Post_Duplicator {
 		}
 
 		$meta_keys = $this->get_meta_keys_to_copy( $post_meta_keys, $meta_excludelist, true, '#^(%s)$#' );
+		if ( $only_names !== null ) {
+			$meta_keys = \array_intersect( $meta_keys, $only_names );
+		}
 
 		$this->copy_meta_values( $new_id, $post, $meta_keys, false );
 	}
@@ -603,7 +968,33 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_children( $new_id, $post, $status = '' ) {
-		// Get children.
+		$this->copy_children( $new_id, $post, $status, [] );
+	}
+
+	/**
+	 * Copies child posts with the options of the caller. A child whose copy is refused is left out.
+	 *
+	 * @param int                                               $new_id         The new post ID.
+	 * @param WP_Post                                           $post           The original post object.
+	 * @param string                                            $status         The destination status.
+	 * @param array<string, bool|int|string|array<int, string>> $caller_options The options that the caller gives for the copy.
+	 *
+	 * @return void
+	 */
+	private function copy_children( $new_id, $post, $status, array $caller_options ) {
+		foreach ( $this->get_child_posts( $post ) as $child ) {
+			$this->copy_from_settings( $child, $status, $new_id, $caller_options );
+		}
+	}
+
+	/**
+	 * Returns the child posts of a post, without its attachments.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return array<int, WP_Post> The child posts.
+	 */
+	private function get_child_posts( $post ) {
 		$children = \get_posts(
 			[
 				'post_type'   => 'any',
@@ -613,12 +1004,12 @@ class Post_Duplicator {
 			],
 		);
 
-		foreach ( $children as $child ) {
-			if ( $child->post_type === 'attachment' ) {
-				continue;
-			}
-			$this->create_duplicate_from_settings( $child, $status, $new_id );
-		}
+		return \array_filter(
+			$children,
+			static function ( $child ) {
+				return $child->post_type !== 'attachment';
+			},
+		);
 	}
 
 	/**
@@ -667,7 +1058,7 @@ class Post_Duplicator {
 			$new_comment_id = \wp_insert_comment( $commentdata );
 			$commentmeta    = \get_comment_meta( $new_comment_id );
 			foreach ( $commentmeta as $meta_key => $meta_value ) {
-				\add_comment_meta( $new_comment_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
+				\add_comment_meta( $new_comment_id, $meta_key, $this->slash_strings( $meta_value ) );
 			}
 			$old_id_to_new[ $comment->comment_ID ] = $new_comment_id;
 		}
@@ -1008,9 +1399,27 @@ class Post_Duplicator {
 
 			foreach ( $meta_values as $meta_value ) {
 				$meta_value = \maybe_unserialize( $meta_value );
-				\add_post_meta( $new_id, $meta_key, Utils::recursively_slash_strings( $meta_value ) );
+				\add_post_meta( $new_id, $meta_key, $this->slash_strings( $meta_value ) );
 			}
 		}
+	}
+
+	/**
+	 * Adds slashes to the strings in a value, also to the strings in a nested array or object.
+	 *
+	 * WordPress removes slashes from a meta value before it stores the value.
+	 *
+	 * @param array<string|int, string|int|float|bool|object|array<string|int>|null>|object|string|int|float|bool|null $value The value.
+	 *
+	 * @return array<string|int, string|int|float|bool|object|array<string|int>|null>|object|string|int|float|bool|null The value with slashes in its strings.
+	 */
+	private function slash_strings( $value ) {
+		return \map_deep(
+			$value,
+			static function ( $item ) {
+				return \is_string( $item ) ? \addslashes( $item ) : $item;
+			},
+		);
 	}
 
 	/* ********************* DEPRECATED METHODS ********************* */

@@ -3,7 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Handlers;
 
 use WP_Post;
-use Yoast\WP\Duplicate_Post\Utils;
+use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\UI\Link_Builder;
 
 /**
  * Duplicate Post handler class for changes overview.
@@ -15,6 +16,20 @@ use Yoast\WP\Duplicate_Post\Utils;
  * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Check_Changes_Handler {
+
+	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	private $copy_links;
+
+	/**
+	 * Builds the links of the plugin.
+	 *
+	 * @var Link_Builder
+	 */
+	private $link_builder;
 
 	/**
 	 * Holds the current post object.
@@ -29,6 +44,17 @@ class Check_Changes_Handler {
 	 * @var WP_Post
 	 */
 	private $original;
+
+	/**
+	 * Initializes the class.
+	 *
+	 * @param Copy_Links   $copy_links   The links between a post and its copies.
+	 * @param Link_Builder $link_builder Builds the links of the plugin.
+	 */
+	public function __construct( Copy_Links $copy_links, Link_Builder $link_builder ) {
+		$this->copy_links   = $copy_links;
+		$this->link_builder = $link_builder;
+	}
 
 	/**
 	 * Adds hooks to integrate with WordPress.
@@ -74,7 +100,7 @@ class Check_Changes_Handler {
 			return;
 		}
 
-		$this->original = Utils::get_original( $this->post );
+		$this->original = $this->copy_links->get_original( $this->post );
 
 		if ( ! $this->original ) {
 			\wp_die(
@@ -101,7 +127,7 @@ class Check_Changes_Handler {
 				\printf(
 					/* translators: %s: original item link (to view or edit) or title. */
 					\esc_html__( 'Compare changes of duplicated post with the original (&#8220;%s&#8221;)', 'duplicate-post' ),
-					Utils::get_edit_or_view_link( $this->original ), // phpcs:ignore WordPress.Security.EscapeOutput
+					$this->link_builder->get_edit_or_view_link( $this->original ), // phpcs:ignore WordPress.Security.EscapeOutput
 				);
 			?>
 				</h1>

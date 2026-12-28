@@ -19,7 +19,6 @@ final class Front_End_Test extends Start_Up_TestCase {
 	 */
 	protected function get_expected_attached_functions() {
 		return [
-			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10, 'duplicate_post_plugin_actions' ],
 			[ 'plugins_loaded', 10, '__duplicate_post_main' ],
 		];
 	}
@@ -31,6 +30,7 @@ final class Front_End_Test extends Start_Up_TestCase {
 	 */
 	protected function get_expected_hooks_with_other_code() {
 		return [
+			[ 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],
@@ -52,19 +52,28 @@ final class Front_End_Test extends Start_Up_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'map_meta_cap', 10 ],
 			[ 'page_row_actions', 10 ],
 			[ 'post_row_actions', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
 			[ 'post_submitbox_start', 10 ],
 			[ 'post_updated_messages', 10 ],
+			[ 'pre_post_update', 10 ],
+			[ 'redirect_post_location', \PHP_INT_MAX ],
 			[ 'removable_query_args', 10 ],
-			[ 'rest_after_insert_page', 10 ],
-			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
+			[ 'rest_pre_insert_page', 10 ],
+			[ 'rest_pre_insert_post', 10 ],
+			[ 'rest_request_after_callbacks', 10 ],
+			[ 'shutdown', 0 ],
+			[ 'wp_abilities_api_categories_init', 10 ],
+			[ 'wp_abilities_api_init', 10 ],
+			[ 'wp_after_execute_ability', 10 ],
+			[ 'wp_after_insert_post', \PHP_INT_MAX ],
 			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
 			[ 'wp_before_admin_bar_render', 10 ],
+			[ 'wp_before_execute_ability', 10 ],
 			[ 'wp_enqueue_scripts', 10 ],
-			[ 'wp_insert_post', \PHP_INT_MAX ],
 			[ 'wp_insert_post_data', 1 ],
 			[ 'wpseo_link_suggestions_indexables', 10 ],
 		];

@@ -29,7 +29,6 @@
 			<file>./admin-functions.php</file>
 			<file>./common-functions.php</file>
 			<file>./duplicate-post.php</file>
-			<file>./options.php</file>
 			<directory>./compat</directory>
 			<directory>./src</directory>
 		</whitelist>

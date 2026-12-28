@@ -98,6 +98,25 @@ abstract class Separate_Request_TestCase extends TestCase {
 	}
 
 	/**
+	 * The way in which the tests of the class make a copy: "the documented function", "the bulk action" or "the REST route".
+	 *
+	 * @return string
+	 */
+	protected function get_way_to_copy() {
+		return 'the documented function';
+	}
+
+	/**
+	 * The way to copy whose results the tests of the class expect, where the ways differ:
+	 * a copy through the REST route follows the same rules as a copy by the bulk action.
+	 *
+	 * @return string "the documented function" or "the bulk action".
+	 */
+	protected function get_way_with_the_same_results() {
+		return ( $this->get_way_to_copy() === 'the REST route' ) ? 'the bulk action' : $this->get_way_to_copy();
+	}
+
+	/**
 	 * Stores the state of the site before PHPUnit starts the process of the test, and puts the site back afterwards.
 	 *
 	 * PHPUnit calls this method in the main process, and again inside the process of the test.

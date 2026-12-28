@@ -10,6 +10,16 @@ namespace Yoast\WP\Duplicate_Post\UI;
 class Plugin_Links {
 
 	/**
+	 * Adds hooks to integrate with WordPress.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		\add_filter( 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), [ $this, 'add_settings_link' ] );
+		\add_filter( 'plugin_row_meta', [ $this, 'add_documentation_link' ], 10, 2 );
+	}
+
+	/**
 	 * Adds the 'Settings' link to the action links of the plugin.
 	 *
 	 * @param array<string, string> $actions An array of plugin action links.

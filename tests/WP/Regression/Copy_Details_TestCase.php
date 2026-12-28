@@ -4,27 +4,27 @@ namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
 use WP_Error;
 use WP_Post;
-use WPDieException;
 
 /**
  * Describes details of a copy that do not follow from one setting alone.
  *
- * Every case is one wp-admin request to a site that was prepared earlier: the settings,
- * the rights of the roles and the role of the user.
+ * Every case is one request to a site that was prepared earlier: the settings, the rights
+ * of the roles and the role of the user.
  *
- * @runTestsInSeparateProcesses
- * @preserveGlobalState disabled
+ * The classes `Copy_Details_Function_Test`, `Copy_Details_Bulk_Test` and `Copy_Details_Route_Test` run these tests:
+ * the first with the copies made by the documented function, the second with the copies made by the bulk action "Clone",
+ * both on a wp-admin page, and the third with the copies made by a request to the REST route of the plugin.
  *
  * @coversNothing
  */
-final class Copy_Details_Test extends Separate_Request_TestCase {
+abstract class Copy_Details_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * What the plugin told or asked other code during the copy: the name of each hook and what it passed along.
 	 *
 	 * @var array<int, array<int, mixed>>
 	 */
-	private $announced = [];
+	protected $announced = [];
 
 	/**
 	 * The files that WordPress finds when it downloads an attachment, by the address of the attachment.
@@ -58,31 +58,6 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	 */
 	protected function get_stored_settings() {
 		return ( $this->getProvidedData()[0]['settings'] ?? [] );
-	}
-
-	/**
-	 * Tests that the custom fields that belong to one post only are never copied.
-	 *
-	 * @return void
-	 */
-	public function test_fields_that_belong_to_one_post_are_left_out() {
-		$original = self::factory()->post->create_and_get( [ 'post_status' => 'draft' ] );
-		\update_post_meta( $original->ID, '_edit_lock', '1700000000:1' );
-		\update_post_meta( $original->ID, '_edit_last', '1' );
-		\update_post_meta( $original->ID, '_dp_is_rewrite_republish_copy', '1' );
-		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', '999' );
-		\update_post_meta( $original->ID, '_dp_original', '998' );
-		\update_post_meta( $original->ID, '_other_plugin_field', 'kept' );
-
-		$copy = $this->copy( $original );
-
-		$this->assertSame(
-			[
-				'_dp_original'        => [ (string) $original->ID ],
-				'_other_plugin_field' => [ 'kept' ],
-			],
-			$this->get_fields( $copy->ID ),
-		);
 	}
 
 	/**
@@ -173,49 +148,84 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that a logged-in user gets no copy of a post that the user may not edit.
+	 * Tests which author and which status a copy gets when the rights for posts or for pages are not the rights of its post type.
 	 *
-	 * @dataProvider provide_users_who_may_not_edit_the_post
+	 * The bulk action asks for the rights of the post type of the copy. The documented function asks
+	 * for the rights for pages when the post type can have child posts, and for the rights for posts otherwise.
 	 *
-	 * @param array<string, mixed> $request   The request: who makes it and what is stored.
-	 * @param string               $post_type The post type of the published post. Someone else wrote it.
+	 * @dataProvider provide_post_types_with_other_rights
+	 *
+	 * @param array<string, mixed>                 $request  The request: who makes it and what is stored.
+	 * @param array<string, string>                $original The post type and the status of the post that is copied. Someone else wrote it.
+	 * @param array<string, array<string, string>> $expected The author and the status of the copy, by the way in which the copy is made.
 	 *
 	 * @return void
 	 */
-	public function test_post_that_the_user_may_not_edit_is_not_copied( array $request, $post_type ) {
-		$original = self::factory()->post->create_and_get(
+	public function test_author_and_status_follow_the_rights_of_the_post_type( array $request, array $original, array $expected ) {
+		$this->register_post_types_with_other_rights();
+
+		$post = self::factory()->post->create_and_get(
+			( $original + [ 'post_author' => self::factory()->user->create( [ 'role' => 'editor' ] ) ] ),
+		);
+		$this->assertSame( $original['post_status'], $post->post_status );
+		$this->assertTrue( \current_user_can( 'edit_post', $post->ID ) );
+
+		$copy = $this->copy( $post );
+
+		$this->assertSame(
+			$expected[ $this->get_way_with_the_same_results() ],
 			[
-				'post_type'   => $post_type,
-				'post_status' => 'publish',
-				'post_author' => self::factory()->user->create( [ 'role' => 'editor' ] ),
+				'author' => ( $copy->post_author === $post->post_author ) ? 'of the original' : 'the user who copies',
+				'status' => $copy->post_status,
 			],
 		);
-
-		$this->assertFalse( \current_user_can( 'edit_post', $original->ID ) );
-
-		$posts_before = $this->count_all_posts();
-
-		$refusal = '';
-		try {
-			$this->copy_post( $original );
-		} catch ( WPDieException $exception ) {
-			$refusal = $exception->getMessage();
-		}
-
-		$this->assertSame( 'You aren&#039;t allowed to duplicate this post', $refusal );
-		$this->assertSame( $posts_before, $this->count_all_posts() );
 	}
 
 	/**
-	 * Provides users who may copy, and a post type of which they may not edit the posts of others.
+	 * Provides users whose rights for a post type differ from their rights for posts or pages, with "Author" and "Status" ticked.
 	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, string>, 2: array<string, array<string, string>>}>
 	 */
-	public static function provide_users_who_may_not_edit_the_post() {
+	public static function provide_post_types_with_other_rights() {
+		$settings = [
+			'duplicate_post_copyauthor'    => '1',
+			'duplicate_post_copystatus'    => '1',
+			'duplicate_post_types_enabled' => [ 'post', 'page', 'dp_book', 'dp_chapter' ],
+		];
+
 		return [
-			'a user who may edit posts of others but not pages, a page' => [
+			'a post type with rights of its own, a user who may publish posts but not posts of that type' => [
 				[
 					'role of the user' => 'author',
+					'settings'         => $settings,
+					'rights'           => [
+						'author' => [
+							'copy_posts'              => true,
+							'edit_dp_books'           => true,
+							'edit_others_dp_books'    => true,
+							'edit_published_dp_books' => true,
+						],
+					],
+				],
+				[
+					'post_type'   => 'dp_book',
+					'post_status' => 'publish',
+				],
+				[
+					'the documented function' => [
+						'author' => 'the user who copies',
+						'status' => 'publish',
+					],
+					'the bulk action'         => [
+						'author' => 'of the original',
+						'status' => 'pending',
+					],
+				],
+			],
+			'a post type with child posts and the rights for posts, a user who may publish posts but not pages' => [
+				[
+					'role of the user' => 'author',
+					'settings'         => $settings,
 					'rights'           => [
 						'author' => [
 							'copy_posts'        => true,
@@ -223,18 +233,72 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 						],
 					],
 				],
-				'page',
-			],
-			'a user who may edit only their own posts, a post' => [
 				[
-					'role of the user' => 'contributor',
-					'rights'           => [
-						'contributor' => [ 'copy_posts' => true ],
+					'post_type'   => 'dp_chapter',
+					'post_status' => 'publish',
+				],
+				[
+					'the documented function' => [
+						'author' => 'the user who copies',
+						'status' => 'pending',
+					],
+					'the bulk action'         => [
+						'author' => 'of the original',
+						'status' => 'publish',
 					],
 				],
-				'post',
+			],
+			'a private post, a user who may not publish posts' => [
+				[
+					'role of the user' => 'contributor',
+					'settings'         => $settings,
+					'rights'           => [
+						'contributor' => [
+							'copy_posts'         => true,
+							'edit_others_posts'  => true,
+							'edit_private_posts' => true,
+						],
+					],
+				],
+				[
+					'post_type'   => 'post',
+					'post_status' => 'private',
+				],
+				[
+					'the documented function' => [
+						'author' => 'of the original',
+						'status' => 'private',
+					],
+					'the bulk action'         => [
+						'author' => 'of the original',
+						'status' => 'pending',
+					],
+				],
 			],
 		];
+	}
+
+	/**
+	 * Registers a post type with rights of its own, and a post type with child posts that has the rights for posts.
+	 *
+	 * @return void
+	 */
+	private function register_post_types_with_other_rights() {
+		\register_post_type(
+			'dp_book',
+			[
+				'public'          => true,
+				'capability_type' => 'dp_book',
+				'map_meta_cap'    => true,
+			],
+		);
+		\register_post_type(
+			'dp_chapter',
+			[
+				'public'       => true,
+				'hierarchical' => true,
+			],
+		);
 	}
 
 	/**
@@ -297,40 +361,62 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that the copies of the pages under a page get the status that other code asks for the copy.
+	 * Tests the status of the copy of a page under a page, when that page has a password and the copy does not get it.
 	 *
-	 * @dataProvider provide_statuses_that_other_code_asks_for
+	 * The bulk action does not publish a copy that lost the password of its original. The documented function does.
 	 *
-	 * @param array<string, mixed> $request         The request: what is stored.
-	 * @param string               $status          The status that the other code asks for, or an empty text.
-	 * @param string               $expected_status The status of the copy and of the copy of the page under it.
+	 * @dataProvider provide_status_and_children_ticked
+	 *
+	 * @param array<string, mixed>  $request  The request: what is stored.
+	 * @param array<string, string> $expected The status of the copy of the page under the page, by the way in which the copy is made.
 	 *
 	 * @return void
 	 */
-	public function test_copied_children_get_the_status_that_other_code_asks_for( array $request, $status, $expected_status ) {
+	public function test_copied_child_that_loses_its_password_is_not_published( array $request, array $expected ) {
 		$parent = self::factory()->post->create_and_get( [ 'post_type' => 'page' ] );
 		self::factory()->post->create(
 			[
-				'post_type'   => 'page',
-				'post_parent' => $parent->ID,
+				'post_type'     => 'page',
+				'post_parent'   => $parent->ID,
+				'post_password' => 'secret',
 			],
 		);
 
-		$copy_id = $this->copy_post( $parent, $status );
-
-		$this->assertIsInt( $copy_id );
-
+		$copy     = $this->copy( $parent );
 		$children = \get_posts(
 			[
 				'post_type'   => 'page',
 				'post_status' => 'any',
-				'post_parent' => $copy_id,
+				'post_parent' => $copy->ID,
 			],
 		);
 
+		$this->assertSame( 'publish', $copy->post_status );
 		$this->assertCount( 1, $children );
-		$this->assertSame( $expected_status, \get_post( $copy_id )->post_status );
-		$this->assertSame( $expected_status, $children[0]->post_status );
+		$this->assertSame( '', $children[0]->post_password );
+		$this->assertSame( $expected[ $this->get_way_with_the_same_results() ], $children[0]->post_status );
+	}
+
+	/**
+	 * Provides a site with "Status" and "Children" ticked, and the status of the copy of a child that loses its password.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, string>}>
+	 */
+	public static function provide_status_and_children_ticked() {
+		return [
+			'"Status" and "Children" ticked, "Password" not ticked' => [
+				[
+					'settings' => [
+						'duplicate_post_copystatus'   => '1',
+						'duplicate_post_copychildren' => '1',
+					],
+				],
+				[
+					'the documented function' => 'publish',
+					'the bulk action'         => 'draft',
+				],
+			],
+		];
 	}
 
 	/**
@@ -384,25 +470,6 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	public static function provide_children_ticked() {
 		return [
 			'"Children" ticked' => [ [ 'settings' => [ 'duplicate_post_copychildren' => '1' ] ] ],
-		];
-	}
-
-	/**
-	 * Provides the statuses that other code asks for, with "Children" and "Status" ticked.
-	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: string, 2: string}>
-	 */
-	public static function provide_statuses_that_other_code_asks_for() {
-		$request = [
-			'settings' => [
-				'duplicate_post_copychildren' => '1',
-				'duplicate_post_copystatus'   => '1',
-			],
-		];
-
-		return [
-			'the other code asks for "pending"'  => [ $request, 'pending', 'pending' ],
-			'the other code asks for no status'  => [ $request, '', 'publish' ],
 		];
 	}
 
@@ -720,6 +787,69 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the attachments are copied only for a user who may upload files.
+	 * The documented function copies them for every user.
+	 *
+	 * @dataProvider provide_users_with_and_without_the_right_to_upload
+	 *
+	 * @param array<string, mixed> $request  The request: who makes it and what is stored.
+	 * @param array<string, int>   $expected The number of attachments of the copy, for each way to copy.
+	 *
+	 * @return void
+	 */
+	public function test_attachments_are_copied_only_for_a_user_who_may_upload_files( array $request, array $expected ) {
+		$original = self::factory()->post->create_and_get(
+			[
+				'post_status' => 'draft',
+				'post_author' => \get_current_user_id(),
+			],
+		);
+		$this->attach_image_to( $original->ID, 'test-image.jpg', '2020-03-01 10:00:00', true );
+
+		$copy = $this->copy( $original );
+
+		$this->assertCount( $expected[ $this->get_way_with_the_same_results() ], $this->get_attachments_of( $copy->ID ) );
+	}
+
+	/**
+	 * Provides a user who may not upload files and a user who may, each with the number of attachments of the copy.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, int>}>
+	 */
+	public static function provide_users_with_and_without_the_right_to_upload() {
+		$settings = [ 'duplicate_post_copyattachments' => '1' ];
+
+		return [
+			'a contributor who may copy posts: may not upload files' => [
+				[
+					'role of the user' => 'contributor',
+					'rights'           => [
+						'contributor' => [ 'copy_posts' => true ],
+					],
+					'settings'         => $settings,
+				],
+				[
+					'the documented function' => 1,
+					'the bulk action'         => 0,
+				],
+			],
+			'an author who may copy posts: may upload files' => [
+				[
+					'role of the user' => 'author',
+					'rights'           => [
+						'author' => [ 'copy_posts' => true ],
+					],
+					'settings'         => $settings,
+				],
+				[
+					'the documented function' => 1,
+					'the bulk action'         => 1,
+				],
+			],
+		];
+	}
+
+	/**
 	 * Tests that an attachment whose file cannot be downloaded does not keep the other attachments out of the copy.
 	 *
 	 * @dataProvider provide_the_attachment_that_fails
@@ -884,62 +1014,6 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests what the plugin tells and asks other code during a copy, in which order, and what it passes along.
-	 *
-	 * @return void
-	 */
-	public function test_other_code_is_told_about_every_step_of_a_copy() {
-		$original = self::factory()->post->create_and_get( [ 'post_title' => 'The original title' ] );
-		$parent   = self::factory()->post->create();
-
-		$this->listen_to_the_copy();
-		$this->setExpectedDeprecated( 'dp_duplicate_post' );
-
-		$copy_id = $this->copy_post( $original, 'pending', $parent );
-
-		$this->assertIsInt( $copy_id );
-		$this->assertSame(
-			[
-				[ 'duplicate_post_pre_copy', $original->ID, 'pending', $parent ],
-				[ 'duplicate_post_allow', true, $original->ID, 'pending', $parent ],
-				[ 'duplicate_post_new_post', 'The original title', $original->ID ],
-				[ 'duplicate_post_after_duplicated', $copy_id, $original->ID, 'pending', 'post' ],
-				[ 'dp_duplicate_post', $copy_id, $original->ID, 'pending' ],
-				[ 'duplicate_post_post_copy', $copy_id, $original->ID, 'pending', $parent ],
-			],
-			$this->announced,
-		);
-		$this->assertSame( $parent, \get_post( $copy_id )->post_parent );
-	}
-
-	/**
-	 * Tests that other code is still told that the copy ended when WordPress refused to store it.
-	 *
-	 * @return void
-	 */
-	public function test_other_code_is_told_about_a_copy_that_failed() {
-		$original     = self::factory()->post->create_and_get( [ 'post_title' => 'The original title' ] );
-		$posts_before = \array_sum( (array) \wp_count_posts( 'post' ) );
-
-		$this->listen_to_the_copy();
-		\add_filter( 'wp_insert_post_empty_content', '__return_true' );
-
-		$result = $this->copy_post( $original );
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( $posts_before, \array_sum( (array) \wp_count_posts( 'post' ) ) );
-		$this->assertSame(
-			[
-				[ 'duplicate_post_pre_copy', $original->ID, '', '' ],
-				[ 'duplicate_post_allow', true, $original->ID, '', '' ],
-				[ 'duplicate_post_new_post', 'The original title', $original->ID ],
-				[ 'duplicate_post_post_copy', 'an error', $original->ID, '', '' ],
-			],
-			$this->announced,
-		);
-	}
-
-	/**
 	 * Tests that other code is told about the copy of a page with the old hook for pages.
 	 *
 	 * @return void
@@ -972,52 +1046,65 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that no copy is made when other code refuses it, or when the post type is not enabled, and that an attachment is always copied.
+	 * Tests what the plugin tells and asks other code when a page is copied together with the page under it, and in which order.
 	 *
-	 * @dataProvider provide_copies_that_can_be_refused
+	 * @dataProvider provide_children_ticked
 	 *
-	 * @param array<string, mixed> $request                  The request: what is stored.
-	 * @param string               $post_type                The post type of the post that is copied.
-	 * @param bool                 $is_refused_by_other_code Whether other code refuses the copy.
-	 * @param bool                 $is_copy_made             Whether a copy is made.
+	 * @param array<string, mixed> $request The request: what is stored.
 	 *
 	 * @return void
 	 */
-	public function test_copy_is_refused_by_other_code_or_for_a_post_type_that_is_not_enabled( array $request, $post_type, $is_refused_by_other_code, $is_copy_made ) {
-		$original     = self::factory()->post->create_and_get( [ 'post_type' => $post_type ] );
-		$posts_before = $this->count_all_posts();
+	public function test_other_code_is_told_about_the_copy_of_a_page_with_a_child( array $request ) {
+		$this->assertSame( $request['settings']['duplicate_post_copychildren'], \get_option( 'duplicate_post_copychildren' ) );
 
-		if ( $is_refused_by_other_code ) {
-			\add_filter( 'duplicate_post_allow', '__return_false' );
-		}
+		$parent = self::factory()->post->create_and_get(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'The parent',
+			],
+		);
+		$child  = self::factory()->post->create_and_get(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'The child',
+				'post_parent' => $parent->ID,
+			],
+		);
 
-		$was_refused = false;
-		try {
-			$this->copy_post( $original );
-		} catch ( WPDieException $refusal ) {
-			$was_refused = true;
-		}
+		$this->listen_to_the_copy();
+		$this->setExpectedDeprecated( 'dp_duplicate_page' );
 
-		$this->assertSame( ! $is_copy_made, $was_refused );
-		$this->assertSame( ( $is_copy_made ) ? ( $posts_before + 1 ) : $posts_before, $this->count_all_posts() );
-	}
+		$copy_id = $this->copy_post( $parent );
 
-	/**
-	 * Provides the copies that other code or the settings can refuse.
-	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: string, 2: bool, 3: bool}>
-	 */
-	public static function provide_copies_that_can_be_refused() {
-		$only_pages = [
-			'settings' => [ 'duplicate_post_types_enabled' => [ 'page' ] ],
-		];
+		$this->assertIsInt( $copy_id );
 
-		return [
-			'a post, nothing refuses'                      => [ [], 'post', false, true ],
-			'a post, other code refuses'                   => [ [], 'post', true, false ],
-			'a post, on a site that only copies pages'     => [ $only_pages, 'post', false, false ],
-			'an attachment, on a site that only copies pages' => [ $only_pages, 'attachment', false, true ],
-		];
+		$copied_children = \get_posts(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'any',
+				'post_parent' => $copy_id,
+				'fields'      => 'ids',
+			],
+		);
+
+		$this->assertCount( 1, $copied_children );
+		$this->assertSame(
+			[
+				[ 'duplicate_post_pre_copy', $parent->ID, '', '' ],
+				[ 'duplicate_post_allow', true, $parent->ID, '', '' ],
+				[ 'duplicate_post_new_post', 'The parent', $parent->ID ],
+				[ 'duplicate_post_pre_copy', $child->ID, '', $copy_id ],
+				[ 'duplicate_post_allow', true, $child->ID, '', $copy_id ],
+				[ 'duplicate_post_new_post', 'The child', $child->ID ],
+				[ 'duplicate_post_after_duplicated', $copied_children[0], $child->ID, '', 'page' ],
+				[ 'dp_duplicate_page', $copied_children[0], $child->ID, '' ],
+				[ 'duplicate_post_post_copy', $copied_children[0], $child->ID, '', $copy_id ],
+				[ 'duplicate_post_after_duplicated', $copy_id, $parent->ID, '', 'page' ],
+				[ 'dp_duplicate_page', $copy_id, $parent->ID, '' ],
+				[ 'duplicate_post_post_copy', $copy_id, $parent->ID, '', '' ],
+			],
+			$this->announced,
+		);
 	}
 
 	/**
@@ -1096,7 +1183,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	 *
 	 * @return int
 	 */
-	private function count_all_posts() {
+	protected function count_all_posts() {
 		return \count(
 			\get_posts(
 				[
@@ -1114,7 +1201,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	 *
 	 * @return void
 	 */
-	private function listen_to_the_copy() {
+	protected function listen_to_the_copy() {
 		$hooks = [
 			'duplicate_post_pre_copy'         => 3,
 			'duplicate_post_allow'            => 4,
@@ -1170,7 +1257,7 @@ final class Copy_Details_Test extends Separate_Request_TestCase {
 	 *
 	 * @return array<string, array<int, mixed>>
 	 */
-	private function get_fields( $post_id ) {
+	protected function get_fields( $post_id ) {
 		$fields = [];
 		foreach ( \array_keys( \get_post_meta( $post_id ) ) as $name ) {
 			$fields[ $name ] = \get_post_meta( $post_id, $name, false );

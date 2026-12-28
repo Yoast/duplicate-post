@@ -49,6 +49,38 @@ final class Plugin_Options_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the two texts for the title and the number for the menu order are empty texts when they were never stored,
+	 * and that a copy then has the title and the menu order of the original.
+	 *
+	 * @covers ::get
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_the_title_texts_and_the_menu_order_number_that_were_never_stored() {
+		\delete_option( 'duplicate_post_title_prefix' );
+		\delete_option( 'duplicate_post_title_suffix' );
+		\delete_option( 'duplicate_post_increase_menu_order_by' );
+
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_title_prefix' ) );
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_title_suffix' ) );
+		$this->assertSame( '', $this->instance->get( 'duplicate_post_increase_menu_order_by' ) );
+
+		$page = self::factory()->post->create_and_get(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'The title',
+				'menu_order' => 7,
+			],
+		);
+
+		$copy = \get_post( ( new Post_Duplicator( $this->instance ) )->create_duplicate_from_settings( $page, 'draft' ) );
+
+		$this->assertSame( 'The title', $copy->post_title );
+		$this->assertSame( 7, $copy->menu_order );
+	}
+
+	/**
 	 * Tests that an option that is stored with an empty value, as for an unticked box, keeps that value.
 	 *
 	 * @covers ::get
