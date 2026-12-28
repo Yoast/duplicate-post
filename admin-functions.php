@@ -182,31 +182,56 @@ function duplicate_post_copy_post_meta_info( $new_id = null, $post = null ) {
  * Workaround for inconsistent wp_slash.
  * Works only with WP 4.4+ (map_deep)
  *
+ * @deprecated 4.8 Use wp_slash() instead.
+ * @codeCoverageIgnore
+ *
  * @param mixed $value Array or object to be recursively slashed.
  * @return string|mixed
  */
 function duplicate_post_addslashes_deep( $value ) {
-	return map_deep( $value, 'duplicate_post_addslashes_to_strings_only' );
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'wp_slash()' );
+
+	return map_deep(
+		$value,
+		static function ( $item ) {
+			return is_string( $item ) ? addslashes( $item ) : $item;
+		},
+	);
 }
 
 /**
  * Adds slashes only to strings.
  *
+ * @deprecated 4.8 Use wp_slash() instead.
+ * @codeCoverageIgnore
+ *
  * @param mixed $value Value to slash only if string.
  * @return string|mixed
  */
 function duplicate_post_addslashes_to_strings_only( $value ) {
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'wp_slash()' );
+
 	return is_string( $value ) ? addslashes( $value ) : $value;
 }
 
 /**
  * Replacement function for faulty core wp_slash().
  *
+ * @deprecated 4.8 Use wp_slash() instead.
+ * @codeCoverageIgnore
+ *
  * @param mixed $value What to add slash to.
  * @return mixed
  */
 function duplicate_post_wp_slash( $value ) {
-	return duplicate_post_addslashes_deep( $value );
+	_deprecated_function( __FUNCTION__, 'Yoast Duplicate Post 4.8', 'wp_slash()' );
+
+	return map_deep(
+		$value,
+		static function ( $item ) {
+			return is_string( $item ) ? addslashes( $item ) : $item;
+		},
+	);
 }
 
 /**
