@@ -7,6 +7,7 @@ use Mockery;
 use WP_Error;
 use WP_Post;
 use WP_User;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Duplicator;
 
@@ -30,6 +31,13 @@ final class Post_Duplicator_Test extends TestCase {
 	private $copy_permissions;
 
 	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links|Mockery\MockInterface
+	 */
+	private $copy_links;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -46,7 +54,9 @@ final class Post_Duplicator_Test extends TestCase {
 		// Each copy of a post of the type "post" asks whether its original is sticky.
 		Monkey\Functions\when( '\is_sticky' )->justReturn( false );
 
-		$this->instance = new Post_Duplicator( null, $this->copy_permissions );
+				$this->copy_links = Mockery::mock( Copy_Links::class );
+
+		$this->instance = new Post_Duplicator( null, $this->copy_permissions, $this->copy_links );
 	}
 
 	/**
@@ -456,6 +466,8 @@ final class Post_Duplicator_Test extends TestCase {
 			'The user may not create such posts'    => [ 'duplicate_post_cannot_create', true ],
 			'The post is a rewrite copy'            => [ 'duplicate_post_is_rewrite_copy', true ],
 			'The post type is not enabled'          => [ 'duplicate_post_post_type_not_enabled', true ],
+			'The post is not published'             => [ 'duplicate_post_not_published', true ],
+			'The post has a rewrite copy'           => [ 'duplicate_post_has_rewrite_copy', true ],
 			'The status is not accepted'            => [ 'duplicate_post_invalid_status', false ],
 			'The post was not created'              => [ 'db_insert_error', false ],
 		];
@@ -648,6 +660,168 @@ final class Post_Duplicator_Test extends TestCase {
 		Monkey\Functions\when( '\get_posts' )->justReturn( [] );
 		Monkey\Functions\when( '\get_gmt_from_date' )->returnArg();
 		Monkey\Functions\when( '\wp_insert_post' )->justReturn( 999 );
+	}
+
+	/**
+	 * Tests that a rewrite copy that Copy_Permissions refuses gives its error back, and that nothing is stored.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::is_refusal
+	 *
+	 * @return void
+	 */
+	public function test_create_rewrite_copy_is_refused_by_the_rules() {
+		Monkey\Functions\when( '\is_wp_error' )->justReturn( true );
+
+		$post  = $this->mock_post();
+		$error = new WP_Error( 'duplicate_post_has_rewrite_copy', 'The reason' );
+
+		$this->copy_permissions
+			->expects( 'check_rewrite' )
+			->once()
+			->with( $post )
+			->andReturn( $error );
+		$this->copy_links->expects( 'delete_republished_copy' )->never();
+
+		Monkey\Functions\expect( '\wp_insert_post' )->never();
+		Monkey\Functions\expect( '\update_post_meta' )->never();
+
+		$result = $this->instance->create_rewrite_copy( $post );
+
+		$this->assertSame( $error, $result );
+		$this->assertTrue( $this->instance->is_refusal( $result ) );
+	}
+
+	/**
+	 * Tests that a rewrite copy gets the password of the original and that the marks are stored,
+	 * that only create_rewrite_copy() asks whether the post can be rewritten and deletes a republished copy that stayed behind before it
+	 * makes the new one, and that neither method asks whether it can be copied.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_rewrite_copy
+	 *
+	 * @dataProvider provide_methods_that_make_a_rewrite_copy
+	 *
+	 * @param string $method          The method that makes the rewrite copy.
+	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten and deletes a republished copy.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_copy_has_the_password_and_the_marks( $method, $number_of_times ) {
+		$this->stub_wordpress_for_a_copy_from_settings();
+
+		$post = $this->mock_post();
+
+		$this->copy_permissions
+			->expects( 'check_rewrite' )
+			->times( $number_of_times )
+			->with( $post )
+			->andReturnTrue();
+		$this->copy_permissions->expects( 'check_copy' )->never();
+
+		$new_posts = [];
+		Monkey\Functions\when( '\wp_insert_post' )->alias(
+			static function ( $values ) use ( &$new_posts ) {
+				$new_posts[] = $values;
+
+				return 999;
+			},
+		);
+
+		$this->copy_links
+			->expects( 'delete_republished_copy' )
+			->times( $number_of_times )
+			->with( $post )
+			->andReturnUsing(
+				function () use ( &$new_posts ) {
+					$this->assertSame( [], $new_posts );
+				},
+			);
+
+		$marks = [];
+		Monkey\Functions\when( '\current_time' )->justReturn( '2026-01-02 03:04:05' );
+		Monkey\Functions\when( '\update_post_meta' )->alias(
+			static function ( $post_id, $name, $value ) use ( &$marks ) {
+				$marks[] = [ $post_id, $name, $value ];
+			},
+		);
+
+		$this->assertSame( 999, $this->instance->$method( $post ) );
+		$this->assertCount( 1, $new_posts );
+		$this->assertSame( 'secret', $new_posts[0]['post_password'] );
+		$this->assertSame( 'draft', $new_posts[0]['post_status'] );
+		$this->assertSame(
+			[
+				[ 999, '_dp_is_rewrite_republish_copy', 1 ],
+				[ 123, '_dp_has_rewrite_republish_copy', 999 ],
+				[ 999, '_dp_creation_date_gmt', '2026-01-02 03:04:05' ],
+			],
+			$marks,
+		);
+	}
+
+	/**
+	 * Tests that the error of WordPress comes back and that no mark is stored when WordPress does not store the rewrite copy.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_rewrite_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::store_rewrite_copy
+	 *
+	 * @dataProvider provide_methods_that_make_a_rewrite_copy
+	 *
+	 * @param string $method          The method that makes the rewrite copy.
+	 * @param int    $number_of_times How many times the method asks whether the post can be rewritten and deletes a republished copy.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_copy_that_is_not_stored_leaves_no_marks( $method, $number_of_times ) {
+		$this->stub_wordpress_for_a_copy_from_settings();
+
+		$post  = $this->mock_post();
+		$error = new WP_Error( 'db_insert_error', 'The reason of WordPress' );
+
+		$this->copy_permissions
+			->expects( 'check_rewrite' )
+			->times( $number_of_times )
+			->with( $post )
+			->andReturnTrue();
+		$this->copy_links
+			->expects( 'delete_republished_copy' )
+			->times( $number_of_times )
+			->with( $post );
+
+		Monkey\Functions\when( '\is_wp_error' )->alias(
+			static function ( $value ) {
+				return $value instanceof WP_Error;
+			},
+		);
+		Monkey\Functions\when( '\wp_insert_post' )->justReturn( $error );
+		Monkey\Functions\when( '\current_time' )->justReturn( '2026-01-02 03:04:05' );
+
+		$marks = [];
+		foreach ( [ '\add_post_meta', '\update_post_meta' ] as $function_name ) {
+			Monkey\Functions\when( $function_name )->alias(
+				static function ( $post_id, $name ) use ( &$marks ) {
+					$marks[] = $name;
+				},
+			);
+		}
+
+		$this->assertSame( $error, $this->instance->$method( $post ) );
+		$this->assertSame( [], $marks );
+	}
+
+	/**
+	 * Provides the methods that make a rewrite copy, and how many times each one asks whether the post can be rewritten and deletes a republished copy.
+	 *
+	 * @return array<string, array{0: string, 1: int}>
+	 */
+	public static function provide_methods_that_make_a_rewrite_copy() {
+		return [
+			'the method with the checks'    => [ 'create_rewrite_copy', 1 ],
+			'the method without the checks' => [ 'create_duplicate_for_rewrite_and_republish', 0 ],
+		];
 	}
 
 	/**

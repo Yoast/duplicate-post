@@ -107,6 +107,13 @@ class Duplicate_Post {
 	protected $plugin_links;
 
 	/**
+	 * Copy_Permissions object.
+	 *
+	 * @var Copy_Permissions
+	 */
+	protected $copy_permissions;
+
+	/**
 	 * Initializes the main class.
 	 *
 	 * @param User_Interface     $user_interface     The User_Interface object.
@@ -121,6 +128,7 @@ class Duplicate_Post {
 	 * @param Welcome_Notice     $welcome_notice     The Welcome_Notice object.
 	 * @param Legacy_Copy_Hooks  $legacy_copy_hooks  The Legacy_Copy_Hooks object.
 	 * @param Plugin_Links       $plugin_links       The Plugin_Links object.
+	 * @param Copy_Permissions   $copy_permissions   The Copy_Permissions object.
 	 */
 	public function __construct(
 		User_Interface $user_interface,
@@ -134,7 +142,8 @@ class Duplicate_Post {
 		Plugin_Upgrade $plugin_upgrade,
 		Welcome_Notice $welcome_notice,
 		Legacy_Copy_Hooks $legacy_copy_hooks,
-		Plugin_Links $plugin_links
+		Plugin_Links $plugin_links,
+		Copy_Permissions $copy_permissions
 	) {
 		$this->user_interface     = $user_interface;
 		$this->handler            = $handler;
@@ -148,6 +157,7 @@ class Duplicate_Post {
 		$this->welcome_notice     = $welcome_notice;
 		$this->legacy_copy_hooks  = $legacy_copy_hooks;
 		$this->plugin_links       = $plugin_links;
+		$this->copy_permissions   = $copy_permissions;
 	}
 
 	/**
@@ -167,6 +177,7 @@ class Duplicate_Post {
 		$this->watchers->register_hooks();
 		$this->post_republisher->register_hooks();
 		$this->revisions_migrator->register_hooks();
+		$this->copy_permissions->register_hooks();
 	}
 
 	/**

@@ -2,11 +2,18 @@
 
 namespace Yoast\WP\Duplicate_Post;
 
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Clone_Ability;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Get_Info_Ability;
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Rewrite_Ability;
 use Yoast\WP\Duplicate_Post\Admin\Options;
 use Yoast\WP\Duplicate_Post\Admin\Options_Form_Generator;
 use Yoast\WP\Duplicate_Post\Admin\Options_Inputs;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
+use Yoast\WP\Duplicate_Post\Commands\Info_Command;
+use Yoast\WP\Duplicate_Post\Commands\Rewrite_Command;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
@@ -16,6 +23,12 @@ use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Link_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Rest_API_Handler;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
+use Yoast\WP\Duplicate_Post\Routes\Clone_Route;
+use Yoast\WP\Duplicate_Post\Routes\Info_Route;
+use Yoast\WP\Duplicate_Post\Routes\Rewrite_Route;
+use Yoast\WP\Duplicate_Post\Tasks\Clone_Task;
+use Yoast\WP\Duplicate_Post\Tasks\Info_Task;
+use Yoast\WP\Duplicate_Post\Tasks\Rewrite_Task;
 use Yoast\WP\Duplicate_Post\UI\Admin_Bar;
 use Yoast\WP\Duplicate_Post\UI\Asset_Manager;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
@@ -59,7 +72,7 @@ class Service_Provider {
 		Post_Types::class               => [ Plugin_Options::class ],
 		Copy_Links::class               => [],
 		Copy_Permissions::class         => [ Post_Types::class, Copy_Links::class ],
-		Post_Duplicator::class          => [ Plugin_Options::class, Copy_Permissions::class ],
+		Post_Duplicator::class          => [ Plugin_Options::class, Copy_Permissions::class, Copy_Links::class ],
 		Revisions_Migrator::class       => [],
 		Post_Republisher::class         => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
 		Duplicate_Post::class           => [
@@ -75,6 +88,7 @@ class Service_Provider {
 			Welcome_Notice::class,
 			Legacy_Copy_Hooks::class,
 			Plugin_Links::class,
+			Copy_Permissions::class,
 		],
 
 		Edit_Screen::class              => [],
@@ -130,7 +144,7 @@ class Service_Provider {
 		Welcome_Notice::class           => [],
 
 		Bulk_Handler::class             => [ Post_Duplicator::class, Post_Types::class, Copy_Links::class, Copy_Permissions::class ],
-		Link_Handler::class             => [ Post_Duplicator::class, Copy_Links::class, Copy_Permissions::class ],
+		Link_Handler::class             => [ Post_Duplicator::class, Copy_Permissions::class ],
 		Check_Changes_Handler::class    => [ Copy_Links::class, Link_Builder::class ],
 		Save_Post_Handler::class        => [ Copy_Links::class, Plugin_Options::class ],
 		Rest_API_Handler::class         => [ Copy_Links::class ],
@@ -169,6 +183,20 @@ class Service_Provider {
 		Jetpack::class                  => [],
 		Legacy_Copy_Hooks::class        => [ Plugin_Options::class ],
 		WPML_Translations::class        => [ Post_Duplicator::class ],
+
+		Info_Task::class                => [ Copy_Links::class, Copy_Permissions::class ],
+		Clone_Task::class               => [ Post_Duplicator::class, Copy_Permissions::class ],
+		Rewrite_Task::class             => [ Post_Duplicator::class, Info_Task::class ],
+		Info_Route::class               => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Route::class              => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Rewrite_Route::class            => [ Rewrite_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Get_Info_Ability::class         => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Ability::class            => [ Clone_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Rewrite_Ability::class          => [ Rewrite_Task::class, Plugin_Upgrade::class, Copy_Permissions::class ],
+		Abilities_Integration::class    => [ Get_Info_Ability::class, Clone_Ability::class, Rewrite_Ability::class ],
+		Info_Command::class             => [ Info_Task::class, Plugin_Upgrade::class ],
+		Clone_Command::class            => [ Clone_Task::class, Plugin_Upgrade::class ],
+		Rewrite_Command::class          => [ Rewrite_Task::class, Plugin_Upgrade::class ],
 	];
 
 	/**

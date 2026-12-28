@@ -3,7 +3,6 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
 use WP_Post;
-use WPDieException;
 
 /**
  * Describes what the plugin does in a request to the REST API of WordPress, such as the block editor sends.
@@ -41,6 +40,10 @@ final class Rest_Api_Test extends Separate_Request_TestCase {
 	 * @return string
 	 */
 	protected function get_user_role() {
+		if ( \strpos( $this->getName( false ), 'user_who_may_not_edit_the_original' ) !== false ) {
+			return 'author';
+		}
+
 		return ( $this->getProvidedData()[0]['role of the user'] ?? 'administrator' );
 	}
 
@@ -268,19 +271,29 @@ final class Rest_Api_Test extends Separate_Request_TestCase {
 
 	/**
 	 * Tests that a user who may edit a rewrite copy and may not edit its original cannot replace
-	 * the original: the request is refused, the original stays as it is, and the copy keeps what
-	 * the user wrote, as a draft.
+	 * the original: the request is refused before anything is saved, so the original and the copy stay as they are.
 	 *
 	 * @dataProvider provide_requests_that_would_replace_the_original
 	 *
-	 * @param array<string, mixed> $request The request: who makes it.
-	 * @param string               $status  The status that the block editor sends for the copy.
+	 * @param array<string, mixed> $request       The request: who makes it.
+	 * @param string|null          $status        The status that the request sends for the copy. Null when it sends none.
+	 * @param string               $stored_status The status that the copy has before the request.
 	 *
 	 * @return void
 	 */
-	public function test_original_stays_for_a_user_who_may_not_edit_it( array $request, $status ) {
+	public function test_original_stays_for_a_user_who_may_not_edit_it( array $request, $status, $stored_status ) {
+		$moment   = \gmdate( 'Y-m-d H:i:s', ( \time() + \DAY_IN_SECONDS ) );
 		$original = $this->create_original();
-		$copy     = $this->store_rewrite_copy_of( $original, [ 'post_author' => Test_Request::USER_ID ] );
+		$copy     = $this->store_rewrite_copy_of(
+			$original,
+			[
+				'post_author'   => Test_Request::USER_ID,
+				'post_content'  => 'The text before the request.',
+				'post_status'   => $stored_status,
+				'post_date'     => \get_date_from_gmt( $moment ),
+				'post_date_gmt' => $moment,
+			],
+		);
 		$before   = $this->describe( $original->ID );
 
 		$this->assertTrue( \current_user_can( 'edit_post', $copy->ID ) );
@@ -289,44 +302,341 @@ final class Rest_Api_Test extends Separate_Request_TestCase {
 		$this->listen_to_the_rewrite();
 
 		$fields = [
-			'title'  => 'The rewritten title',
-			'status' => $status,
+			'title'   => 'The rewritten title',
+			'content' => 'The rewritten text.',
 		];
+		if ( $status !== null ) {
+			$fields['status'] = $status;
+		}
 		if ( $status === 'future' ) {
 			$fields['date_gmt'] = \gmdate( 'Y-m-d\TH:i:s', ( \time() + \DAY_IN_SECONDS ) );
 		}
 
-		try {
-			$answer     = $this->send_to_rest_api( 'PUT', '/wp/v2/posts/' . $copy->ID, $fields );
-			$is_refused = ( $answer['status'] >= 400 );
-		} catch ( WPDieException $refusal ) {
-			$is_refused = true;
-		}
+		$answer = $this->send_to_rest_api( 'PUT', '/wp/v2/posts/' . $copy->ID, $fields );
+		$this->end_request();
 
-		$this->assertTrue( $is_refused );
+		$this->assertSame( 403, $answer['status'] );
+		$this->assertSame( 'duplicate_post_cannot_republish', $answer['data']['code'] );
+		$this->assertSame( 'You are not allowed to republish this post.', $answer['data']['message'] );
 		$this->assertSame( $before, $this->describe( $original->ID ) );
 
 		\clean_post_cache( $copy->ID );
+		$stored = \get_post( $copy->ID );
 
-		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
-		$this->assertSame( 'The rewritten title', \get_post( $copy->ID )->post_title );
+		$this->assertSame( $stored_status, $stored->post_status );
+		$this->assertSame( 'The original title', $stored->post_title );
+		$this->assertSame( 'The text before the request.', $stored->post_content );
 		$this->assertSame( '', \get_post_meta( $copy->ID, '_dp_has_been_republished', true ) );
-		$this->assertFalse( \wp_next_scheduled( 'publish_future_post', [ $copy->ID ] ) );
+		$this->assertSame( ( $stored_status === 'future' ), ( \wp_next_scheduled( 'publish_future_post', [ $copy->ID ] ) !== false ) );
 		$this->assertSame( [], $this->announced );
 	}
 
 	/**
 	 * Provides the requests with which the block editor would replace the original, now or later.
 	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 * @return array<string, array{0: array<string, mixed>, 1: string|null, 2: string}>
 	 */
 	public static function provide_requests_that_would_replace_the_original() {
 		$author = [ 'role of the user' => 'author' ];
 
 		return [
-			'the copy is published' => [ $author, 'publish' ],
-			'the copy is scheduled' => [ $author, 'future' ],
+			'the copy is published'            => [ $author, 'publish', 'draft' ],
+			'the copy is published as private' => [ $author, 'private', 'draft' ],
+			'the copy is scheduled'            => [ $author, 'future', 'draft' ],
+			'the text of a copy that is scheduled is saved' => [ $author, null, 'future' ],
 		];
+	}
+
+	/**
+	 * Tests that a user who may not edit the original can still save the rewrite copy as a draft.
+	 *
+	 * @return void
+	 */
+	public function test_user_who_may_not_edit_the_original_can_save_a_draft() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original, [ 'post_author' => Test_Request::USER_ID ] );
+
+		$this->assertFalse( \current_user_can( 'edit_post', $original->ID ) );
+
+		$answer = $this->send_to_rest_api( 'PUT', '/wp/v2/posts/' . $copy->ID, [ 'title' => 'The rewritten title' ] );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The rewritten title', \get_post( $copy->ID )->post_title );
+	}
+
+	/**
+	 * Tests that the block editor can still store what a user types in a scheduled rewrite copy, also when the
+	 * user may not edit the original.
+	 *
+	 * @return void
+	 */
+	public function test_autosave_of_a_scheduled_copy_by_a_user_who_may_not_edit_the_original_is_stored() {
+		$moment   = \gmdate( 'Y-m-d H:i:s', ( \time() + \DAY_IN_SECONDS ) );
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of(
+			$original,
+			[
+				'post_author'   => Test_Request::USER_ID,
+				'post_content'  => 'The text before the request.',
+				'post_status'   => 'future',
+				'post_date'     => \get_date_from_gmt( $moment ),
+				'post_date_gmt' => $moment,
+			],
+		);
+
+		$answer = $this->send_to_rest_api( 'POST', '/wp/v2/posts/' . $copy->ID . '/autosaves', [ 'content' => 'The typed text.' ] );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( 'The typed text.', \wp_get_post_autosave( $copy->ID )->post_content );
+		$this->assertSame( 'future', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The text before the request.', \get_post( $copy->ID )->post_content );
+	}
+
+	/**
+	 * Tests that a copy is deleted when the request ends if the request shows that a program sends it, and is kept otherwise.
+	 *
+	 * @dataProvider provide_signs_of_a_program
+	 *
+	 * @param array<string, mixed> $fields                   The fields of the request besides the text and the status.
+	 * @param bool                 $has_application_password Whether the user logged in with an application password.
+	 * @param bool                 $is_deleted               Whether the copy is deleted.
+	 *
+	 * @return void
+	 */
+	public function test_copy_is_deleted_for_a_program( array $fields, $has_application_password, $is_deleted ) {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+
+		$this->listen_to_the_rewrite();
+		if ( $has_application_password ) {
+			$this->log_in_with_application_password();
+		}
+
+		$answer = $this->send_to_rest_api(
+			'POST',
+			'/wp/v2/posts/' . $copy->ID,
+			\array_merge(
+				[
+					'content' => 'The rewritten text.',
+					'status'  => 'publish',
+				],
+				$fields,
+			),
+		);
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( $copy->ID, $answer['data']['id'] );
+		$this->assertInstanceOf( WP_Post::class, \get_post( $copy->ID ) );
+		$this->assertSame( 'The rewritten text.', $this->describe( $original->ID )['content'] );
+
+		$this->end_request();
+
+		$this->assertSame( $is_deleted, ( \get_post( $copy->ID ) === null ) );
+		$this->assertSame( $is_deleted, ( $this->get_marks( $original->ID ) === [] ) );
+		$this->assertSame( $is_deleted, \in_array( [ 'duplicate_post_after_rewriting', $copy->ID, $original->ID ], $this->announced, true ) );
+	}
+
+	/**
+	 * Provides requests with and without a sign of a program.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool, 2: bool}>
+	 */
+	public static function provide_signs_of_a_program() {
+		return [
+			'no sign'                               => [ [], false, false ],
+			'the parameter with the value true'     => [ [ 'duplicate_post_delete_copy' => true ], false, true ],
+			'the parameter with the value false'    => [ [ 'duplicate_post_delete_copy' => false ], false, false ],
+			'an application password'               => [ [], true, true ],
+		];
+	}
+
+	/**
+	 * Tests that the parameter that asks to delete the copy is refused for a value that is not true or false, and that nothing is saved.
+	 *
+	 * @return void
+	 */
+	public function test_wrong_value_of_the_parameter_is_refused() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+		$before   = $this->describe( $original->ID );
+
+		$answer = $this->send_to_rest_api(
+			'POST',
+			'/wp/v2/posts/' . $copy->ID,
+			[
+				'title'                      => 'The rewritten title',
+				'status'                     => 'publish',
+				'duplicate_post_delete_copy' => 'banana',
+			],
+		);
+		$this->end_request();
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
+		$this->assertSame( $before, $this->describe( $original->ID ) );
+		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The original title', \get_post( $copy->ID )->post_title );
+	}
+
+	/**
+	 * Tests that WordPress lists the parameter that asks to delete the copy in the description of the routes of the enabled post types.
+	 *
+	 * @return void
+	 */
+	public function test_parameter_is_in_the_description_of_the_route() {
+		foreach ( [ 'posts', 'pages' ] as $name ) {
+			$answer = $this->send_to_rest_api( 'OPTIONS', '/wp/v2/' . $name );
+
+			$this->assertSame( 'boolean', $answer['data']['schema']['properties']['duplicate_post_delete_copy']['type'] );
+		}
+	}
+
+	/**
+	 * Tests that the original gets the contents of its rewrite copy when other code publishes the copy inside a request to another
+	 * REST route, and that the copy is deleted when the request ends.
+	 *
+	 * @return void
+	 */
+	public function test_copy_published_by_other_code_in_a_rest_request_replaces_the_original() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+
+		$publish = function () use ( $copy ) {
+			$fields = [
+				'post_content' => 'The rewritten text.',
+				'post_status'  => 'publish',
+			];
+
+			return $this->save_from_other_code( $copy, $fields );
+		};
+
+		\add_action(
+			'rest_api_init',
+			static function () use ( $publish ) {
+				$route = [
+					'methods'             => 'POST',
+					'permission_callback' => '__return_true',
+					'callback'            => $publish,
+				];
+
+				\register_rest_route( 'dp-tests/v1', '/publish', $route );
+			},
+		);
+
+		$answer = $this->send_to_rest_api( 'POST', '/dp-tests/v1/publish' );
+
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertSame( $copy->ID, $answer['data'] );
+		$this->assertSame( 'The rewritten text.', $this->describe( $original->ID )['content'] );
+
+		$this->end_request();
+
+		$this->assertNull( \get_post( $copy->ID ) );
+		$this->assertSame( [], $this->get_marks( $original->ID ) );
+	}
+
+	/**
+	 * Tests that an ability that runs while the block editor saves a copy does not delete that copy, and that the
+	 * original gets what the ability changed in the copy.
+	 *
+	 * @return void
+	 */
+	public function test_ability_inside_a_save_of_the_editor_deletes_nothing() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+		$has_run  = false;
+
+		$this->offer_ability(
+			'dp-tests/look',
+			function () use ( $copy ) {
+				$this->save_from_other_code( $copy, [ 'post_excerpt' => 'The summary of the ability.' ] );
+
+				return true;
+			},
+		);
+		\add_action(
+			'rest_after_insert_post',
+			function () use ( &$has_run ) {
+				$has_run = $this->run_ability_of_another_plugin( 'dp-tests/look' );
+			},
+		);
+
+		$answer = $this->send_to_rest_api( 'PUT', '/wp/v2/posts/' . $copy->ID, [ 'status' => 'publish' ] );
+		$this->end_request();
+
+		$this->assertTrue( $has_run );
+		$this->assertSame( 200, $answer['status'] );
+		$this->assertInstanceOf( WP_Post::class, \get_post( $copy->ID ) );
+		$this->assertSame( '1', \get_post_meta( $copy->ID, '_dp_has_been_republished', true ) );
+		$this->assertSame( 'The summary of the ability.', $this->describe( $original->ID )['excerpt'] );
+	}
+
+	/**
+	 * Tests that the request answers with an error when WordPress does not store the original, and that the copy is a draft with the text of the user.
+	 *
+	 * @return void
+	 */
+	public function test_failed_republish_answers_with_an_error() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+		$this->let_wordpress_refuse_to_store( $original );
+		$this->listen_to_the_rewrite();
+
+		$answer = $this->send_to_rest_api(
+			'PUT',
+			'/wp/v2/posts/' . $copy->ID,
+			[
+				'content' => 'The rewritten text.',
+				'status'  => 'publish',
+			],
+		);
+		$this->end_request();
+
+		$this->assertSame( 500, $answer['status'] );
+		$this->assertSame( 'duplicate_post_republish_failed', $answer['data']['code'] );
+		$this->assertSame( 'An error occurred while republishing the post.', $answer['data']['message'] );
+		$this->assertSame( 'The original text.', $this->describe( $original->ID )['content'] );
+		$this->assertSame( [ '_dp_has_rewrite_republish_copy' => [ (string) $copy->ID ] ], $this->get_marks( $original->ID ) );
+		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The rewritten text.', \get_post( $copy->ID )->post_content );
+		$this->assertSame( '', \get_post_meta( $copy->ID, '_dp_has_been_republished', true ) );
+		$this->assertSame( [ [ 'duplicate_post_before_republish', $copy->ID, $original->ID ] ], $this->announced );
+	}
+
+	/**
+	 * Tests that a copy that WordPress stored before it answered with an error is not lost: it is a draft again when its original is opened.
+	 *
+	 * @return void
+	 */
+	public function test_copy_of_a_save_that_wordpress_refused_halfway_becomes_a_draft() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of( $original );
+		$before   = $this->describe( $original->ID );
+
+		$this->let_wordpress_refuse_a_field();
+
+		$answer = $this->send_to_rest_api(
+			'PUT',
+			'/wp/v2/posts/' . $copy->ID,
+			[
+				'content'       => 'The rewritten text.',
+				'status'        => 'publish',
+				'refused_field' => 'a value',
+			],
+		);
+		$this->end_request();
+
+		$this->assertSame( 403, $answer['status'] );
+		$this->assertSame( 'refused_field', $answer['data']['code'] );
+		$this->assertSame( 'dp-rewrite-republish', \get_post( $copy->ID )->post_status );
+		$this->assertSame( $before, $this->describe( $original->ID ) );
+
+		$this->open_edit_screen( $original );
+
+		$this->assertSame( $before, $this->describe( $original->ID ) );
+		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The rewritten text.', \get_post( $copy->ID )->post_content );
 	}
 
 	/**
@@ -372,6 +682,24 @@ final class Rest_Api_Test extends Separate_Request_TestCase {
 			'a post that does not exist'                 => [ [], 'no post', 404, true ],
 			'a copy that the user may not edit'          => [ [ 'role of the user' => 'contributor' ], 'a copy', 403, false ],
 		];
+	}
+
+	/**
+	 * Tests that a request with an ID with a fraction in the query of the address is refused, and that the link
+	 * from the copy to its original stays. An ID there goes before the one in the path.
+	 *
+	 * @return void
+	 */
+	public function test_link_to_the_original_stays_for_an_id_with_a_fraction() {
+		$original     = $this->create_original();
+		$copy         = $this->create_post_of_kind( 'a copy', $original );
+		$another_post = self::factory()->post->create();
+
+		$answer = $this->send_to_rest_api( 'DELETE', '/duplicate-post/v1/original/' . $another_post, [], [ 'post_id' => $copy->ID . '.7' ] );
+
+		$this->assertSame( 400, $answer['status'] );
+		$this->assertSame( 'rest_invalid_param', $answer['data']['code'] );
+		$this->assertSame( (string) $original->ID, \get_post_meta( $copy->ID, '_dp_original', true ) );
 	}
 
 	/**

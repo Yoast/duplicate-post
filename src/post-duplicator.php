@@ -89,14 +89,23 @@ class Post_Duplicator {
 	private $copy_permissions;
 
 	/**
+	 * The links between a post and its copies.
+	 *
+	 * @var Copy_Links
+	 */
+	private $copy_links;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Plugin_Options|null   $plugin_options   The options of the plugin.
 	 * @param Copy_Permissions|null $copy_permissions What the user may copy.
+	 * @param Copy_Links|null       $copy_links       The links between a post and its copies.
 	 */
-	public function __construct( ?Plugin_Options $plugin_options = null, ?Copy_Permissions $copy_permissions = null ) {
+	public function __construct( ?Plugin_Options $plugin_options = null, ?Copy_Permissions $copy_permissions = null, ?Copy_Links $copy_links = null ) {
 		$this->plugin_options   = ( $plugin_options ?? new Plugin_Options() );
-		$this->copy_permissions = ( $copy_permissions ?? new Copy_Permissions( new Post_Types( $this->plugin_options ), new Copy_Links() ) );
+		$this->copy_links       = ( $copy_links ?? new Copy_Links() );
+		$this->copy_permissions = ( $copy_permissions ?? new Copy_Permissions( new Post_Types( $this->plugin_options ), $this->copy_links ) );
 	}
 
 	/**
@@ -236,11 +245,45 @@ class Post_Duplicator {
 	/**
 	 * Wraps the function to create a copy for the Rewrite & Republish feature.
 	 *
+	 * It does not check whether the post can be rewritten: see create_rewrite_copy().
+	 *
 	 * @param WP_Post $post The original post object.
 	 *
 	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
 	 */
 	public function create_duplicate_for_rewrite_and_republish( WP_Post $post ) {
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Creates a copy of a post for the Rewrite & Republish feature.
+	 *
+	 * The copy is refused when Copy_Permissions::check_rewrite() refuses the post.
+	 * An earlier copy that was republished and stayed behind is deleted first.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when the copy is refused or fails.
+	 */
+	public function create_rewrite_copy( WP_Post $post ) {
+		$is_allowed = $this->copy_permissions->check_rewrite( $post );
+		if ( \is_wp_error( $is_allowed ) ) {
+			return $is_allowed;
+		}
+
+		$this->copy_links->delete_republished_copy( $post );
+
+		return $this->store_rewrite_copy( $post );
+	}
+
+	/**
+	 * Stores the copy of a post for the Rewrite & Republish feature, and the marks that tie the two together.
+	 *
+	 * @param WP_Post $post The original post object.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
+	 */
+	private function store_rewrite_copy( WP_Post $post ) {
 		$options  = [
 			'copy_title'      => true,
 			'copy_date'       => true,
@@ -248,6 +291,7 @@ class Post_Duplicator {
 			'copy_content'    => true,
 			'copy_excerpt'    => true,
 			'copy_author'     => true,
+			'copy_password'   => true,
 			'copy_menu_order' => true,
 			'use_filters'     => false,
 		];
@@ -567,7 +611,7 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Tells whether a result of create_copy() or create_duplicate_from_settings() says that the copy was refused.
+	 * Tells whether a result of create_copy(), create_rewrite_copy() or create_duplicate_from_settings() says that the copy was refused.
 	 *
 	 * @param int|WP_Error $result The result to check.
 	 *

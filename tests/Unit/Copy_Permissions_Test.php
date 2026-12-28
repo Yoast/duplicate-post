@@ -2,10 +2,12 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit;
 
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Error;
 use WP_Post;
+use WP_User;
 use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Post_Types;
@@ -47,6 +49,100 @@ final class Copy_Permissions_Test extends TestCase {
 		$this->post_types = Mockery::mock( Post_Types::class );
 		$this->copy_links = Mockery::mock( Copy_Links::class );
 		$this->instance   = new Copy_Permissions( $this->post_types, $this->copy_links );
+	}
+
+	/**
+	 * Tests that the class tells WordPress what the right to change the copy settings for a single copy needs.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::register_hooks
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks() {
+		Filters\expectAdded( 'map_meta_cap' )
+			->once()
+			->with( [ $this->instance, 'map_override_settings_capability' ], 10, 3 );
+
+		$this->instance->register_hooks();
+	}
+
+	/**
+	 * Tests that the right to change the copy settings for a single copy needs the right to manage the options of the site,
+	 * unless the right itself is stored for the user.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::map_override_settings_capability
+	 *
+	 * @dataProvider provide_users
+	 *
+	 * @param array<string, bool>|null $rights   The rights that are stored for the user and the roles of the user. Null for a user who does not exist.
+	 * @param array<int, string>       $expected The rights that are needed.
+	 *
+	 * @return void
+	 */
+	public function test_map_override_settings_capability( $rights, array $expected ) {
+		$user = false;
+		if ( $rights !== null ) {
+			$user          = Mockery::mock( WP_User::class );
+			$user->allcaps = $rights;
+		}
+
+		Functions\expect( 'get_userdata' )
+			->once()
+			->with( 7 )
+			->andReturn( $user );
+
+		$this->assertSame(
+			$expected,
+			$this->instance->map_override_settings_capability(
+				[ 'duplicate_post_override_settings' ],
+				'duplicate_post_override_settings',
+				7,
+			),
+		);
+	}
+
+	/**
+	 * Provides users, with the rights that each one needs to change the copy settings for a single copy.
+	 *
+	 * @return array<string, array{0: array<string, bool>|null, 1: array<int, string>}>
+	 */
+	public static function provide_users() {
+		return [
+			'a user without the right'               => [ [ 'edit_posts' => true ], [ 'manage_options' ] ],
+			'a user who was given the right'         => [ [ 'duplicate_post_override_settings' => true ], [ 'duplicate_post_override_settings' ] ],
+			'a user who was denied the right'        => [ [ 'duplicate_post_override_settings' => false ], [ 'manage_options' ] ],
+			'a user who does not exist'              => [ null, [ 'manage_options' ] ],
+		];
+	}
+
+	/**
+	 * Tests that every other right keeps what WordPress asks for it.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::map_override_settings_capability
+	 *
+	 * @dataProvider provide_other_rights
+	 *
+	 * @param array<int, string> $needed The rights that WordPress asks for so far.
+	 * @param string             $right  The right that WordPress asks about.
+	 *
+	 * @return void
+	 */
+	public function test_map_override_settings_capability_leaves_other_rights_alone( array $needed, $right ) {
+		Functions\expect( 'get_userdata' )->never();
+
+		$this->assertSame( $needed, $this->instance->map_override_settings_capability( $needed, $right, 7 ) );
+	}
+
+	/**
+	 * Provides other rights that WordPress asks about, with what each one needs.
+	 *
+	 * @return array<string, array{0: array<int, string>, 1: string}>
+	 */
+	public static function provide_other_rights() {
+		return [
+			'the right to copy posts'    => [ [ 'copy_posts' ], 'copy_posts' ],
+			'the right to edit one post' => [ [ 'edit_others_posts', 'edit_published_posts' ], 'edit_post' ],
+		];
 	}
 
 	/**
@@ -160,6 +256,145 @@ final class Copy_Permissions_Test extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( $expected_code, $result->get_error_code() );
 		$this->assertSame( $expected_message, $result->get_error_message() );
+	}
+
+	/**
+	 * Tests that a post can be rewritten when every rule allows it, and that the first rule that fails gives the reason.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Permissions::check_rewrite
+	 *
+	 * @dataProvider provide_posts_to_check_for_a_rewrite
+	 *
+	 * @param array<string, bool|string> $situation        What differs from a post that the user can rewrite.
+	 * @param string                     $expected_code    The code of the expected error. Empty when the post can be rewritten.
+	 * @param string                     $expected_message The message of the expected error.
+	 *
+	 * @return void
+	 */
+	public function test_check_rewrite( array $situation, $expected_code, $expected_message ) {
+		$situation = \array_merge(
+			[
+				'can copy'             => true,
+				'can edit'             => true,
+				'post type'            => 'post',
+				'is post type enabled' => true,
+				'is a rewrite copy'    => false,
+				'status'               => 'publish',
+				'has a rewrite copy'   => false,
+			],
+			$situation,
+		);
+
+		$this->stub_translations_of_the_plugin();
+		$this->stub_rights_of_the_user( $situation['can copy'], $situation['can edit'] );
+
+		$post              = $this->get_post();
+		$post->post_type   = $situation['post type'];
+		$post->post_status = $situation['status'];
+
+		$this->post_types
+			->allows( 'is_enabled' )
+			->with( $situation['post type'] )
+			->andReturn( $situation['is post type enabled'] );
+		$this->copy_links
+			->allows( 'is_rewrite_copy' )
+			->with( $post )
+			->andReturn( $situation['is a rewrite copy'] );
+		$this->copy_links
+			->allows( 'has_rewrite_copy' )
+			->with( $post )
+			->andReturn( $situation['has a rewrite copy'] );
+
+		$result = $this->instance->check_rewrite( $post );
+
+		if ( $expected_code === '' ) {
+			$this->assertTrue( $result );
+
+			return;
+		}
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( $expected_message, $result->get_error_message() );
+	}
+
+	/**
+	 * Provides posts to check for a rewrite, each with the expected answer.
+	 *
+	 * @return array<string, array{0: array<string, bool|string>, 1: string, 2: string}>
+	 */
+	public static function provide_posts_to_check_for_a_rewrite() {
+		$cannot_copy     = [ 'duplicate_post_cannot_copy', 'translated: Current user is not allowed to copy posts.' ];
+		$cannot_edit     = [ 'duplicate_post_cannot_edit', 'translated: You aren\'t allowed to duplicate this post' ];
+		$not_enabled     = [
+			'duplicate_post_post_type_not_enabled',
+			'translated: Copy features for this post type are not enabled in options page: book',
+		];
+		$is_rewrite_copy = [
+			'duplicate_post_is_rewrite_copy',
+			'translated: You cannot create a copy of a post which is intended for Rewrite & Republish.',
+		];
+		$not_published   = [
+			'duplicate_post_not_published',
+			'translated: You cannot create a copy for Rewrite & Republish if the original is not published.',
+		];
+		$has_copy        = [
+			'duplicate_post_has_rewrite_copy',
+			'translated: You cannot create a copy for Rewrite & Republish if the original already has a copy.',
+		];
+		$book            = [
+			'post type'            => 'book',
+			'is post type enabled' => false,
+		];
+
+		return [
+			'a post that the user can rewrite'             => [ [], '', '' ],
+			'the user may not copy posts'                  => [ [ 'can copy' => false ], ...$cannot_copy ],
+			'the user may not edit the post'               => [ [ 'can edit' => false ], ...$cannot_edit ],
+			'the post type is not enabled'                 => [ $book, ...$not_enabled ],
+			'an attachment, which has no exception for its post type' => [
+				[
+					'post type'            => 'attachment',
+					'is post type enabled' => false,
+				],
+				'duplicate_post_post_type_not_enabled',
+				'translated: Copy features for this post type are not enabled in options page: attachment',
+			],
+			'the post is a rewrite copy'                   => [ [ 'is a rewrite copy' => true ], ...$is_rewrite_copy ],
+			'the post is a draft'                          => [ [ 'status' => 'draft' ], ...$not_published ],
+			'the post is private'                          => [ [ 'status' => 'private' ], ...$not_published ],
+			'the post is scheduled'                        => [ [ 'status' => 'future' ], ...$not_published ],
+			'the post already has a rewrite copy'          => [ [ 'has a rewrite copy' => true ], ...$has_copy ],
+			'the right to copy comes before the right to edit' => [
+				[
+					'can copy' => false,
+					'can edit' => false,
+				],
+				...$cannot_copy,
+			],
+			'the right to edit comes before the post type' => [
+				\array_merge( $book, [ 'can edit' => false ] ),
+				...$cannot_edit,
+			],
+			'the post type comes before the rule about a rewrite copy' => [
+				\array_merge( $book, [ 'is a rewrite copy' => true ] ),
+				...$not_enabled,
+			],
+			'the rule about a rewrite copy comes before the status' => [
+				[
+					'is a rewrite copy' => true,
+					'status'            => 'draft',
+				],
+				...$is_rewrite_copy,
+			],
+			'the status comes before the rewrite copy that the post has' => [
+				[
+					'status'             => 'draft',
+					'has a rewrite copy' => true,
+				],
+				...$not_published,
+			],
+		];
 	}
 
 	/**

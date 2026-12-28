@@ -20,16 +20,20 @@ What is put back after a test: every setting that was changed for the test, with
 
 | Tests | What they describe |
 | --- | --- |
-| `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the settings page and the bulk actions. |
+| `Start_Up/` | What the plugin sets up when WordPress starts: the functions other code can call, the hooks and priorities at which the plugin takes part, the post status, the settings, the REST routes, the abilities, the settings page and the bulk actions. |
 | `Upgrade_Test` | What the first wp-admin page stores after an install or an update. |
 | `Activation_Test` | What the plugin stores when it is activated in a request that is not a wp-admin page, and that the user of that request can copy posts right away. |
 | `Saved_Roles_Test` | Which roles can copy posts after the Permissions tab is saved. |
-| `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test` | What a copy contains for each setting of the "What to copy" tab. |
-| `Copy_Details_Function_Test`, `Copy_Details_Bulk_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
+| `Copy_Settings_Function_Test`, `Copy_Settings_Bulk_Test`, `Copy_Settings_Route_Test` | What a copy contains for each setting of the "What to copy" tab. |
+| `Copy_Details_Function_Test`, `Copy_Details_Bulk_Test`, `Copy_Details_Route_Test` | The author and the status of a copy for users with different rights, copied comments, attachments and children, values inside custom fields, the order of terms, and what other code is told, can refuse, can change and can leave out during a copy. |
 | `Bulk_Clone_Test` | Which of the ticked posts the bulk action "Clone" copies, and which it passes over. Also that products get no bulk actions on a site where WooCommerce is active. |
-| `Rewrite_Start_Test`, `Scheduled_Republish_Test` | What a Rewrite & Republish stores when it starts, which ticked posts the bulk action passes over, and what happens when a rewrite is scheduled and when its moment arrives, with the texts of the earlier versions of the post. |
-| `Rest_Api_Test` | What happens when the block editor publishes, schedules or saves a rewrite copy, also for a page, a private copy, an original in the trash and a user who may not edit the original. Also the request that removes the link from a copy to its original. |
-| `Rewrite_Clean_Up_Test` | When a rewrite copy is deleted, and when its original is free to be rewritten again. |
+| `Rewrite_Start_Bulk_Test`, `Rewrite_Start_Route_Test`, `Scheduled_Republish_Test` | What a Rewrite & Republish stores when it starts, which ticked posts the bulk action passes over, that a rewrite needs no right to create posts of the post type, that the link "Rewrite & Republish" is refused for a post type that is not enabled, that a password stays on the original, and what happens when a rewrite is scheduled and when its moment arrives, with the texts of the earlier versions of the post. |
+| `Republish_Test` | What happens when a rewrite copy is published outside the REST API: by other code, in the classic editor, with "Quick Edit", with "Bulk edit" and by an ability. Also the second request of the block editor on a site with boxes below the editor, a new rewrite after a republished copy stayed behind, an original that WordPress does not store, and a user who may not edit the original. |
+| `Rest_Api_Test` | What happens when the block editor publishes, schedules or saves a rewrite copy, also for a page, a private copy, an original in the trash and a user who may not edit the original. Also the same request from a program, the parameter that asks to delete the copy, other code that publishes a copy inside another REST request, an original that WordPress does not store, and the request that removes the link from a copy to its original. |
+| `Copy_Info_Test` | What the plugin tells other software about a post: whether it is a copy, of which post, whether it has a rewrite copy, and whether the user can start a rewrite of it. Every case runs for the REST route, for the ability over its REST address and for the ability run from PHP: users with different rights, requests that are refused, and a site that never had the plugin. |
+| `Copy_Request_Test` | The copy that other software asks for: what the plugin answers and stores for a request with nothing more, with `draft` and with choices for this one copy, which requests it refuses with which status and code, a role that other code gave the right to change the settings, a child page that the user may not edit, and a site that never had the plugin. Every case runs for the REST route, for the ability over its REST address and for the ability run from PHP. Also the choices that only the REST route takes, and the text "false" and an object as input of the ability. |
+| `Rewrite_Request_Test` | The rewrite that other software asks for: what the plugin answers, which requests it refuses with which status and code, what the refusal says about a rewrite copy that exists already, a rewrite copy that WordPress does not store, a new rewrite after a republished copy stayed behind, and a site that never had the plugin. Every case runs for the REST route, for the ability over its REST address and for the ability run from PHP. Also an object as input of the ability. |
+| `Rewrite_Clean_Up_Test` | When a rewrite copy is deleted, goes to the trash or is a draft again, and when its original is free to be rewritten again. |
 | `Original_Reference_Test` | The box "Duplicate Post" of the classic editor, and its tick box that removes the link to the original: for which settings, which kind of save and which user. |
 | `Theme_Functions_Test` | The functions for theme authors, called from a page of the site. |
 | `Plugins_Screen_Test` | The links on the Plugins screen, and for whom and where the welcome notice is shown. |
@@ -43,30 +47,36 @@ What the plugin attaches to hooks is stated in two arrays. The first holds the f
 
 The second array has two limits. A hook and priority is listed once, however many parts of the plugin use it, so a part that disappears from a shared hook goes unnoticed here. The tests of the behaviour notice it. Code counts as code of the plugin when it is defined in a file of the plugin outside `vendor/`. Code that a library in `vendor/` attaches for the plugin is not listed.
 
-What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
+What the plugin registers with WordPress is stated in one array per kind: the post statuses, the settings, the REST routes, the abilities, the admin pages and the bulk actions. An admin page is stated by its menu, its name in the address and the right it asks for. Every menu entry that a plugin added counts: Duplicate Post is the only plugin on the test site that adds pages.
 
 When the plugin changes on purpose, change the arrays. The failure message of the test shows what differs.
 
-### Two ways to make a copy
+### Three ways to make a copy
 
-A test makes a copy with `copy_post()` of `Plugin_Entry_Points`. By default that is the documented function `duplicate_post_create_duplicate()`. A test class whose `get_way_to_copy()` answers "the bulk action" makes the copy the way a user does who ticks the post in the list and chooses "Clone".
+A test makes a copy with `copy_post()` of `Plugin_Entry_Points`. By default that is the documented function `duplicate_post_create_duplicate()`. A test class whose `get_way_to_copy()` answers "the bulk action" makes the copy the way a user does who ticks the post in the list and chooses "Clone". A test class whose `get_way_to_copy()` answers "the REST route" makes the copy the way other software does, with a request to `POST duplicate-post/v1/clone/<id>`. Such a class is a request to the REST API, not a wp-admin page.
 
-The tests of a copy are written once, in the base classes `Copy_Settings_TestCase`, `Copy_Details_TestCase` and `WPML_TestCase`. Each has two test classes that add nothing but the way to copy: the one with `Bulk` in its name uses the bulk action, the one with `Function` in its name the documented function. So both ways into a copy are held to the same checks.
+The tests of a copy are written once, in the base classes `Copy_Settings_TestCase`, `Copy_Details_TestCase` and `WPML_TestCase`. Each has a test class per way to copy: the one with `Bulk` in its name uses the bulk action, the one with `Route` in its name the REST route, the one with `Function` in its name the documented function. So the ways into a copy are held to the same checks. `WPML_TestCase` has no class for the REST route: a copy made outside wp-admin gets no translations.
 
-Three kinds of copy use the documented function in every class:
+Where the result of a copy depends on the way, a test states it for "the documented function" and for "the bulk action". A copy through the REST route follows the rules of the bulk action, so `get_way_with_the_same_results()` gives it the results of the bulk action.
 
-- A copy for which other code gives a status or a parent. The bulk action takes neither.
+Three kinds of copy can only be made with the documented function:
+
+- A copy for which other code gives a status or a parent. The bulk action and the REST route take neither.
 - A copy that the bulk action passes over or is not offered for: a post that carries the mark of a rewrite copy, a post type that is not enabled, an attachment, and a user who may not copy.
 - A copy of which the test checks what the documented function hands back or how it stops the request.
 
-A test of the last two kinds calls `copy_post_with_documented_function()`.
+The tests of these copies are in `Copy_Details_Function_Test` itself, so they run once. A request to the REST API does not load the documented function. In `WPML_TestCase` such a test calls `copy_post_with_documented_function()`.
+
+### Two ways to start a rewrite
+
+The tests about what a started rewrite stores are written once, in the base class `Rewrite_Start_TestCase`. `Rewrite_Start_Bulk_Test` runs them with the bulk action "Rewrite & Republish" on a wp-admin page, and `Rewrite_Start_Route_Test` with a request to `POST duplicate-post/v1/rewrite/<id>`. Each of the two classes says in `ask_to_start_rewrite()` how it asks for the rewrite and what the answer looks like. The tests about what the bulk action and the link in wp-admin answer are in `Rewrite_Start_Bulk_Test` itself, so they run once.
 
 ## What the tests do not cover
 
 Not tested here, and checked by browser tests that live outside this repository:
 
 - What the user sees: labels, the layout of the settings page, the bulk actions in the dropdown, the ticked roles, and how the welcome notice looks.
-- Requests that end in a redirect: the links "New Draft", "Clone" and "Rewrite & Republish" in wp-admin, and a republish from the classic editor.
+- Requests that end in a redirect: the links "New Draft", "Clone" and "Rewrite & Republish" in wp-admin. For a republish from the classic editor, `Republish_Test` checks the address of the redirect and what is stored, and not the redirect itself.
 
 Tested only by the older tests in `tests/WP/`. Those tests create the objects of the plugin themselves and call them directly, and not through a normal start of the plugin, so they change when the classes change:
 
@@ -77,6 +87,7 @@ The older tests also create the objects that answer the REST route and the save 
 Not tested anywhere in `tests/WP/`:
 
 - Sending the settings form. The tests store the settings directly and then start a fresh request.
+- The WP-CLI commands. WP-CLI is not loaded in these tests. The unit tests check the commands with stand-ins for the classes of WP-CLI.
 - The welcome notice on a site that is part of a network. The tests only check the cases in which no notice is shown.
 - The real Jetpack and WPML. The stand-ins only do what the plugin asks of them.
 - The scripts for the block editor, the classic editor and Elementor, and the notices and links that the plugin prints on the screens of wp-admin.
