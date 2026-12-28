@@ -202,6 +202,10 @@ class Get_Info_Ability {
 					'required'             => [ 'id', 'title', 'status', 'scheduled_date', 'scheduled_date_gmt', 'can_edit' ],
 					'additionalProperties' => false,
 				],
+				'can_be_rewritten' => [
+					'type'        => 'boolean',
+					'description' => \__( 'Whether the user can start a Rewrite & Republish of the post.', 'duplicate-post' ),
+				],
 			],
 			'required'             => [
 				'id',
@@ -212,6 +216,7 @@ class Get_Info_Ability {
 				'original',
 				'has_rewrite_copy',
 				'rewrite_copy',
+				'can_be_rewritten',
 			],
 			'additionalProperties' => false,
 		];
