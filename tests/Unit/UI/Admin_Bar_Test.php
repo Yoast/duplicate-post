@@ -205,6 +205,12 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->andReturn( $can_be_rewritten );
 
+		$this->copy_links
+			->allows( 'get_rewrite_copy' )
+			->with( $post )
+			->andReturnNull()
+			->byDefault();
+
 		$this->link_builder
 			->allows( 'build_new_draft_link' )
 			->with( $post )
@@ -391,6 +397,64 @@ final class Admin_Bar_Test extends TestCase {
 	}
 
 	/**
+	 * Tests when the admin bar gets the "Edit Rewritten Post" link.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
+	 *
+	 * @dataProvider provide_rewrite_copies
+	 *
+	 * @param string      $copy_status The status of the Rewrite & Republish copy.
+	 * @param string|null $edit_link   The edit link of the copy, null when the user cannot edit it.
+	 * @param int         $expected    How many times the link is added.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_render_edit_rewritten_post_link( $copy_status, $edit_link, $expected ) {
+		Monkey\Functions\when( '\is_admin_bar_showing' )
+			->justReturn( true );
+		Monkey\Functions\when( '\get_edit_post_link' )
+			->justReturn( $edit_link );
+
+		$post         = $this->stub_request();
+		$wp_admin_bar = $this->stub_admin_bar( $post, '0', '0' );
+
+		$copy              = Mockery::mock( WP_Post::class );
+		$copy->ID          = 456;
+		$copy->post_status = $copy_status;
+
+		$this->copy_links
+			->expects( 'get_rewrite_copy' )
+			->with( $post )
+			->andReturn( $copy );
+
+		$wp_admin_bar
+			->expects( 'add_menu' )
+			->times( $expected )
+			->with(
+				[
+					'id'    => 'edit-rewrite-republish',
+					'title' => 'Edit Rewritten Post',
+					'href'  => $edit_link,
+				],
+			);
+
+		$this->instance->admin_bar_render();
+	}
+
+	/**
+	 * Provides Rewrite & Republish copies, with how many links the admin bar gets for them.
+	 *
+	 * @return array<string, array<int, string|int|null>>
+	 */
+	public static function provide_rewrite_copies() {
+		return [
+			'a copy that can be edited'    => [ 'dp-rewrite-republish', 'http://example.com/edit-copy', 1 ],
+			'a copy in the trash'          => [ 'trash', 'http://example.com/edit-copy', 0 ],
+			'a copy that cannot be edited' => [ 'dp-rewrite-republish', null, 0 ],
+		];
+	}
+
+	/**
 	 * Tests that the admin bar gets its entries on each request that has a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
@@ -409,11 +473,6 @@ final class Admin_Bar_Test extends TestCase {
 
 		$post         = $this->stub_request( $changes );
 		$wp_admin_bar = $this->stub_admin_bar( $post );
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnNull();
 
 		$wp_admin_bar
 			->expects( 'add_menu' )
@@ -441,211 +500,6 @@ final class Admin_Bar_Test extends TestCase {
 
 		$post         = $this->stub_request( $changes );
 		$wp_admin_bar = $this->stub_admin_bar( $post );
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturnNull();
-
-		$wp_admin_bar
-			->expects( 'add_menu' )
-			->once();
-
-		$this->instance->admin_bar_render();
-
-		// Clean up after the test.
-		unset( $GLOBALS['wp_admin_bar'] );
-	}
-
-	/**
-	 * Tests that the "Edit Rewritten Post" link is added when a copy exists.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_admin_bar_render_adds_edit_rewritten_post_link() {
-		$this->stubTranslationFunctions();
-
-		global $wp_admin_bar;
-		$wp_admin_bar      = Mockery::mock( WP_Admin_Bar::class );
-		$post              = Mockery::mock( WP_Post::class );
-		$post->post_status = 'publish';
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 456;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		Monkey\Functions\expect( '\is_admin_bar_showing' )
-			->andReturn( true );
-
-		$this->instance
-			->expects( 'get_current_post' )
-			->andReturn( $post );
-
-		$this->link_builder
-			->expects( 'build_new_draft_link' )
-			->with( $post );
-
-		$this->link_builder
-			->expects( 'build_rewrite_and_republish_link' )
-			->never();
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'new_draft' )
-			->once()
-			->andReturn( '1' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'rewrite_republish' )
-			->once()
-			->andReturn( '0' );
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\expect( '\get_edit_post_link' )
-			->with( $copy->ID )
-			->andReturn( 'http://example.com/wp-admin/post.php?post=456&action=edit' );
-
-		$nodes = [];
-
-		$wp_admin_bar
-			->expects( 'add_menu' )
-			->twice()
-			->andReturnUsing(
-				static function ( $args ) use ( &$nodes ) {
-					$nodes[] = $args;
-				},
-			);
-
-		$this->instance->admin_bar_render();
-
-		$this->assertSame( 'edit-rewrite-republish', $nodes[1]['id'] );
-		$this->assertSame( 'Edit Rewritten Post', $nodes[1]['title'] );
-		$this->assertSame( 'http://example.com/wp-admin/post.php?post=456&action=edit', $nodes[1]['href'] );
-
-		// Clean up after the test.
-		unset( $GLOBALS['wp_admin_bar'] );
-	}
-
-	/**
-	 * Tests that no "Edit Rewritten Post" link is added for a trashed copy.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_admin_bar_render_does_not_add_link_for_trashed_copy() {
-		$this->stubTranslationFunctions();
-
-		global $wp_admin_bar;
-		$wp_admin_bar      = Mockery::mock( WP_Admin_Bar::class );
-		$post              = Mockery::mock( WP_Post::class );
-		$post->post_status = 'publish';
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 456;
-		$copy->post_status = 'trash';
-
-		Monkey\Functions\expect( '\is_admin_bar_showing' )
-			->andReturn( true );
-
-		$this->instance
-			->expects( 'get_current_post' )
-			->andReturn( $post );
-
-		$this->link_builder
-			->expects( 'build_new_draft_link' )
-			->with( $post );
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'new_draft' )
-			->once()
-			->andReturn( '1' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'rewrite_republish' )
-			->once()
-			->andReturn( '0' );
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\expect( '\get_edit_post_link' )
-			->never();
-
-		$wp_admin_bar
-			->expects( 'add_menu' )
-			->once();
-
-		$this->instance->admin_bar_render();
-
-		// Clean up after the test.
-		unset( $GLOBALS['wp_admin_bar'] );
-	}
-
-	/**
-	 * Tests that no "Edit Rewritten Post" link is added when the copy cannot be edited.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_admin_bar_render_does_not_add_link_when_copy_is_not_editable() {
-		$this->stubTranslationFunctions();
-
-		global $wp_admin_bar;
-		$wp_admin_bar      = Mockery::mock( WP_Admin_Bar::class );
-		$post              = Mockery::mock( WP_Post::class );
-		$post->post_status = 'publish';
-		$copy              = Mockery::mock( WP_Post::class );
-		$copy->ID          = 456;
-		$copy->post_status = 'dp-rewrite-republish';
-
-		Monkey\Functions\expect( '\is_admin_bar_showing' )
-			->andReturn( true );
-
-		$this->instance
-			->expects( 'get_current_post' )
-			->andReturn( $post );
-
-		$this->link_builder
-			->expects( 'build_new_draft_link' )
-			->with( $post );
-
-		$utils = Mockery::mock( 'alias:\Yoast\WP\Duplicate_Post\Utils' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'new_draft' )
-			->once()
-			->andReturn( '1' );
-
-		$utils->expects( 'get_option' )
-			->with( 'duplicate_post_show_link', 'rewrite_republish' )
-			->once()
-			->andReturn( '0' );
-
-		$this->permissions_helper
-			->expects( 'get_rewrite_and_republish_copy' )
-			->with( $post )
-			->andReturn( $copy );
-
-		Monkey\Functions\expect( '\get_edit_post_link' )
-			->with( $copy->ID )
-			->andReturn( '' );
 
 		$wp_admin_bar
 			->expects( 'add_menu' )

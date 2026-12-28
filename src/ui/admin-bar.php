@@ -150,7 +150,7 @@ class Admin_Bar {
 			}
 		}
 
-		$copy = $this->permissions_helper->get_rewrite_and_republish_copy( $post );
+		$copy = $this->copy_links->get_rewrite_copy( $post );
 
 		if ( $copy instanceof WP_Post && $copy->post_status !== 'trash' ) {
 			$edit_copy_link = \get_edit_post_link( $copy->ID );
