@@ -56,7 +56,26 @@ class Post_Duplicator {
 		'increase_menu_order_by',
 		'meta_excludelist',
 		'taxonomies_excludelist',
-		'use_filters',
+	];
+
+	/**
+	 * What a Rewrite & Republish copy gets from the values of the original. The settings of the plugin do not change it.
+	 *
+	 * @var array<string, bool|string|null>
+	 */
+	private const REWRITE_OPTIONS = [
+		'copy_title'             => true,
+		'copy_date'              => true,
+		'copy_status'            => false,
+		'copy_name'              => false,
+		'copy_excerpt'           => true,
+		'copy_content'           => true,
+		'copy_author'            => true,
+		'copy_password'          => true,
+		'copy_menu_order'        => true,
+		'title_prefix'           => '',
+		'title_suffix'           => '',
+		'increase_menu_order_by' => null,
 	];
 
 	/**
@@ -141,86 +160,6 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Creates a copy of a post object, accordingly to an options array.
-	 *
-	 * @param WP_Post $post    The original post object.
-	 * @param array   $options The options overriding the default ones.
-	 *
-	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
-	 */
-	public function create_duplicate( WP_Post $post, array $options = [] ) {
-		$defaults = $this->get_default_copy_options();
-		$options  = \wp_parse_args( $options, $defaults );
-
-		$title           = '';
-		$new_post_status = $post->post_status;
-		if ( $post->post_type !== 'attachment' ) {
-			$title           = $this->get_copy_title( $post, $options );
-			$new_post_status = $this->get_copy_status( $post, $options );
-		}
-
-		$new_post_author_id = $this->get_copy_author( $post, $options );
-
-		$menu_order = 0;
-		if ( $options['copy_menu_order'] ) {
-			$menu_order = $post->menu_order;
-		}
-
-		if ( ! empty( $options['increase_menu_order_by'] ) && \is_numeric( $options['increase_menu_order_by'] ) ) {
-			$menu_order += (int) $options['increase_menu_order_by'];
-		}
-
-		$new_post = [
-			'post_author'           => $new_post_author_id,
-			'post_content'          => ( $options['copy_content'] ) ? $post->post_content : '',
-			'post_content_filtered' => ( $options['copy_content'] ) ? $post->post_content_filtered : '',
-			'post_title'            => $title,
-			'post_excerpt'          => ( $options['copy_excerpt'] ) ? $post->post_excerpt : '',
-			'post_status'           => $new_post_status,
-			'post_type'             => $post->post_type,
-			'comment_status'        => $post->comment_status,
-			'ping_status'           => $post->ping_status,
-			'post_password'         => ( $options['copy_password'] ) ? $post->post_password : '',
-			'post_name'             => ( $options['copy_name'] ) ? $post->post_name : '',
-			'post_parent'           => empty( $options['parent_id'] ) ? $post->post_parent : $options['parent_id'],
-			'menu_order'            => $menu_order,
-			'post_mime_type'        => $post->post_mime_type,
-		];
-
-		if ( $options['copy_date'] ) {
-			$new_post_date             = $post->post_date;
-			$new_post['post_date']     = $new_post_date;
-			$new_post['post_date_gmt'] = \get_gmt_from_date( $new_post_date );
-			\add_filter( 'wp_insert_post_data', [ $this, 'set_modified' ], 1, 1 );
-		}
-
-		if ( $options['use_filters'] ) {
-			/**
-			 * Filter new post values.
-			 *
-			 * @param array   $new_post New post values.
-			 * @param WP_Post $post     Original post object.
-			 *
-			 * @return array
-			 */
-			$new_post = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
-		}
-
-		$new_post_id = \wp_insert_post( \wp_slash( $new_post ), true );
-
-		if ( $options['copy_date'] ) {
-			\remove_filter( 'wp_insert_post_data', [ $this, 'set_modified' ], 1 );
-		}
-
-		if ( ! \is_wp_error( $new_post_id ) ) {
-			\delete_post_meta( $new_post_id, '_dp_original' );
-			\add_post_meta( $new_post_id, '_dp_original', $post->ID );
-		}
-
-		return $new_post_id;
-	}
-
-	/**
 	 * Modifies the post data to set the modified date to now.
 	 *
 	 * This is needed for the Block editor when a post is copied with its date,
@@ -279,29 +218,108 @@ class Post_Duplicator {
 	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
 	 */
 	private function store_rewrite_copy( WP_Post $post ) {
-		$options  = [
-			'copy_title'      => true,
-			'copy_date'       => true,
-			'copy_name'       => false,
-			'copy_content'    => true,
-			'copy_excerpt'    => true,
-			'copy_author'     => true,
-			'copy_password'   => true,
-			'copy_menu_order' => true,
-			'use_filters'     => false,
-		];
-		$defaults = $this->get_default_copy_options();
-		$options  = \wp_parse_args( $options, $defaults );
+		/**
+		 * Fires before the Rewrite & Republish copy of a post is made.
+		 *
+		 * @since 4.8
+		 *
+		 * @param WP_Post $post The original post object.
+		 */
+		\do_action( 'duplicate_post_before_rewriting', $post );
 
-		$new_post_id = $this->create_duplicate( $post, $options );
+		/**
+		 * Filters the names of the custom fields that a Rewrite & Republish copy does not get.
+		 *
+		 * A name can contain the wildcard *, which stands for any number of letters, digits and underscores.
+		 * The custom fields that the plugin and the editor keep for one post are left out in any case.
+		 *
+		 * @since 4.8
+		 *
+		 * @param array<string> $meta_excludelist The names of the custom fields to leave out. Empty by default.
+		 * @param WP_Post       $post             The original post object.
+		 *
+		 * @return array<string>
+		 */
+		$meta_excludelist = \apply_filters( 'duplicate_post_rewrite_excludelist_filter', [], $post );
+
+		/**
+		 * Filters the names of the taxonomies of which a Rewrite & Republish copy does not get the terms.
+		 *
+		 * The republish replaces the terms of the original with those of the copy, also when the copy has none.
+		 *
+		 * @since 4.8
+		 *
+		 * @param array<string> $taxonomies_excludelist The names of the taxonomies to leave out. Empty by default.
+		 * @param WP_Post       $post                   The original post object.
+		 *
+		 * @return array<string>
+		 */
+		$taxonomies_excludelist = \apply_filters( 'duplicate_post_rewrite_taxonomies_excludelist_filter', [], $post );
+
+		$new_post    = $this->get_new_post_from_settings( $post, '', '', self::REWRITE_OPTIONS );
+		$new_post_id = $this->insert_copy( $new_post, $post, true );
 
 		if ( ! \is_wp_error( $new_post_id ) ) {
-			$this->copy_post_taxonomies( $new_post_id, $post, $options );
-			$this->copy_post_meta_info( $new_post_id, $post, $options );
+			$this->replace_taxonomies( $new_post_id, $post, $this->get_list( $taxonomies_excludelist ) );
+			$this->replace_custom_fields( $new_post_id, $post, $this->get_list( $meta_excludelist ) );
 
 			\update_post_meta( $new_post_id, '_dp_is_rewrite_republish_copy', 1 );
 			\update_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', $new_post_id );
 			\update_post_meta( $new_post_id, '_dp_creation_date_gmt', \current_time( 'mysql', 1 ) );
+
+			/**
+			 * Fires after the Rewrite & Republish copy of a post is stored with its custom fields, its taxonomies and its marks.
+			 *
+			 * @since 4.8
+			 *
+			 * @param int     $new_post_id The ID of the Rewrite & Republish copy.
+			 * @param WP_Post $post        The original post object.
+			 */
+			\do_action( 'duplicate_post_rewrite_copy_created', $new_post_id, $post );
+		}
+
+		return $new_post_id;
+	}
+
+	/**
+	 * Gives the original the terms and the custom fields of its Rewrite & Republish copy.
+	 *
+	 * For every taxonomy of the post type, the terms of the original are replaced with those of the copy. A custom field that the copy
+	 * does not have stays on the original as it is.
+	 *
+	 * @param WP_Post $copy     The Rewrite & Republish copy.
+	 * @param WP_Post $original The original post object.
+	 *
+	 * @return void
+	 */
+	public function copy_to_original( WP_Post $copy, WP_Post $original ) {
+		$this->replace_taxonomies( $original->ID, $copy, [] );
+		$this->replace_custom_fields( $original->ID, $copy, [] );
+	}
+
+	/**
+	 * Stores a new post, and on it which post it was made from.
+	 *
+	 * @param array<string, int|string> $new_post     The values for the new post.
+	 * @param WP_Post                   $post         The original post object.
+	 * @param bool                      $set_modified Whether the modified date is the current moment instead of the date of the new post.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object when WordPress does not store the copy.
+	 */
+	private function insert_copy( array $new_post, WP_Post $post, $set_modified ) {
+		if ( $set_modified ) {
+			\add_filter( 'wp_insert_post_data', [ $this, 'set_modified' ], 1, 1 );
+		}
+
+		$new_post_id = \wp_insert_post( \wp_slash( $new_post ), true );
+
+		if ( $set_modified ) {
+			\remove_filter( 'wp_insert_post_data', [ $this, 'set_modified' ], 1 );
+		}
+
+		if ( ! \is_wp_error( $new_post_id ) ) {
+			\delete_post_meta( $new_post_id, '_dp_original' );
+			\add_post_meta( $new_post_id, '_dp_original', $post->ID );
 		}
 
 		return $new_post_id;
@@ -323,7 +341,7 @@ class Post_Duplicator {
 	 *
 	 * @param WP_Post                                           $post    The original post object.
 	 * @param array<string, bool|int|string|array<int, string>> $options Optional. The options of this copy, by name. An entry with
-	 *                                                                   a name that is not an option is ignored, and so is use_filters.
+	 *                                                                   a name that is not an option is ignored.
 	 * @param string                                            $status  Optional. An empty string to let the options decide the
 	 *                                                                   status of the copy, 'draft' to always get a draft.
 	 *
@@ -338,7 +356,6 @@ class Post_Duplicator {
 		}
 
 		$options = \array_intersect_key( $options, \array_flip( self::COPY_OPTION_NAMES ) );
-		unset( $options['use_filters'] );
 
 		return $this->copy_with_checks( $post, $status, '', $options );
 	}
@@ -719,10 +736,15 @@ class Post_Duplicator {
 		}
 
 		if ( $options['copy_taxonomies'] ) {
-			$this->copy_post_taxonomies( $new_id, $post, $options );
+			$this->copy_taxonomies_from_settings( $new_id, $post, $options );
 		}
 		elseif ( $options['copy_format'] ) {
-			$this->copy_terms( $new_id, $post, \array_intersect( $this->get_taxonomies_of_post_type( $post ), [ 'post_format' ] ), $options );
+			$this->copy_terms(
+				$new_id,
+				$post,
+				\array_intersect( $this->get_taxonomies_of_post_type( $post ), [ 'post_format' ] ),
+				$this->get_taxonomies_excludelist( $post, $options ),
+			);
 		}
 	}
 
@@ -736,10 +758,54 @@ class Post_Duplicator {
 	 * @return void
 	 */
 	public function copy_post_taxonomies( $new_id, $post, $options ) {
-		// Clear default category (added by wp_insert_post).
-		\wp_set_object_terms( $new_id, [], 'category' );
+		$this->copy_taxonomies_from_settings( $new_id, $post, $options, (bool) ( $options['use_filters'] ?? true ) );
+	}
 
-		$this->copy_terms( $new_id, $post, $this->get_taxonomies_of_post_type( $post ), $options );
+	/**
+	 * Replaces the terms of a copy with those of its original, for the taxonomies that the options and the filter of a copy do not leave out.
+	 *
+	 * @param int                               $new_id     The new post ID.
+	 * @param WP_Post                           $post       The original post object.
+	 * @param array<string, bool|array<string>> $options    The options array.
+	 * @param bool                              $run_filter Optional. Whether the filter of a copy runs. Default true.
+	 *
+	 * @return void
+	 */
+	private function copy_taxonomies_from_settings( $new_id, $post, $options, $run_filter = true ) {
+		$this->clear_default_category( $new_id );
+
+		$this->copy_terms(
+			$new_id,
+			$post,
+			$this->get_taxonomies_of_post_type( $post ),
+			$this->get_taxonomies_excludelist( $post, $options, $run_filter ),
+		);
+	}
+
+	/**
+	 * Replaces the terms of a post with those of another post, for the taxonomies that are not in the excludelist.
+	 *
+	 * @param int           $new_id                 The ID of the post that gets the terms.
+	 * @param WP_Post       $post                   The post that is read.
+	 * @param array<string> $taxonomies_excludelist The taxonomies excludelist.
+	 *
+	 * @return void
+	 */
+	private function replace_taxonomies( $new_id, $post, array $taxonomies_excludelist ) {
+		$this->clear_default_category( $new_id );
+
+		$this->copy_terms( $new_id, $post, $this->get_taxonomies_of_post_type( $post ), $taxonomies_excludelist );
+	}
+
+	/**
+	 * Removes the categories of a post: wp_insert_post() gives a new post the default category.
+	 *
+	 * @param int $post_id The ID of the post.
+	 *
+	 * @return void
+	 */
+	private function clear_default_category( $post_id ) {
+		\wp_set_object_terms( $post_id, [], 'category' );
 	}
 
 	/**
@@ -760,36 +826,47 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Copies the terms of a post to another post, for the taxonomies that are not in the excludelist.
+	 * Returns the taxonomies to leave out of a copy, from the options and the filter of a copy.
 	 *
-	 * @param int                               $new_id          New post ID.
-	 * @param WP_Post                           $post            The original post object.
-	 * @param array<string>                     $post_taxonomies The names of the taxonomies of the post type.
-	 * @param array<string, bool|array<string>> $options         The options array.
+	 * @param WP_Post                           $post       The original post object.
+	 * @param array<string, bool|array<string>> $options    The options array.
+	 * @param bool                              $run_filter Optional. Whether the filter of a copy runs. Default true.
 	 *
-	 * @return void
+	 * @return array<string> The names of the taxonomies.
 	 */
-	private function copy_terms( $new_id, $post, $post_taxonomies, $options ) {
-		$taxonomies_excludelist = $options['taxonomies_excludelist'];
-		if ( ! \is_array( $taxonomies_excludelist ) ) {
-			$taxonomies_excludelist = [];
-		}
+	private function get_taxonomies_excludelist( $post, $options, $run_filter = true ) {
+		$taxonomies_excludelist = $this->get_list( $options['taxonomies_excludelist'] );
 
 		if ( ! $options['copy_format'] ) {
 			$taxonomies_excludelist[] = 'post_format';
 		}
 
-		if ( $options['use_filters'] ) {
-			/**
-			 * Filters the taxonomy excludelist when copying a post.
-			 *
-			 * @param array $taxonomies_excludelist The taxonomy excludelist from the options.
-			 *
-			 * @return array
-			 */
-			$taxonomies_excludelist = \apply_filters( 'duplicate_post_taxonomies_excludelist_filter', $taxonomies_excludelist );
+		if ( ! $run_filter ) {
+			return $taxonomies_excludelist;
 		}
 
+		/**
+		 * Filters the taxonomy excludelist when copying a post.
+		 *
+		 * @param array   $taxonomies_excludelist The taxonomy excludelist from the options.
+		 * @param WP_Post $post                   The original post object. Since 4.8.
+		 *
+		 * @return array
+		 */
+		return \apply_filters( 'duplicate_post_taxonomies_excludelist_filter', $taxonomies_excludelist, $post );
+	}
+
+	/**
+	 * Copies the terms of a post to another post, for the taxonomies that are not in the excludelist.
+	 *
+	 * @param int           $new_id                 New post ID.
+	 * @param WP_Post       $post                   The original post object.
+	 * @param array<string> $post_taxonomies        The names of the taxonomies of the post type.
+	 * @param array<string> $taxonomies_excludelist The taxonomies excludelist.
+	 *
+	 * @return void
+	 */
+	private function copy_terms( $new_id, $post, $post_taxonomies, $taxonomies_excludelist ) {
 		$post_taxonomies = \array_diff( $post_taxonomies, $taxonomies_excludelist );
 
 		foreach ( $post_taxonomies as $taxonomy ) {
@@ -801,37 +878,6 @@ class Post_Duplicator {
 			}
 			\wp_set_object_terms( $new_id, $terms, $taxonomy );
 		}
-	}
-
-	/**
-	 * Copies the meta information of a post to another post.
-	 *
-	 * @param int     $new_id  The new post ID.
-	 * @param WP_Post $post    The original post object.
-	 * @param array   $options The options array.
-	 *
-	 * @return void
-	 */
-	public function copy_post_meta_info( $new_id, $post, $options ) {
-		$post_meta_keys = \get_post_custom_keys( $post->ID );
-		if ( empty( $post_meta_keys ) ) {
-			return;
-		}
-		$meta_excludelist = $options['meta_excludelist'];
-		if ( ! \is_array( $meta_excludelist ) ) {
-			$meta_excludelist = [];
-		}
-		$meta_excludelist = \array_merge( $meta_excludelist, self::INTERNAL_META_NAMES );
-		if ( ! $options['copy_template'] ) {
-			$meta_excludelist[] = '_wp_page_template';
-		}
-		if ( ! $options['copy_thumbnail'] ) {
-			$meta_excludelist[] = '_thumbnail_id';
-		}
-
-		$meta_keys = $this->get_meta_keys_to_copy( $post_meta_keys, $meta_excludelist, $options['use_filters'], '#^%s$#' );
-
-		$this->copy_meta_values( $new_id, $post, $meta_keys, true );
 	}
 
 	/**
@@ -863,10 +909,7 @@ class Post_Duplicator {
 		if ( empty( $post_meta_keys ) ) {
 			return;
 		}
-		$meta_excludelist = $options['meta_excludelist'];
-		if ( ! \is_array( $meta_excludelist ) ) {
-			$meta_excludelist = [];
-		}
+		$meta_excludelist   = $this->get_list( $options['meta_excludelist'] );
 		$meta_excludelist[] = '_edit_lock'; // Edit lock.
 		$meta_excludelist[] = '_edit_last'; // Edit lock.
 		$meta_excludelist[] = '_dp_is_rewrite_republish_copy';
@@ -878,7 +921,7 @@ class Post_Duplicator {
 			$meta_excludelist[] = '_thumbnail_id';
 		}
 
-		$meta_keys = $this->get_meta_keys_to_copy( $post_meta_keys, $meta_excludelist, true, '#^(%s)$#' );
+		$meta_keys = $this->get_meta_keys_to_copy( $post, $post_meta_keys, $meta_excludelist );
 		if ( $only_names !== null ) {
 			$meta_keys = \array_intersect( $meta_keys, $only_names );
 		}
@@ -1177,7 +1220,6 @@ class Post_Duplicator {
 			'increase_menu_order_by' => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),
 			'meta_excludelist'       => $meta_excludelist,
 			'taxonomies_excludelist' => $taxonomies_excludelist,
-			'use_filters'            => true,
 		];
 	}
 
@@ -1327,55 +1369,98 @@ class Post_Duplicator {
 	}
 
 	/**
-	 * Returns the names of the meta fields to copy, with the ones in the excludelist removed.
+	 * Replaces the custom fields of a post with those of another post, without the ones in the excludelist and the ones that
+	 * belong to one post alone.
 	 *
+	 * @param int           $new_id           The ID of the post that gets the custom fields.
+	 * @param WP_Post       $post             The post that is read.
+	 * @param array<string> $meta_excludelist The meta fields excludelist.
+	 *
+	 * @return void
+	 */
+	private function replace_custom_fields( $new_id, $post, array $meta_excludelist ) {
+		$post_meta_keys = \get_post_custom_keys( $post->ID );
+		if ( empty( $post_meta_keys ) ) {
+			return;
+		}
+
+		$meta_keys = \array_diff( $this->remove_excluded_meta_keys( $post_meta_keys, $meta_excludelist ), self::INTERNAL_META_NAMES );
+
+		$this->copy_meta_values( $new_id, $post, $meta_keys, true );
+	}
+
+	/**
+	 * Returns the names of the meta fields to copy, after the two filters of a copy, with the ones in the excludelist removed.
+	 *
+	 * @param WP_Post       $post             The original post object.
 	 * @param array<string> $post_meta_keys   The names of the meta fields of the original post.
 	 * @param array<string> $meta_excludelist The meta fields excludelist.
-	 * @param bool          $use_filters      Whether the filters are applied.
-	 * @param string        $wildcard_pattern The regular expression for an excludelist with a wildcard,
+	 * @param string        $wildcard_pattern Optional. The regular expression for an excludelist with a wildcard,
 	 *                                        with %s in the place of the names.
 	 *
 	 * @return array<string> The names of the meta fields to copy.
 	 */
-	private function get_meta_keys_to_copy( $post_meta_keys, $meta_excludelist, $use_filters, $wildcard_pattern ) {
-		if ( $use_filters ) {
-			/**
-			 * Filters the meta fields excludelist when copying a post.
-			 *
-			 * @param array $meta_excludelist The meta fields excludelist from the options.
-			 *
-			 * @return array
-			 */
-			$meta_excludelist = \apply_filters( 'duplicate_post_excludelist_filter', $meta_excludelist );
-		}
+	private function get_meta_keys_to_copy( $post, $post_meta_keys, $meta_excludelist, $wildcard_pattern = '#^(%s)$#' ) {
+		/**
+		 * Filters the meta fields excludelist when copying a post.
+		 *
+		 * @param array   $meta_excludelist The meta fields excludelist from the options.
+		 * @param WP_Post $post             The original post object. Since 4.8.
+		 *
+		 * @return array
+		 */
+		$meta_excludelist = \apply_filters( 'duplicate_post_excludelist_filter', $meta_excludelist, $post );
 
+		$meta_keys = $this->remove_excluded_meta_keys( $post_meta_keys, $meta_excludelist, $wildcard_pattern );
+
+		/**
+		 * Filters the list of meta fields names when copying a post.
+		 *
+		 * @param array   $meta_keys The list of meta fields name, with the ones in the excludelist already removed.
+		 * @param WP_Post $post      The original post object. Since 4.8.
+		 *
+		 * @return array
+		 */
+		return \apply_filters( 'duplicate_post_meta_keys_filter', $meta_keys, $post );
+	}
+
+	/**
+	 * Removes the names in an excludelist from the names of meta fields.
+	 *
+	 * @param array<string> $post_meta_keys   The names of the meta fields.
+	 * @param array<string> $meta_excludelist The meta fields excludelist. A name can contain the wildcard *.
+	 * @param string        $wildcard_pattern Optional. The regular expression for an excludelist with a wildcard,
+	 *                                        with %s in the place of the names.
+	 *
+	 * @return array<string> The names that are left.
+	 */
+	private function remove_excluded_meta_keys( $post_meta_keys, $meta_excludelist, $wildcard_pattern = '#^(%s)$#' ) {
 		$meta_excludelist_string = '(' . \implode( ')|(', $meta_excludelist ) . ')';
-		if ( \strpos( $meta_excludelist_string, '*' ) !== false ) {
-			$meta_excludelist_string = \str_replace( [ '*' ], [ '[a-zA-Z0-9_]*' ], $meta_excludelist_string );
+		if ( \strpos( $meta_excludelist_string, '*' ) === false ) {
+			return \array_diff( $post_meta_keys, $meta_excludelist );
+		}
 
-			$meta_keys = [];
-			foreach ( $post_meta_keys as $meta_key ) {
-				if ( ! \preg_match( \sprintf( $wildcard_pattern, $meta_excludelist_string ), $meta_key ) ) {
-					$meta_keys[] = $meta_key;
-				}
+		$meta_excludelist_string = \str_replace( [ '*' ], [ '[a-zA-Z0-9_]*' ], $meta_excludelist_string );
+
+		$meta_keys = [];
+		foreach ( $post_meta_keys as $meta_key ) {
+			if ( ! \preg_match( \sprintf( $wildcard_pattern, $meta_excludelist_string ), $meta_key ) ) {
+				$meta_keys[] = $meta_key;
 			}
-		}
-		else {
-			$meta_keys = \array_diff( $post_meta_keys, $meta_excludelist );
-		}
-
-		if ( $use_filters ) {
-			/**
-			 * Filters the list of meta fields names when copying a post.
-			 *
-			 * @param array $meta_keys The list of meta fields name, with the ones in the excludelist already removed.
-			 *
-			 * @return array
-			 */
-			$meta_keys = \apply_filters( 'duplicate_post_meta_keys_filter', $meta_keys );
 		}
 
 		return $meta_keys;
+	}
+
+	/**
+	 * Returns a list as it is, and an empty list for a value that is not a list.
+	 *
+	 * @param array<string>|string|bool|null $value The value.
+	 *
+	 * @return array<string> The list.
+	 */
+	private function get_list( $value ) {
+		return \is_array( $value ) ? $value : [];
 	}
 
 	/**
@@ -1423,6 +1508,71 @@ class Post_Duplicator {
 	}
 
 	/* ********************* DEPRECATED METHODS ********************* */
+
+	/**
+	 * Creates a copy of a post object, accordingly to an options array.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param WP_Post $post    The original post object.
+	 * @param array   $options The options overriding the default ones.
+	 *
+	 * @return int|WP_Error The copy ID, or a WP_Error object on failure.
+	 */
+	public function create_duplicate( WP_Post $post, array $options = [] ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$options = \wp_parse_args( $options, $this->get_default_copy_options() );
+
+		$new_post               = $this->get_new_post_from_settings( $post, '', $options['parent_id'], $options );
+		$new_post['post_title'] = ( $post->post_type !== 'attachment' ) ? $this->get_copy_title( $post, $options ) : '';
+
+		if ( $options['use_filters'] ) {
+			/** This filter is documented in src/post-duplicator.php */
+			$new_post = \apply_filters( 'duplicate_post_new_post', $new_post, $post );
+		}
+
+		return $this->insert_copy( $new_post, $post, $options['copy_date'] );
+	}
+
+	/**
+	 * Copies the meta information of a post to another post.
+	 *
+	 * @deprecated 4.8
+	 * @codeCoverageIgnore
+	 *
+	 * @param int     $new_id  The new post ID.
+	 * @param WP_Post $post    The original post object.
+	 * @param array   $options The options array.
+	 *
+	 * @return void
+	 */
+	public function copy_post_meta_info( $new_id, $post, $options ) {
+		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
+
+		$post_meta_keys = \get_post_custom_keys( $post->ID );
+		if ( empty( $post_meta_keys ) ) {
+			return;
+		}
+
+		$meta_excludelist = \array_merge( $this->get_list( $options['meta_excludelist'] ), self::INTERNAL_META_NAMES );
+		if ( ! $options['copy_template'] ) {
+			$meta_excludelist[] = '_wp_page_template';
+		}
+		if ( ! $options['copy_thumbnail'] ) {
+			$meta_excludelist[] = '_thumbnail_id';
+		}
+
+		if ( ( $options['use_filters'] ?? true ) ) {
+			$meta_keys = $this->get_meta_keys_to_copy( $post, $post_meta_keys, $meta_excludelist, '#^%s$#' );
+		}
+		else {
+			$meta_keys = $this->remove_excluded_meta_keys( $post_meta_keys, $meta_excludelist, '#^%s$#' );
+		}
+
+		$this->copy_meta_values( $new_id, $post, $meta_keys, true );
+	}
 
 	/**
 	 * Returns an array with the default option values.
