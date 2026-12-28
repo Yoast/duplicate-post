@@ -186,7 +186,7 @@ final class Scheduled_Republish_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that a scheduled rewrite whose original was deleted ends in the trash when its moment arrives.
+	 * Tests that a scheduled rewrite whose original was deleted ends in the trash when its moment arrives, and is never announced as published.
 	 *
 	 * @return void
 	 */
@@ -196,6 +196,7 @@ final class Scheduled_Republish_Test extends Separate_Request_TestCase {
 
 		\wp_delete_post( $original->ID, true );
 		$this->announced = [];
+		$this->listen_to_saves();
 
 		$this->let_scheduled_moment_arrive( $copy->ID );
 
@@ -203,10 +204,177 @@ final class Scheduled_Republish_Test extends Separate_Request_TestCase {
 
 		$this->assertSame( 'trash', \get_post( $copy->ID )->post_status );
 		$this->assertSame( [ [ 'duplicate_post_after_rewriting', $copy->ID, null ] ], $this->announced );
+		$this->assertSame(
+			[
+				[ 'transition_post_status', $copy->ID, 'future', 'trash' ],
+				[ 'save_post', $copy->ID, null, 'trash' ],
+				[ 'wp_after_insert_post', $copy->ID, null, 'trash' ],
+			],
+			$this->get_announced_saves_of( $copy->ID ),
+		);
 	}
 
 	/**
-	 * Tests that a scheduled post that is not a rewrite copy is published the way WordPress does it.
+	 * Tests that WordPress tells other code that the original was updated, one time, and nothing about the rewrite copy.
+	 *
+	 * @dataProvider provide_post_types
+	 *
+	 * @param string $post_type The post type.
+	 *
+	 * @return void
+	 */
+	public function test_only_the_original_is_announced( $post_type ) {
+		$original = $this->create_original( 'publish', $post_type );
+		$copy     = $this->create_scheduled_rewrite_of( $original );
+		$this->listen_to_saves();
+
+		$this->let_scheduled_moment_arrive( $copy->ID );
+
+		$this->assertSame(
+			[
+				[ 'transition_post_status', $original->ID, 'publish', 'publish' ],
+				[ 'publish_' . $post_type, $original->ID, null, 'publish' ],
+				[ 'save_post', $original->ID, null, 'publish' ],
+				[ 'wp_after_insert_post', $original->ID, null, 'publish' ],
+			],
+			$this->announced_saves,
+		);
+		$this->assertSame( 'The rewritten title, with a \\ sign', \get_post( $original->ID )->post_title );
+		$this->assertNull( \get_post( $copy->ID ), 'The rewrite copy still exists.' );
+	}
+
+	/**
+	 * Provides the post types of WordPress that can be rewritten.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_post_types() {
+		return [
+			'a post' => [ 'post' ],
+			'a page' => [ 'page' ],
+		];
+	}
+
+	/**
+	 * Tests that the rewrite copy stays scheduled and that WordPress sets the timer again when the timer runs before the moment.
+	 *
+	 * @return void
+	 */
+	public function test_timer_that_runs_too_early_is_set_again() {
+		$original = $this->create_original();
+		$copy     = $this->create_scheduled_rewrite_of( $original );
+		\wp_clear_scheduled_hook( 'publish_future_post', [ $copy->ID ] );
+		$this->listen_to_saves();
+
+		$this->run_timer_of_scheduled_post( $copy->ID );
+
+		\clean_post_cache( $original->ID );
+		\clean_post_cache( $copy->ID );
+
+		$this->assertSame( \strtotime( $copy->post_date_gmt . ' GMT' ), \wp_next_scheduled( 'publish_future_post', [ $copy->ID ] ) );
+		$this->assertSame( 'future', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The original title', \get_post( $original->ID )->post_title );
+		$this->assertSame( [], $this->announced );
+		$this->assertSame( [], $this->announced_saves );
+	}
+
+	/**
+	 * Tests that nothing happens when the timer runs for a rewrite copy that is a draft with a date in the past.
+	 *
+	 * @return void
+	 */
+	public function test_timer_leaves_a_draft_alone() {
+		$original = $this->create_original();
+		$copy     = $this->store_rewrite_copy_of(
+			$original,
+			[
+				'post_title'    => 'The rewritten title',
+				'post_date'     => '2021-01-02 03:04:05',
+				'post_date_gmt' => \get_gmt_from_date( '2021-01-02 03:04:05' ),
+			],
+		);
+		$this->listen_to_saves();
+
+		$this->run_timer_of_scheduled_post( $copy->ID );
+
+		\clean_post_cache( $original->ID );
+		\clean_post_cache( $copy->ID );
+
+		$this->assertSame( 'draft', \get_post( $copy->ID )->post_status );
+		$this->assertSame( 'The original title', \get_post( $original->ID )->post_title );
+		$this->assertSame( [], $this->announced );
+		$this->assertSame( [], $this->announced_saves );
+	}
+
+	/**
+	 * Tests that the rewrite replaces the original as well when other code publishes the rewrite copy without the timer of WordPress.
+	 *
+	 * WordPress announces the rewrite copy as published in this case, before the plugin can act.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_that_other_code_publishes_without_the_timer_replaces_the_original() {
+		$original = $this->create_original();
+		$copy     = $this->create_scheduled_rewrite_of( $original );
+		$this->move_scheduled_moment_to_the_past( $copy->ID );
+		$this->listen_to_saves();
+
+		\wp_publish_post( $copy->ID );
+
+		\clean_post_cache( $original->ID );
+
+		$this->assertSame( 'The rewritten title, with a \\ sign', \get_post( $original->ID )->post_title );
+		$this->assertSame( 'publish', \get_post( $original->ID )->post_status );
+		$this->assertNull( \get_post( $copy->ID ), 'The rewrite copy still exists.' );
+		$this->assertSame(
+			[
+				[ 'duplicate_post_before_republish', $copy->ID, $original->ID ],
+				[ 'duplicate_post_after_republish', $copy->ID, $original->ID ],
+				[ 'duplicate_post_after_rewriting', $copy->ID, $original->ID ],
+			],
+			$this->announced,
+		);
+		$this->assertContains( [ 'transition_post_status', $copy->ID, 'future', 'publish' ], $this->announced_saves );
+	}
+
+	/**
+	 * Tests that the original is replaced one time when other code refuses the deletion of the rewrite copy, which WordPress then publishes.
+	 *
+	 * @return void
+	 */
+	public function test_original_is_replaced_once_when_the_copy_cannot_be_deleted() {
+		$original = $this->create_original();
+		$copy     = $this->create_scheduled_rewrite_of( $original );
+		\add_filter(
+			'pre_delete_post',
+			static function ( $is_deleted, $post ) use ( $copy ) {
+				return ( $post->ID === $copy->ID ) ? false : $is_deleted;
+			},
+			10,
+			2,
+		);
+		$this->listen_to_saves();
+
+		$this->let_scheduled_moment_arrive( $copy->ID );
+
+		\clean_post_cache( $original->ID );
+		\clean_post_cache( $copy->ID );
+
+		$this->assertSame( 'The rewritten title, with a \\ sign', \get_post( $original->ID )->post_title );
+		$this->assertSame( 'publish', \get_post( $copy->ID )->post_status );
+		$this->assertSame(
+			[
+				[ 'duplicate_post_before_republish', $copy->ID, $original->ID ],
+				[ 'duplicate_post_after_republish', $copy->ID, $original->ID ],
+				[ 'duplicate_post_after_rewriting', $copy->ID, $original->ID ],
+			],
+			$this->announced,
+		);
+		$this->assertCount( 1, \array_keys( $this->announced_saves, [ 'save_post', $original->ID, null, 'publish' ], true ) );
+	}
+
+	/**
+	 * Tests that a scheduled post that is not a rewrite copy is published and announced the way WordPress does it.
 	 *
 	 * @return void
 	 */
@@ -222,12 +390,24 @@ final class Scheduled_Republish_Test extends Separate_Request_TestCase {
 
 		$this->assertSame( 'future', $scheduled->post_status );
 
+		$this->listen_to_saves();
+
 		$this->let_scheduled_moment_arrive( $scheduled->ID );
 
 		$this->assertSame( 'publish', \get_post( $scheduled->ID )->post_status );
 		$this->assertSame( 'An ordinary scheduled post', \get_post( $scheduled->ID )->post_title );
 		$this->assertSame( 'The original title', \get_post( $original->ID )->post_title );
 		$this->assertSame( [], $this->announced );
+		$this->assertSame(
+			[
+				[ 'transition_post_status', $scheduled->ID, 'future', 'publish' ],
+				[ 'future_to_publish', $scheduled->ID, null, 'publish' ],
+				[ 'publish_post', $scheduled->ID, null, 'publish' ],
+				[ 'save_post', $scheduled->ID, null, 'publish' ],
+				[ 'wp_after_insert_post', $scheduled->ID, null, 'publish' ],
+			],
+			$this->get_announced_saves_of( $scheduled->ID ),
+		);
 	}
 
 	/**

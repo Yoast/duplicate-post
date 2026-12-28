@@ -143,6 +143,8 @@ class Post_Republisher {
 		\add_action( 'load-post.php', [ $this, 'clean_up_orphaned_copy' ], 11 );
 		// Clean up the original when the copy is manually deleted from the trash.
 		\add_action( 'before_delete_post', [ $this, 'clean_up_when_copy_manually_deleted' ] );
+		// Republish a scheduled copy before WordPress publishes it at priority 10.
+		\add_action( 'publish_future_post', [ $this, 'republish_due_copy' ], 5 );
 		// Ensure scheduled Rewrite and Republish posts are properly handled.
 		\add_action( 'future_to_publish', [ $this, 'republish_scheduled_post' ] );
 	}
@@ -585,6 +587,27 @@ class Post_Republisher {
 	}
 
 	/**
+	 * Republishes a scheduled Rewrite & Republish copy when its moment has come, before WordPress publishes it.
+	 *
+	 * @param int $post_id The ID of the post that the scheduler of WordPress is about to publish.
+	 *
+	 * @return void
+	 */
+	public function republish_due_copy( $post_id ) {
+		$copy = \get_post( $post_id );
+
+		if ( ! $copy instanceof WP_Post || $copy->post_status !== 'future' ) {
+			return;
+		}
+
+		if ( \strtotime( $copy->post_date_gmt . ' GMT' ) > \time() ) {
+			return;
+		}
+
+		$this->republish_scheduled_post( $copy );
+	}
+
+	/**
 	 * Republishes the scheduled Rewrited and Republish post.
 	 *
 	 * @param WP_Post $copy The scheduled copy.
@@ -592,7 +615,7 @@ class Post_Republisher {
 	 * @return void
 	 */
 	public function republish_scheduled_post( $copy ) {
-		if ( ! $copy instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $copy ) ) {
+		if ( ! $copy instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $copy ) || $this->copy_links->was_republished( $copy->ID ) ) {
 			return;
 		}
 

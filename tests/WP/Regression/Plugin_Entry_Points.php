@@ -576,6 +576,32 @@ trait Plugin_Entry_Points {
 	 * @return string The moment, in the time of the site.
 	 */
 	protected function let_scheduled_moment_arrive( $post_id ) {
+		$moment = $this->move_scheduled_moment_to_the_past( $post_id );
+
+		$this->run_timer_of_scheduled_post( $post_id );
+
+		return $moment;
+	}
+
+	/**
+	 * Does what the scheduler of WordPress does when the timer of a scheduled post runs.
+	 *
+	 * @param int $post_id The post.
+	 *
+	 * @return void
+	 */
+	protected function run_timer_of_scheduled_post( $post_id ) {
+		$this->let_wordpress_announce( 'publish_future_post', $post_id );
+	}
+
+	/**
+	 * Changes the moment for which a post was scheduled to a minute ago. The post stays scheduled.
+	 *
+	 * @param int $post_id The scheduled post.
+	 *
+	 * @return string The moment, in the time of the site.
+	 */
+	protected function move_scheduled_moment_to_the_past( $post_id ) {
 		global $wpdb;
 
 		$moment_gmt = \gmdate( 'Y-m-d H:i:s', ( \time() - \MINUTE_IN_SECONDS ) );
@@ -591,8 +617,6 @@ trait Plugin_Entry_Points {
 			[ 'ID' => $post_id ],
 		);
 		\clean_post_cache( $post_id );
-
-		\check_and_publish_future_post( $post_id );
 
 		return $moment;
 	}

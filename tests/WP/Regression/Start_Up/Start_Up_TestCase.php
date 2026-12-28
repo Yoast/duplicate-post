@@ -179,6 +179,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'post_submitbox_misc_actions', 90 ],
 			[ 'post_updated_messages', 10 ],
 			[ 'pre_post_update', 10 ],
+			[ 'publish_future_post', 5 ],
 			[ 'redirect_post_location', \PHP_INT_MAX ],
 			[ 'removable_query_args', 10 ],
 			[ 'rest_api_init', 10 ],

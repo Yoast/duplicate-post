@@ -11,6 +11,14 @@ use WP_Post;
 trait Stored_Rewrites {
 
 	/**
+	 * What WordPress told other code about saved posts since the test started to listen:
+	 * the name of each hook, the post, its earlier status when the hook gives it, and its status.
+	 *
+	 * @var array<int, array{0: string, 1: int, 2: string|null, 3: string}>
+	 */
+	private $announced_saves = [];
+
+	/**
 	 * Creates a post with a tag and a custom field, written by an editor.
 	 *
 	 * @param string $status    The status of the post.
@@ -87,6 +95,58 @@ trait Stored_Rewrites {
 		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', $named_id );
 
 		return $named_id;
+	}
+
+	/**
+	 * Listens from now on to what WordPress tells other code about posts that are saved or published.
+	 *
+	 * @return void
+	 */
+	protected function listen_to_saves() {
+		\add_action(
+			'transition_post_status',
+			function ( $new_status, $old_status, $post ) {
+				$this->announced_saves[] = [ 'transition_post_status', $post->ID, $old_status, $new_status ];
+			},
+			10,
+			3,
+		);
+
+		\add_action(
+			'future_to_publish',
+			function ( $post ) {
+				$this->announced_saves[] = [ 'future_to_publish', $post->ID, null, $post->post_status ];
+			},
+		);
+
+		foreach ( [ 'publish_post', 'publish_page', 'save_post', 'wp_after_insert_post' ] as $hook_name ) {
+			\add_action(
+				$hook_name,
+				function ( $post_id, $post ) use ( $hook_name ) {
+					$this->announced_saves[] = [ $hook_name, $post_id, null, $post->post_status ];
+				},
+				10,
+				2,
+			);
+		}
+	}
+
+	/**
+	 * Returns what WordPress told other code about one post since the test started to listen.
+	 *
+	 * @param int $post_id The post.
+	 *
+	 * @return array<int, array{0: string, 1: int, 2: string|null, 3: string}>
+	 */
+	protected function get_announced_saves_of( $post_id ) {
+		$saves = [];
+		foreach ( $this->announced_saves as $save ) {
+			if ( $save[1] === $post_id ) {
+				$saves[] = $save;
+			}
+		}
+
+		return $saves;
 	}
 
 	/**

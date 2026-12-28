@@ -580,7 +580,7 @@ final class Republish_Test extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that a scheduled rewrite goes back to a draft when WordPress does not store the original at its moment.
+	 * Tests that a scheduled rewrite goes back to a draft when WordPress does not store the original at its moment, and is never announced as published.
 	 *
 	 * @return void
 	 */
@@ -597,10 +597,19 @@ final class Republish_Test extends Separate_Request_TestCase {
 			],
 		);
 		$this->let_wordpress_refuse_to_store( $original );
+		$this->listen_to_saves();
 
 		$this->let_scheduled_moment_arrive( $copy->ID );
 
 		$this->assert_original_is_not_replaced( $original, $copy );
+		$this->assertSame(
+			[
+				[ 'transition_post_status', $copy->ID, 'future', 'draft' ],
+				[ 'save_post', $copy->ID, null, 'draft' ],
+				[ 'wp_after_insert_post', $copy->ID, null, 'draft' ],
+			],
+			$this->get_announced_saves_of( $copy->ID ),
+		);
 	}
 
 	/**

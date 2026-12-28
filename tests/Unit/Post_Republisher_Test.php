@@ -149,6 +149,7 @@ final class Post_Republisher_Test extends TestCase {
 			[ 'load-post.php', 'clean_up_after_redirect', 10 ],
 			[ 'load-post.php', 'clean_up_orphaned_copy', 11 ],
 			[ 'before_delete_post', 'clean_up_when_copy_manually_deleted', 10 ],
+			[ 'publish_future_post', 'republish_due_copy', 5 ],
 			[ 'future_to_publish', 'republish_scheduled_post', 10 ],
 		];
 		foreach ( $expected_actions as list( $hook_name, $method, $priority ) ) {
@@ -184,6 +185,7 @@ final class Post_Republisher_Test extends TestCase {
 		$state = \array_merge(
 			[
 				'copy_status'     => 'dp-rewrite-republish',
+				'copy_date_gmt'   => '2030-01-01 09:00:00',
 				'is_copy'         => true,
 				'has_original'    => true,
 				'original_status' => 'publish',
@@ -204,7 +206,7 @@ final class Post_Republisher_Test extends TestCase {
 		$copy->post_name     = 'the-copy';
 		$copy->post_status   = $state['copy_status'];
 		$copy->post_date     = '2030-01-01 10:00:00';
-		$copy->post_date_gmt = '2030-01-01 09:00:00';
+		$copy->post_date_gmt = $state['copy_date_gmt'];
 
 		$this->copy_links
 			->allows( 'is_rewrite_copy' )
@@ -1550,7 +1552,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_republish_scheduled_post() {
-		list( $copy, $original ) = $this->stub_copy();
+		list( $copy, $original ) = $this->stub_copy( [ 'was_republished' => false ] );
 
 		Monkey\Functions\expect( '\kses_remove_filters' )
 			->once();
@@ -1574,7 +1576,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_that_fails() {
-		list( $copy, $original ) = $this->stub_copy();
+		list( $copy, $original ) = $this->stub_copy( [ 'was_republished' => false ] );
 
 		Monkey\Functions\expect( '\kses_remove_filters' )->once();
 		Monkey\Functions\expect( '\kses_init_filters' )->once();
@@ -1593,7 +1595,12 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_invalid_copy() {
-		list( $copy ) = $this->stub_copy( [ 'is_copy' => false ] );
+		list( $copy ) = $this->stub_copy(
+			[
+				'is_copy'         => false,
+				'was_republished' => false,
+			],
+		);
 
 		$this->expect_no_republish();
 		$this->expect_no_deleted_copy();
@@ -1610,12 +1617,138 @@ final class Post_Republisher_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_republish_scheduled_post_original_deleted() {
-		list( $copy ) = $this->stub_copy( [ 'has_original' => false ] );
+		list( $copy ) = $this->stub_copy(
+			[
+				'has_original'    => false,
+				'was_republished' => false,
+			],
+		);
 
 		$this->expect_no_republish();
 		$this->expect_deleted_copy( 123, null, false );
 
 		$this->instance->republish_scheduled_post( $copy );
+	}
+
+	/**
+	 * Tests that a scheduled copy that was republished already is left alone.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
+	 *
+	 * @return void
+	 */
+	public function test_republish_scheduled_post_that_was_republished() {
+		list( $copy ) = $this->stub_copy( [ 'was_republished' => true ] );
+
+		$this->expect_no_republish();
+		$this->expect_no_deleted_copy();
+
+		$this->instance->republish_scheduled_post( $copy );
+	}
+
+	/**
+	 * Tests that a scheduled copy whose moment has come overwrites its original and is deleted afterwards.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_due_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
+	 *
+	 * @dataProvider provide_moments_that_have_come
+	 *
+	 * @param int $seconds_ago How many seconds ago the moment was.
+	 *
+	 * @return void
+	 */
+	public function test_republish_due_copy( $seconds_ago ) {
+		list( $copy, $original ) = $this->stub_copy(
+			[
+				'copy_status'     => 'future',
+				'copy_date_gmt'   => \gmdate( 'Y-m-d H:i:s', ( \time() - $seconds_ago ) ),
+				'was_republished' => false,
+			],
+		);
+
+		Monkey\Functions\expect( '\kses_remove_filters' )->once();
+		Monkey\Functions\expect( '\kses_init_filters' )->once();
+
+		$this->expect_republish( $copy, $original );
+		$this->expect_deleted_copy( 123, 1 );
+
+		$this->instance->republish_due_copy( 123 );
+	}
+
+	/**
+	 * Provides moments that have come.
+	 *
+	 * @return array<string, array<int>>
+	 */
+	public static function provide_moments_that_have_come() {
+		return [
+			'the moment is this second'    => [ 0 ],
+			'the moment was a minute ago'  => [ 60 ],
+		];
+	}
+
+	/**
+	 * Tests that a post is left alone when it is not a scheduled copy whose moment has come.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_due_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
+	 *
+	 * @dataProvider provide_posts_that_are_not_due
+	 *
+	 * @param array<string, string|bool> $changes         What differs from a scheduled copy.
+	 * @param int                        $seconds_to_wait How many seconds from now the moment is.
+	 *
+	 * @return void
+	 */
+	public function test_republish_due_copy_leaves_other_posts_alone( array $changes, $seconds_to_wait ) {
+		$this->stub_copy(
+			\array_merge(
+				[
+					'copy_status'     => 'future',
+					'copy_date_gmt'   => \gmdate( 'Y-m-d H:i:s', ( \time() + $seconds_to_wait ) ),
+					'was_republished' => false,
+				],
+				$changes,
+			),
+		);
+
+		$this->expect_no_republish();
+		$this->expect_no_deleted_copy();
+
+		$this->instance->republish_due_copy( 123 );
+	}
+
+	/**
+	 * Provides posts that are not a scheduled copy whose moment has come.
+	 *
+	 * @return array<string, array{0: array<string, string|bool>, 1: int}>
+	 */
+	public static function provide_posts_that_are_not_due() {
+		return [
+			'a copy that is a draft'               => [ [ 'copy_status' => 'draft' ], -60 ],
+			'a scheduled post that is not a copy'  => [ [ 'is_copy' => false ], -60 ],
+			'a copy whose moment has not come yet' => [ [], 60 ],
+		];
+	}
+
+	/**
+	 * Tests that nothing happens when the post is gone at its moment.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_due_copy
+	 *
+	 * @return void
+	 */
+	public function test_republish_due_copy_without_a_post() {
+		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->with( 123 )
+			->andReturn( null );
+
+		$this->expect_no_republish();
+		$this->expect_no_deleted_copy();
+
+		$this->instance->republish_due_copy( 123 );
 	}
 
 	/**
