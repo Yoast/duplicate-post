@@ -254,31 +254,9 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy, $original );
 
 		$this->post_duplicator
-			->expects( 'copy_post_taxonomies' )
+			->expects( 'copy_to_original' )
 			->once()
-			->with(
-				1,
-				$copy,
-				[
-					'taxonomies_excludelist' => [],
-					'use_filters'            => false,
-					'copy_format'            => true,
-				],
-			);
-
-		$this->post_duplicator
-			->expects( 'copy_post_meta_info' )
-			->once()
-			->with(
-				1,
-				$copy,
-				[
-					'meta_excludelist' => [],
-					'use_filters'      => false,
-					'copy_thumbnail'   => true,
-					'copy_template'    => true,
-				],
-			);
+			->with( $copy, $original );
 
 		Monkey\Functions\expect( '\wp_update_post' )
 			->once()
@@ -311,11 +289,7 @@ final class Post_Republisher_Test extends TestCase {
 	 */
 	private function expect_no_republish() {
 		$this->post_duplicator
-			->expects( 'copy_post_taxonomies' )
-			->never();
-
-		$this->post_duplicator
-			->expects( 'copy_post_meta_info' )
+			->expects( 'copy_to_original' )
 			->never();
 
 		Monkey\Functions\expect( '\update_post_meta' )
@@ -414,8 +388,6 @@ final class Post_Republisher_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copies_after_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_republished_copies
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
 	 *
@@ -825,8 +797,7 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $copy, $original );
 		Monkey\Actions\expectDone( 'duplicate_post_after_republish' )->never();
 
-		$this->post_duplicator->expects( 'copy_post_taxonomies' )->once();
-		$this->post_duplicator->expects( 'copy_post_meta_info' )->once();
+		$this->post_duplicator->expects( 'copy_to_original' )->once()->with( $copy, $original );
 
 		Monkey\Functions\expect( '\update_post_meta' )->never();
 
@@ -860,8 +831,7 @@ final class Post_Republisher_Test extends TestCase {
 		$_POST        = &$sent_form;
 		$id_in_a_save = null;
 
-		$this->post_duplicator->allows( 'copy_post_taxonomies' );
-		$this->post_duplicator->allows( 'copy_post_meta_info' );
+		$this->post_duplicator->allows( 'copy_to_original' );
 		Monkey\Functions\when( '\update_post_meta' )->justReturn( true );
 		Monkey\Functions\when( '\wp_update_post' )->alias(
 			static function () use ( &$id_in_a_save, &$sent_form ) {
@@ -1075,8 +1045,6 @@ final class Post_Republisher_Test extends TestCase {
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::handle_republish_request
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::is_copy_allowed_to_be_republished
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
 	 *
@@ -1131,8 +1099,7 @@ final class Post_Republisher_Test extends TestCase {
 			->with( $older_copy )
 			->andReturn( true );
 
-		$this->post_duplicator->allows( 'copy_post_taxonomies' );
-		$this->post_duplicator->allows( 'copy_post_meta_info' );
+		$this->post_duplicator->allows( 'copy_to_original' );
 		Monkey\Functions\when( '\update_post_meta' )->justReturn( true );
 
 		Monkey\Functions\expect( '\wp_update_post' )
@@ -1575,8 +1542,6 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_scheduled_post
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_meta
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::republish_post_elements
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::determine_post_status
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::delete_copy
