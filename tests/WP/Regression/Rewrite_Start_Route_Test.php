@@ -46,4 +46,19 @@ final class Rewrite_Start_Route_Test extends Rewrite_Start_TestCase {
 
 		return false;
 	}
+
+	/**
+	 * Tests that other code is told about the start of a rewrite, and not about a rewrite copy, when WordPress does not store the rewrite copy.
+	 *
+	 * @return void
+	 */
+	public function test_other_code_is_not_told_about_a_rewrite_copy_that_is_not_stored() {
+		$original = $this->create_original( 'publish' );
+
+		\add_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$this->assertSame( 500, $this->ask_for_rewrite( 'the REST route', $original->ID )['status'] );
+		$this->assertSame( 1, \did_action( 'duplicate_post_before_rewriting' ) );
+		$this->assertSame( 0, \did_action( 'duplicate_post_rewrite_copy_created' ) );
+	}
 }

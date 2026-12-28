@@ -1179,6 +1179,75 @@ abstract class Copy_Details_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that the three filters that decide what is left out of a copy get the post that is read.
+	 *
+	 * @return void
+	 */
+	public function test_filters_that_leave_something_out_get_the_original() {
+		$original = self::factory()->post->create_and_get();
+		\update_post_meta( $original->ID, 'colour', 'green' );
+
+		$received = [];
+		foreach ( [ 'duplicate_post_excludelist_filter', 'duplicate_post_meta_keys_filter', 'duplicate_post_taxonomies_excludelist_filter' ] as $hook_name ) {
+			\add_filter(
+				$hook_name,
+				static function ( ...$arguments ) use ( $hook_name, &$received ) {
+					$received[ $hook_name ][] = isset( $arguments[1] ) ? $arguments[1]->ID : null;
+
+					return $arguments[0];
+				},
+				10,
+				2,
+			);
+		}
+
+		$this->assertIsInt( $this->copy_post( $original ) );
+		$this->assertSame(
+			[
+				'duplicate_post_excludelist_filter' => [ $original->ID ],
+				'duplicate_post_meta_keys_filter'   => [ $original->ID ],
+				'duplicate_post_taxonomies_excludelist_filter' => [ $original->ID ],
+			],
+			$received,
+		);
+	}
+
+	/**
+	 * Tests that a copy ignores what other code leaves out of a rewrite copy, and that code that listens to a rewrite hears nothing of a copy.
+	 *
+	 * @return void
+	 */
+	public function test_hooks_of_a_rewrite_have_no_effect_on_a_copy() {
+		$original = self::factory()->post->create_and_get();
+		\update_post_meta( $original->ID, 'colour', 'green' );
+		\wp_set_object_terms( $original->ID, [ 'a-tag' ], 'post_tag' );
+
+		$hooks = [
+			'duplicate_post_before_rewriting'           => null,
+			'duplicate_post_rewrite_excludelist_filter' => [ 'colour' ],
+			'duplicate_post_rewrite_taxonomies_excludelist_filter' => [ 'post_tag' ],
+			'duplicate_post_rewrite_copy_created'       => null,
+		];
+		$fired = [];
+		foreach ( $hooks as $hook_name => $answer ) {
+			\add_filter(
+				$hook_name,
+				static function () use ( $hook_name, $answer, &$fired ) {
+					$fired[] = $hook_name;
+
+					return $answer;
+				},
+			);
+		}
+
+		$copy = $this->copy( $original );
+
+		$this->assertSame( [], $fired );
+		$this->assertSame( [ 'green' ], \get_post_meta( $copy->ID, 'colour', false ) );
+		$this->assertSame( [ 'a-tag' ], \wp_get_object_terms( $copy->ID, 'post_tag', [ 'fields' => 'names' ] ) );
+	}
+
+	/**
 	 * Counts the posts of the site, whatever their type and status.
 	 *
 	 * @return int

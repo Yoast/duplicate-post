@@ -228,6 +228,52 @@ final class Copy_Steps_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that an entry use_filters that other code adds to the options does not stop the filter on the taxonomies to leave out.
+	 *
+	 * @covers ::create_duplicate_from_settings
+	 * @covers ::get_copy_options
+	 * @covers ::copy_taxonomies_from_settings
+	 *
+	 * @return void
+	 */
+	public function test_the_filter_does_not_switch_off_the_filter_on_the_taxonomies() {
+		$category_id = $this->factory->category->create( [ 'name' => 'A category' ] );
+		\wp_set_post_categories( $this->original->ID, [ $category_id ] );
+
+		$option_calls   = 0;
+		$taxonomy_calls = 0;
+
+		\add_filter(
+			'duplicate_post_copy_options',
+			static function ( $options ) use ( &$option_calls ) {
+				++$option_calls;
+
+				$options['use_filters'] = false;
+
+				return $options;
+			},
+		);
+		\add_filter(
+			'duplicate_post_taxonomies_excludelist_filter',
+			static function ( $taxonomies_excludelist ) use ( &$taxonomy_calls ) {
+				++$taxonomy_calls;
+
+				$taxonomies_excludelist[] = 'post_tag';
+
+				return $taxonomies_excludelist;
+			},
+		);
+
+		$copy_id = $this->instance->create_duplicate_from_settings( $this->original );
+
+		$this->assertSame( [ 'a value' ], \get_post_meta( $copy_id, 'a_custom_field', false ) );
+		$this->assertSame( [ 'A category' ], \wp_get_post_categories( $copy_id, [ 'fields' => 'names' ] ) );
+		$this->assertSame( [], \wp_get_post_tags( $copy_id, [ 'fields' => 'names' ] ) );
+		$this->assertSame( 1, $option_calls );
+		$this->assertSame( 1, $taxonomy_calls );
+	}
+
+	/**
 	 * Tests that other code on the action sees a copy with all its parts.
 	 *
 	 * @covers ::create_duplicate_from_settings

@@ -31,27 +31,6 @@ final class Post_Duplicator_Test extends TestCase {
 	}
 
 	/**
-	 * Tests whether the admin page is generated correctly.
-	 *
-	 * @covers ::create_duplicate
-	 * @covers ::get_default_copy_options
-	 * @covers ::get_copy_title
-	 * @covers ::get_copy_status
-	 * @covers ::get_copy_author
-	 * @covers ::set_modified
-	 *
-	 * @return void
-	 */
-	public function test_create_duplicate() {
-
-		$post = $this->factory->post->create_and_get();
-
-		$id = $this->instance->create_duplicate( $post, [ 'copy_date' => true ] );
-
-		$this->assertIsInt( $id );
-	}
-
-	/**
 	 * Tests that an option of the caller decides for this one copy, and that the setting decides when the caller does not name it.
 	 *
 	 * @covers ::create_copy
@@ -572,6 +551,43 @@ final class Post_Duplicator_Test extends TestCase {
 
 		$this->assertFalse( \get_post_format( $without_all ) );
 		$this->assertSame( [], \wp_get_post_tags( $without_all, [ 'fields' => 'names' ] ) );
+	}
+
+	/**
+	 * Tests that a caller that switches the filters off gets the terms of a taxonomy that a function on the filter leaves out.
+	 *
+	 * @covers ::copy_post_taxonomies
+	 * @covers ::copy_taxonomies_from_settings
+	 * @covers ::get_taxonomies_excludelist
+	 * @covers ::copy_terms
+	 *
+	 * @return void
+	 */
+	public function test_copy_post_taxonomies_without_the_filters() {
+		$post = self::factory()->post->create_and_get();
+		\wp_set_post_tags( $post->ID, [ 'a tag' ] );
+		$new_id = self::factory()->post->create();
+
+		\add_filter(
+			'duplicate_post_taxonomies_excludelist_filter',
+			static function ( $taxonomies_excludelist ) {
+				$taxonomies_excludelist[] = 'post_tag';
+
+				return $taxonomies_excludelist;
+			},
+		);
+
+		$this->instance->copy_post_taxonomies(
+			$new_id,
+			$post,
+			[
+				'copy_format'            => true,
+				'taxonomies_excludelist' => [],
+				'use_filters'            => false,
+			],
+		);
+
+		$this->assertSame( [ 'a tag' ], \wp_get_post_tags( $new_id, [ 'fields' => 'names' ] ) );
 	}
 
 	/**
