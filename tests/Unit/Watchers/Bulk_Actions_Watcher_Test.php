@@ -30,18 +30,6 @@ final class Bulk_Actions_Watcher_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the constructor.
-	 *
-	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Bulk_Actions_Watcher::__construct
-	 *
-	 * @return void
-	 */
-	public function test_constructor() {
-		$this->instance->expects( 'register_hooks' )->once();
-		$this->instance->__construct();
-	}
-
-	/**
 	 * Tests the registration of the hooks.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Watchers\Bulk_Actions_Watcher::register_hooks

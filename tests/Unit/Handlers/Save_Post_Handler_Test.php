@@ -5,8 +5,9 @@ namespace Yoast\WP\Duplicate_Post\Tests\Unit\Handlers;
 use Brain\Monkey\Functions;
 use Mockery;
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Copy_Links;
 use Yoast\WP\Duplicate_Post\Handlers\Save_Post_Handler;
-use Yoast\WP\Duplicate_Post\Permissions_Helper;
+use Yoast\WP\Duplicate_Post\Plugin_Options;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
 /**
@@ -17,11 +18,11 @@ use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 final class Save_Post_Handler_Test extends TestCase {
 
 	/**
-	 * Holds the permissions helper.
+	 * The links between a post and its copies.
 	 *
-	 * @var Permissions_Helper
+	 * @var Copy_Links|Mockery\MockInterface
 	 */
-	protected $permissions_helper;
+	protected $copy_links;
 
 	/**
 	 * The instance.
@@ -31,6 +32,13 @@ final class Save_Post_Handler_Test extends TestCase {
 	protected $instance;
 
 	/**
+	 * The options of the plugin.
+	 *
+	 * @var Plugin_Options|Mockery\MockInterface
+	 */
+	protected $plugin_options;
+
+	/**
 	 * Sets the instance.
 	 *
 	 * @return void
@@ -38,9 +46,11 @@ final class Save_Post_Handler_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->permissions_helper = Mockery::mock( Permissions_Helper::class );
+		$this->plugin_options = Mockery::mock( Plugin_Options::class );
 
-		$this->instance = new Save_Post_Handler( $this->permissions_helper );
+		$this->copy_links = Mockery::mock( Copy_Links::class );
+
+		$this->instance = new Save_Post_Handler( $this->copy_links, $this->plugin_options );
 	}
 
 	/**
@@ -63,8 +73,8 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_constructor() {
 		$this->assertInstanceOf(
-			Permissions_Helper::class,
-			$this->getPropertyValue( $this->instance, 'permissions_helper' ),
+			Copy_Links::class,
+			$this->getPropertyValue( $this->instance, 'copy_links' ),
 		);
 	}
 
@@ -76,11 +86,11 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_no_options_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '0' );
 
@@ -97,7 +107,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_with_meta_box_option_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->allows( 'get' )
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '1' );
 
@@ -114,12 +124,12 @@ final class Save_Post_Handler_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_register_hooks_with_column_option_enabled() {
-		Functions\expect( 'get_option' )
+		$this->plugin_options->expects( 'get' )
 			->once()
 			->with( 'duplicate_post_show_original_meta_box' )
 			->andReturn( '0' );
 
-		Functions\expect( 'get_option' )
+		$this->plugin_options->expects( 'get' )
 			->once()
 			->with( 'duplicate_post_show_original_column' )
 			->andReturn( '1' );
@@ -158,6 +168,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_delete_on_save_post_returns_when_user_cannot_edit() {
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( false );
 
@@ -176,14 +187,16 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_delete_on_save_post_returns_when_post_not_found() {
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( null );
 
-		$this->permissions_helper->shouldNotReceive( 'is_rewrite_and_republish_copy' );
+		$this->copy_links->shouldNotReceive( 'is_rewrite_copy' );
 		Functions\expect( 'delete_post_meta' )->never();
 
 		$this->instance->delete_on_save_post( 123 );
@@ -201,17 +214,23 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( true );
+
+		// Checkbox is set.
+		$_POST['duplicate_post_remove_original'] = '1';
 
 		Functions\expect( 'delete_post_meta' )->never();
 
@@ -230,15 +249,18 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -262,15 +284,18 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
-		$this->permissions_helper
-			->shouldReceive( 'is_rewrite_and_republish_copy' )
+		$this->copy_links
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -278,8 +303,8 @@ final class Save_Post_Handler_Test extends TestCase {
 		$_POST['duplicate_post_remove_original'] = '1';
 
 		Functions\expect( 'delete_post_meta' )
-			->with( 123, '_dp_original' )
-			->once();
+			->once()
+			->with( 123, '_dp_original' );
 
 		$this->instance->delete_on_save_post( 123 );
 	}

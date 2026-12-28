@@ -3,6 +3,8 @@
 namespace Yoast\WP\Duplicate_Post\Tests\WP;
 
 use WP_Post;
+use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
+use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
@@ -79,14 +81,6 @@ final class Legacy_Duplication_Test extends TestCase {
 
 		if ( ! \function_exists( 'duplicate_post_create_duplicate' ) ) {
 			require_once \DUPLICATE_POST_PATH . 'admin-functions.php';
-		}
-
-		// Register the always-on handlers that are normally registered in admin_init.
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_meta_info', 10, 2 );
-		}
-		if ( ! \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies' ) ) {
-			\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_post_taxonomies', 50, 2 );
 		}
 	}
 
@@ -233,7 +227,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copythumbnail', '1' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 
 		$original      = $this->create_original_post();
 		$attachment_id = $this->create_real_attachment( $original->ID );
@@ -278,7 +272,7 @@ final class Legacy_Duplication_Test extends TestCase {
 		\update_option( 'duplicate_post_copyattachments', '0' );
 
 		// Register the handlers the way the plugin does, so the option gate is exercised.
-		\duplicate_post_admin_init();
+		Service_Provider::get_container()->get( Legacy_Copy_Hooks::class )->register_hooks();
 		$this->assertFalse( \has_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_attachments' ) );
 
 		$original = $this->create_original_post();
@@ -308,7 +302,6 @@ final class Legacy_Duplication_Test extends TestCase {
 	 */
 	public function test_copies_comments_with_threading_and_skips_pingbacks() {
 		\update_option( 'duplicate_post_copycomments', '1' );
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40, 2 );
 
 		$original = $this->create_original_post();
 
@@ -341,8 +334,6 @@ final class Legacy_Duplication_Test extends TestCase {
 
 		$new_id = \duplicate_post_create_duplicate( $original );
 
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_comments', 40 );
-
 		$new_comments = \get_comments( [ 'post_id' => $new_id ] );
 
 		// Copies get the current timestamp, so identify them by content instead of by order.
@@ -367,7 +358,6 @@ final class Legacy_Duplication_Test extends TestCase {
 	 */
 	public function test_copies_grandchildren_recursively() {
 		\update_option( 'duplicate_post_copychildren', '1' );
-		\add_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20, 3 );
 
 		$parent = $this->factory->post->create_and_get(
 			[
@@ -394,8 +384,6 @@ final class Legacy_Duplication_Test extends TestCase {
 		);
 
 		$new_parent_id = \duplicate_post_create_duplicate( $parent );
-
-		\remove_action( 'duplicate_post_after_duplicated', 'duplicate_post_copy_children', 20 );
 
 		$new_children = \get_posts(
 			[
@@ -757,6 +745,8 @@ final class Legacy_Duplication_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_copy_post_taxonomies_direct_call() {
+		$this->setExpectedDeprecated( 'duplicate_post_copy_post_taxonomies' );
+
 		\update_option( 'duplicate_post_taxonomies_blacklist', [ 'post_tag' ] );
 
 		$original    = $this->create_original_post();
@@ -780,6 +770,8 @@ final class Legacy_Duplication_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_copy_post_meta_info_direct_call() {
+		$this->setExpectedDeprecated( 'duplicate_post_copy_post_meta_info' );
+
 		\update_option( 'duplicate_post_blacklist', 'excluded_key' );
 
 		$original = $this->create_original_post();

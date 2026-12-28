@@ -17,7 +17,6 @@ module.exports = {
 					"duplicate-post.php",
 					"admin-functions.php",
 					"common-functions.php",
-					"options.php",
 					"duplicate_post_yoast_icon-125x125.png",
 					"!vendor/bin/**",
 					"!vendor/composer/installed.json",
