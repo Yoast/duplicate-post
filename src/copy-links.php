@@ -59,33 +59,39 @@ class Copy_Links {
 	/**
 	 * Gets the copy post object for the passed post.
 	 *
-	 * A copy that was republished does not count.
+	 * The stored ID counts only when it names the rewrite copy of this post. A copy that was republished does not count.
 	 *
 	 * @param WP_Post $post The post to get the copy for.
 	 *
 	 * @return WP_Post|null The copy's post object or null if it doesn't exist.
 	 */
 	public function get_rewrite_copy( WP_Post $post ) {
-		$copy_id = $this->get_rewrite_copy_id( $post );
+		$copy_id = (int) $this->get_stored_copy_id( $post );
 
-		if ( empty( $copy_id ) ) {
+		if ( $copy_id === 0 || $this->was_republished( $copy_id ) ) {
 			return null;
 		}
 
-		return \get_post( $copy_id );
+		$copy = \get_post( $copy_id );
+
+		if ( ! $copy instanceof WP_Post || ! $this->is_rewrite_copy( $copy ) || $this->get_original_id( $copy->ID ) !== $post->ID ) {
+			return null;
+		}
+
+		return $copy;
 	}
 
 	/**
 	 * Determines if the post has a copy intended for Rewrite & Republish.
 	 *
-	 * A copy that was republished does not count.
+	 * The stored ID counts only when it names the rewrite copy of this post. A copy that was republished does not count.
 	 *
 	 * @param WP_Post $post The post object.
 	 *
 	 * @return bool Whether the post has a copy intended for Rewrite & Republish.
 	 */
 	public function has_rewrite_copy( WP_Post $post ) {
-		return ( ! empty( $this->get_rewrite_copy_id( $post ) ) );
+		return $this->get_rewrite_copy( $post ) !== null;
 	}
 
 	/**
@@ -131,23 +137,6 @@ class Copy_Links {
 
 		\wp_delete_post( $copy_id, true );
 		\delete_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', $copy_id );
-	}
-
-	/**
-	 * Gets the ID of the Rewrite & Republish copy of the passed post, unless that copy was republished.
-	 *
-	 * @param WP_Post $post The post object.
-	 *
-	 * @return int|string The ID of the copy, or an empty string when the post has no copy that counts.
-	 */
-	private function get_rewrite_copy_id( WP_Post $post ) {
-		$copy_id = $this->get_stored_copy_id( $post );
-
-		if ( ! empty( $copy_id ) && $this->was_republished( (int) $copy_id ) ) {
-			return '';
-		}
-
-		return $copy_id;
 	}
 
 	/**
