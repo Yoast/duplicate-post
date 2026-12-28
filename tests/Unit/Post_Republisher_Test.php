@@ -998,6 +998,7 @@ final class Post_Republisher_Test extends TestCase {
 		$postarr['ID']     = 123;
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( $post->ID )
 			->andReturn( $post );
 
@@ -1845,10 +1846,15 @@ final class Post_Republisher_Test extends TestCase {
 			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( $situation['can_edit'] );
-		Monkey\Functions\expect( '\current_user_can' )
-			->times( ( $is_trashed || ! $situation['can_delete'] ) ? 1 : 0 )
-			->with( 'delete_post', 123 )
-			->andReturn( $situation['can_delete'] );
+		if ( $is_trashed || ! $situation['can_delete'] ) {
+			Monkey\Functions\expect( '\current_user_can' )
+				->once()
+				->with( 'delete_post', 123 )
+				->andReturn( $situation['can_delete'] );
+		}
+		else {
+			Monkey\Functions\expect( '\current_user_can' )->never();
+		}
 
 		if ( $is_trashed ) {
 			Monkey\Functions\expect( '\wp_trash_post' )->once()->with( 123 );

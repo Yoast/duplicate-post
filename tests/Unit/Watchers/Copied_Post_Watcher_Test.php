@@ -75,6 +75,7 @@ final class Copied_Post_Watcher_Test extends TestCase {
 
 		Monkey\Functions\expect( '\get_post' )
 			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links
@@ -87,10 +88,15 @@ final class Copied_Post_Watcher_Test extends TestCase {
 			->with( $post )
 			->andReturn( $copy );
 
-		Monkey\Functions\expect( '\get_edit_post_link' )
-			->times( $edit_link_calls )
-			->with( 456, 'raw' )
-			->andReturn( $edit_link );
+		if ( $edit_link_calls === 0 ) {
+			Monkey\Functions\expect( '\get_edit_post_link' )->never();
+		}
+		else {
+			Monkey\Functions\expect( '\get_edit_post_link' )
+				->once()
+				->with( 456, 'raw' )
+				->andReturn( $edit_link );
+		}
 
 		Monkey\Functions\when( '\admin_url' )
 			->justReturn( 'http://example.com/wp-admin/edit.php' );
@@ -253,6 +259,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links
@@ -319,6 +327,8 @@ final class Copied_Post_Watcher_Test extends TestCase {
 		$post = Mockery::mock( WP_Post::class );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$this->copy_links

@@ -249,6 +249,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -281,6 +282,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturnTrue();
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -358,6 +360,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( '1' );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -507,6 +510,7 @@ final class Classic_Editor_Test extends TestCase {
 			->andReturn( '1' );
 
 		Monkey\Functions\expect( '\get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
@@ -845,6 +849,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		Monkey\Functions\expect( '\get_post' )
 			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$GLOBALS['pagenow'] = 'post.php';
@@ -965,6 +970,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		Monkey\Functions\expect( '\get_post' )
 			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$GLOBALS['pagenow'] = 'post.php';
@@ -1037,6 +1043,7 @@ final class Classic_Editor_Test extends TestCase {
 
 		Monkey\Functions\expect( '\get_post' )
 			->once()
+			->withNoArgs()
 			->andReturn( $post );
 
 		$GLOBALS['pagenow'] = 'post.php';
