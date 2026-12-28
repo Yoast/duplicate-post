@@ -340,6 +340,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			'/duplicate-post/v1/clone/(?P<post_id>\d+)'    => [ 'POST' ],
 			'/duplicate-post/v1/info/(?P<post_id>\d+)'     => [ 'GET' ],
 			'/duplicate-post/v1/original/(?P<post_id>\d+)' => [ 'DELETE' ],
+			'/duplicate-post/v1/rewrite/(?P<post_id>\d+)'  => [ 'POST' ],
 		];
 	}
 
@@ -352,6 +353,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 		return [
 			'duplicate-post/clone'    => 'duplicate-post',
 			'duplicate-post/get-info' => 'duplicate-post',
+			'duplicate-post/rewrite'  => 'duplicate-post',
 		];
 	}
 

@@ -7,6 +7,7 @@ use Mockery;
 use WP_Error;
 use WP_Post;
 use Yoast\WP\Duplicate_Post\Copy_Links;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Tasks\Info_Task;
 use Yoast\WP\Duplicate_Post\Tests\Unit\TestCase;
 
@@ -23,6 +24,13 @@ final class Info_Task_Test extends TestCase {
 	private $copy_links;
 
 	/**
+	 * What the user may copy.
+	 *
+	 * @var Copy_Permissions|Mockery\MockInterface
+	 */
+	private $copy_permissions;
+
+	/**
 	 * The instance.
 	 *
 	 * @var Info_Task
@@ -37,8 +45,9 @@ final class Info_Task_Test extends TestCase {
 	protected function set_up() {
 		parent::set_up();
 
-		$this->copy_links = Mockery::mock( Copy_Links::class );
-		$this->instance   = new Info_Task( $this->copy_links );
+		$this->copy_links       = Mockery::mock( Copy_Links::class );
+		$this->copy_permissions = Mockery::mock( Copy_Permissions::class );
+		$this->instance         = new Info_Task( $this->copy_links, $this->copy_permissions );
 
 		$this->stub_translations_of_the_plugin();
 		Functions\when( 'is_post_type_viewable' )->alias(
@@ -76,6 +85,7 @@ final class Info_Task_Test extends TestCase {
 				'original'                => null,
 				'is a rewrite copy'       => false,
 				'rewrite copy'            => null,
+				'can be rewritten'        => false,
 			],
 			$situation,
 		);
@@ -102,6 +112,10 @@ final class Info_Task_Test extends TestCase {
 			->once()
 			->with( $post )
 			->andReturn( $rewrite_copy );
+		$this->copy_permissions->expects( 'check_rewrite' )
+			->once()
+			->with( $post )
+			->andReturn( ( $situation['can be rewritten'] ) ? true : new WP_Error( 'duplicate_post_not_published', 'The reason.' ) );
 
 		$this->assertSame(
 			\array_merge(
@@ -114,6 +128,7 @@ final class Info_Task_Test extends TestCase {
 					'original'         => null,
 					'has_rewrite_copy' => false,
 					'rewrite_copy'     => null,
+					'can_be_rewritten' => false,
 				],
 				$expected,
 			),
@@ -146,6 +161,16 @@ final class Info_Task_Test extends TestCase {
 				[
 					'type'   => 'page',
 					'status' => 'publish',
+				],
+			],
+			'a post that the user can rewrite'        => [
+				[
+					'the post'         => [ 'post_status' => 'publish' ],
+					'can be rewritten' => true,
+				],
+				[
+					'status'           => 'publish',
+					'can_be_rewritten' => true,
 				],
 			],
 			'a copy whose original the user can edit' => [
@@ -372,6 +397,7 @@ final class Info_Task_Test extends TestCase {
 		$this->copy_links->expects( 'get_original' )->never();
 		$this->copy_links->expects( 'is_rewrite_copy' )->never();
 		$this->copy_links->expects( 'get_rewrite_copy' )->never();
+		$this->copy_permissions->expects( 'check_rewrite' )->never();
 
 		$this->assert_error(
 			'duplicate_post_cannot_edit',

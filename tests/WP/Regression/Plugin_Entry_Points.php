@@ -437,10 +437,34 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Asks for a rewrite of a post, the way other software does.
+	 *
+	 * @param string               $way     The way to ask: "the REST route", "the ability over REST", "the ability from PHP"
+	 *                                      or "the ability from PHP, with an object as input".
+	 * @param int                  $post_id The post to rewrite.
+	 * @param array<string, mixed> $input   What the request gives besides the post.
+	 *
+	 * @return array{status: int, data: mixed} The status of the answer and what it holds.
+	 */
+	protected function ask_for_rewrite( $way, $post_id, array $input = [] ) {
+		if ( $way === 'the REST route' ) {
+			return $this->send_to_rest_api( 'POST', '/duplicate-post/v1/rewrite/' . $post_id, $input );
+		}
+
+		$input = \array_merge( [ 'post_id' => $post_id ], $input );
+
+		if ( $way === 'the ability over REST' ) {
+			return $this->send_to_rest_api( 'POST', '/wp-abilities/v1/abilities/duplicate-post/rewrite/run', [ 'input' => $input ] );
+		}
+
+		return $this->run_ability_from_php( 'duplicate-post/rewrite', ( $way === 'the ability from PHP' ) ? $input : (object) $input );
+	}
+
+	/**
 	 * Runs an ability of the plugin the way PHP code of other software does.
 	 *
 	 * The answer gets the status 200. A refusal gets the status that the error carries for a REST answer,
-	 * or 0 when it carries none.
+	 * or 0 when it carries none, and holds the code, the message and the data of the error, as a REST answer does.
 	 *
 	 * @param string                      $name  The name of the ability.
 	 * @param array<string, mixed>|object $input The input of the ability.
@@ -458,7 +482,11 @@ trait Plugin_Entry_Points {
 
 		return [
 			'status' => ( $result->get_error_data()['status'] ?? 0 ),
-			'data'   => [ 'code' => $result->get_error_code() ],
+			'data'   => [
+				'code'    => $result->get_error_code(),
+				'message' => $result->get_error_message(),
+				'data'    => $result->get_error_data(),
+			],
 		];
 	}
 

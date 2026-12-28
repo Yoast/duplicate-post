@@ -131,6 +131,7 @@ final class Get_Info_Ability_Test extends TestCase {
 					'scheduled_date_gmt' => [ 'string', 'null' ],
 					'can_edit'           => 'boolean',
 				],
+				'can_be_rewritten' => 'boolean',
 			],
 			$this->get_types( $output_schema ),
 		);

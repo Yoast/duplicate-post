@@ -6,7 +6,7 @@ use WP_Post;
 
 /**
  * Describes what the plugin tells other software about a post: whether it is a copy, of which post,
- * and whether it has a Rewrite & Republish copy.
+ * whether it has a Rewrite & Republish copy, and whether the user can start a rewrite of it.
  *
  * Every test is one request to the REST API, with the user of the case logged in. Each case runs
  * once for every way in which other software can ask.
@@ -88,6 +88,7 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 						'original'         => null,
 						'has_rewrite_copy' => false,
 						'rewrite_copy'     => null,
+						'can_be_rewritten' => false,
 					],
 					$expected,
 				),
@@ -137,6 +138,35 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 		$cases = [
 			'a post that is no copy and has no rewrite copy' => [ [], 'an ordinary post', [] ],
 			'a page'                                  => [ [], 'an ordinary page', [ 'type' => 'page' ] ],
+			'a published post'                        => [
+				[],
+				'a published post',
+				[
+					'status'           => 'publish',
+					'can_be_rewritten' => true,
+				],
+			],
+			'a published post whose republished rewrite copy stayed behind' => [
+				[],
+				'a post with a republished rewrite',
+				[
+					'status'           => 'publish',
+					'can_be_rewritten' => true,
+				],
+			],
+			'a published post of a type that is not enabled' => [
+				[],
+				'a published post of a type that is not enabled',
+				[
+					'type'   => 'book',
+					'status' => 'publish',
+				],
+			],
+			'an author without the right to copy posts, a published post' => [
+				$author,
+				'a published post',
+				[ 'status' => 'publish' ],
+			],
 			'a copy'                                  => [
 				[],
 				'a copy',
@@ -400,6 +430,18 @@ final class Copy_Info_Test extends Separate_Request_TestCase {
 				break;
 			case 'an ordinary page':
 				$posts['the post'] = $this->create_post_of_the_user( 'draft', 'page' );
+				break;
+			case 'a published post':
+				$posts['the post'] = $this->create_post_of_the_user( 'publish' );
+				break;
+			case 'a published post of a type that is not enabled':
+				\register_post_type( 'book', [ 'public' => true ] );
+				$posts['the post'] = $this->create_post_of_the_user( 'publish', 'book' );
+				break;
+			case 'a post with a republished rewrite':
+				$posts['the post'] = $this->create_post_of_the_user( 'publish' );
+				$republished_copy  = $this->store_rewrite_copy_of( $posts['the post'] );
+				\update_post_meta( $republished_copy->ID, '_dp_has_been_republished', '1' );
 				break;
 			case 'a post of somebody else':
 				$posts['the post'] = $this->create_original( 'draft' );
