@@ -9,6 +9,7 @@ use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
+use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
 use Yoast\WP\Duplicate_Post\Handlers\Handler;
 use Yoast\WP\Duplicate_Post\Notes_Cleaner;
@@ -67,6 +68,7 @@ final class Duplicate_Post_Test extends TestCase {
 			$this->mock_part( Welcome_Notice::class, 'the welcome notice' ),
 			$this->mock_part( Legacy_Copy_Hooks::class, 'the old copy functions' ),
 			$this->mock_part( Plugin_Links::class, 'the links on the Plugins screen' ),
+			$this->mock_part( Copy_Permissions::class, 'the rights' ),
 			$this->mock_part( Notes_Cleaner::class, 'the Notes cleanup' ),
 		);
 	}
@@ -175,6 +177,7 @@ final class Duplicate_Post_Test extends TestCase {
 			'the watchers',
 			'the republisher',
 			'the revisions migrator',
+			'the rights',
 		];
 	}
 

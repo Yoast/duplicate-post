@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\WP\Regression;
 
+use WP_Error;
 use WP_Post;
 
 /**
@@ -64,6 +65,58 @@ trait Stored_Rewrites {
 		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', $copy->ID );
 
 		return $copy;
+	}
+
+	/**
+	 * Lets WordPress refuse every change of a post from now on.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return void
+	 */
+	protected function let_wordpress_refuse_to_store( WP_Post $post ) {
+		\add_filter(
+			'wp_insert_post_empty_content',
+			static function ( $is_empty, $fields ) use ( $post ) {
+				return ( $is_empty || (int) $fields['ID'] === $post->ID );
+			},
+			10,
+			2,
+		);
+	}
+
+	/**
+	 * Lets WordPress answer with an error to every request of the REST API that saves a post and carries the field `refused_field`,
+	 * after it stored the post.
+	 *
+	 * @return void
+	 */
+	protected function let_wordpress_refuse_a_field() {
+		\add_action(
+			'rest_api_init',
+			static function () {
+				$field = [
+					'update_callback' => static function () {
+						return new WP_Error( 'refused_field', 'The field is refused.', [ 'status' => 403 ] );
+					},
+					'schema'          => [ 'type' => 'string' ],
+				];
+
+				\register_rest_field( 'post', 'refused_field', $field );
+			},
+		);
+	}
+
+	/**
+	 * Stores an earlier version of a post, the way WordPress does when a post is changed.
+	 *
+	 * @param WP_Post $post The post.
+	 * @param string  $text The text of the post in that version.
+	 *
+	 * @return int The ID of the version.
+	 */
+	protected function store_revision( WP_Post $post, $text ) {
+		return \_wp_put_post_revision( \array_merge( $post->to_array(), [ 'post_content' => $text ] ) );
 	}
 
 	/**

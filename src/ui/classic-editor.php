@@ -158,7 +158,7 @@ class Classic_Editor {
 			}
 		}
 
-		if ( $post instanceof WP_Post && $this->link_builder->should_links_be_displayed( $post ) ) {
+		if ( $post instanceof WP_Post && $this->link_builder->should_copy_links_be_displayed( $post ) ) {
 			?>
 			<div id="duplicate-action">
 				<a class="submitduplicate duplication"

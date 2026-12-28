@@ -2,6 +2,7 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\Unit\UI;
 
+use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Copy_Permissions;
 use Yoast\WP\Duplicate_Post\Plugin_Options;
@@ -168,16 +169,28 @@ final class Bulk_Actions_Test extends TestCase {
 	}
 
 	/**
-	 * Tests the register_bulk_action function.
+	 * Tests that the bulk action "Clone" is offered only to a user who can create posts of the post type of the list.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Bulk_Actions::register_bulk_action
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
+	 * @dataProvider provide_rights_to_create
+	 *
+	 * @param bool                  $can_create Whether the user can create posts of the post type of the list.
+	 * @param array<string, string> $expected   The expected bulk actions.
+	 *
 	 * @return void
 	 */
-	public function test_register_bulk_action() {
+	public function test_register_bulk_action( $can_create, $expected ) {
 		$this->stubTranslationFunctions();
+
+		Monkey\Functions\when( '\current_filter' )->justReturn( 'bulk_actions-edit-book' );
+
+		$this->copy_permissions->expects( 'can_user_create_posts' )
+			->with( 'book' )
+			->once()
+			->andReturn( $can_create );
 
 		$this->plugin_options->expects( 'get_key' )
 			->with( 'duplicate_post_show_link', 'clone' )
@@ -194,14 +207,33 @@ final class Bulk_Actions_Test extends TestCase {
 			'trash' => 'Move to Trash',
 		];
 
-		$this->assertSame(
-			[
-				'edit'                                  => 'Edit',
-				'trash'                                 => 'Move to Trash',
-				'duplicate_post_bulk_clone'             => 'Clone',
-				'duplicate_post_bulk_rewrite_republish' => 'Rewrite & Republish',
+		$this->assertSame( $expected, $this->instance->register_bulk_action( $array ) );
+	}
+
+	/**
+	 * Provides whether the user can create posts of the post type of the list, with the bulk actions of the list.
+	 *
+	 * @return array<string, array{0: bool, 1: array<string, string>}>
+	 */
+	public static function provide_rights_to_create() {
+		return [
+			'the user can create posts of the post type' => [
+				true,
+				[
+					'edit'                      => 'Edit',
+					'trash'                     => 'Move to Trash',
+					'duplicate_post_bulk_clone' => 'Clone',
+					'duplicate_post_bulk_rewrite_republish' => 'Rewrite & Republish',
+				],
 			],
-			$this->instance->register_bulk_action( $array ),
-		);
+			'the user cannot create posts of the post type' => [
+				false,
+				[
+					'edit'  => 'Edit',
+					'trash' => 'Move to Trash',
+					'duplicate_post_bulk_rewrite_republish' => 'Rewrite & Republish',
+				],
+			],
+		];
 	}
 }

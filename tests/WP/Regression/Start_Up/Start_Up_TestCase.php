@@ -74,7 +74,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Tests that the post statuses, settings, REST routes, admin pages and bulk actions are the expected ones.
+	 * Tests that the post statuses, settings, REST routes, abilities, admin pages and bulk actions are the expected ones.
 	 *
 	 * @coversNothing
 	 *
@@ -95,6 +95,11 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			$this->sort_deep( $this->get_expected_rest_routes() ),
 			$this->sort_deep( $this->get_rest_routes() ),
 			'The REST routes differ.',
+		);
+		$this->assertSame(
+			$this->sort_deep( $this->get_expected_abilities() ),
+			$this->sort_deep( $this->get_abilities() ),
+			'The abilities differ.',
 		);
 		$this->assertSame(
 			$this->sort_deep( $this->get_expected_admin_pages() ),
@@ -141,6 +146,7 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	 */
 	protected function get_hooks_on_every_wp_admin_page() {
 		$hooks = [
+			[ 'activate_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'add_meta_boxes', 10 ],
 			[ 'admin_action_duplicate_post_check_changes', 10 ],
 			[ 'admin_action_duplicate_post_clone', 10 ],
@@ -168,17 +174,26 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 			[ 'init', 10 ],
 			[ 'load-post.php', 10 ],
 			[ 'load-post.php', 11 ],
+			[ 'map_meta_cap', 10 ],
 			[ 'plugin_action_links_' . \plugin_basename( \DUPLICATE_POST_FILE ), 10 ],
 			[ 'plugin_row_meta', 10 ],
 			[ 'post_submitbox_misc_actions', 90 ],
 			[ 'post_updated_messages', 10 ],
+			[ 'pre_post_update', 10 ],
+			[ 'redirect_post_location', \PHP_INT_MAX ],
 			[ 'removable_query_args', 10 ],
-			[ 'rest_after_insert_page', 10 ],
-			[ 'rest_after_insert_post', 10 ],
 			[ 'rest_api_init', 10 ],
+			[ 'rest_pre_insert_page', 10 ],
+			[ 'rest_pre_insert_post', 10 ],
+			[ 'rest_request_after_callbacks', 10 ],
 			[ 'settings_page_duplicatepost', 10 ],
+			[ 'shutdown', 0 ],
+			[ 'wp_abilities_api_categories_init', 10 ],
+			[ 'wp_abilities_api_init', 10 ],
+			[ 'wp_after_execute_ability', 10 ],
+			[ 'wp_after_insert_post', \PHP_INT_MAX ],
 			[ 'wp_ajax_duplicate_post_dismiss_permissions_notice', 10 ],
-			[ 'wp_insert_post', \PHP_INT_MAX ],
+			[ 'wp_before_execute_ability', 10 ],
 			[ 'wp_insert_post_data', 1 ],
 			[ 'wpseo_link_suggestions_indexables', 10 ],
 		];
@@ -323,7 +338,23 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 	protected function get_expected_rest_routes() {
 		return [
 			'/duplicate-post/v1'                           => [ 'GET' ],
+			'/duplicate-post/v1/clone/(?P<post_id>\d+)'    => [ 'POST' ],
+			'/duplicate-post/v1/info/(?P<post_id>\d+)'     => [ 'GET' ],
 			'/duplicate-post/v1/original/(?P<post_id>\d+)' => [ 'DELETE' ],
+			'/duplicate-post/v1/rewrite/(?P<post_id>\d+)'  => [ 'POST' ],
+		];
+	}
+
+	/**
+	 * The abilities that the plugin is expected to register, each with its category.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_expected_abilities() {
+		return [
+			'duplicate-post/clone'    => 'duplicate-post',
+			'duplicate-post/get-info' => 'duplicate-post',
+			'duplicate-post/rewrite'  => 'duplicate-post',
 		];
 	}
 
@@ -499,6 +530,22 @@ abstract class Start_Up_TestCase extends Separate_Request_TestCase {
 		}
 
 		return $routes;
+	}
+
+	/**
+	 * Lists the abilities of the plugin, each with its category.
+	 *
+	 * @return array<string, string>
+	 */
+	private function get_abilities() {
+		$abilities = [];
+		foreach ( \wp_get_abilities() as $ability ) {
+			if ( \strpos( $ability->get_name(), 'duplicate-post/' ) === 0 ) {
+				$abilities[ $ability->get_name() ] = $ability->get_category();
+			}
+		}
+
+		return $abilities;
 	}
 
 	/**

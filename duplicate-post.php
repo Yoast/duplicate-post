@@ -33,7 +33,15 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+use Yoast\WP\Duplicate_Post\Abilities\User_Interface\Abilities_Integration;
+use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
+use Yoast\WP\Duplicate_Post\Commands\Info_Command;
+use Yoast\WP\Duplicate_Post\Commands\Rewrite_Command;
 use Yoast\WP\Duplicate_Post\Duplicate_Post;
+use Yoast\WP\Duplicate_Post\Routes\Clone_Route;
+use Yoast\WP\Duplicate_Post\Routes\Info_Route;
+use Yoast\WP\Duplicate_Post\Routes\Rewrite_Route;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Plugin_Links;
 
@@ -60,6 +68,42 @@ if ( is_readable( $duplicate_post_autoload_file ) ) {
 if ( class_exists( Duplicate_Post::class ) ) {
 	// Initialize the main autoloaded class.
 	add_action( 'plugins_loaded', '__duplicate_post_main' );
+
+	register_activation_hook(
+		__FILE__,
+		static function () {
+			Service_Provider::get_container()->get( Plugin_Upgrade::class )->upgrade();
+		},
+	);
+
+	add_action(
+		'rest_api_init',
+		static function () {
+			Service_Provider::get_container()->get( Info_Route::class )->register_routes();
+			Service_Provider::get_container()->get( Clone_Route::class )->register_routes();
+			Service_Provider::get_container()->get( Rewrite_Route::class )->register_routes();
+		},
+	);
+
+	add_action(
+		'wp_abilities_api_categories_init',
+		static function () {
+			Service_Provider::get_container()->get( Abilities_Integration::class )->register_category();
+		},
+	);
+
+	add_action(
+		'wp_abilities_api_init',
+		static function () {
+			Service_Provider::get_container()->get( Abilities_Integration::class )->register_abilities();
+		},
+	);
+
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::add_command( 'duplicate-post info', Service_Provider::get_container()->get( Info_Command::class ) );
+		WP_CLI::add_command( 'duplicate-post clone', Service_Provider::get_container()->get( Clone_Command::class ) );
+		WP_CLI::add_command( 'duplicate-post rewrite', Service_Provider::get_container()->get( Rewrite_Command::class ) );
+	}
 }
 
 /**

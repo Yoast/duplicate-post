@@ -170,7 +170,7 @@ class Block_Editor {
 	private function get_new_draft_url() {
 		$post = \get_post();
 
-		if ( ! $post instanceof WP_Post || ! $this->link_builder->should_links_be_displayed( $post ) ) {
+		if ( ! $post instanceof WP_Post || ! $this->link_builder->should_copy_links_be_displayed( $post ) ) {
 			return '';
 		}
 
