@@ -4,15 +4,10 @@ namespace Yoast\WP\Duplicate_Post\Watchers;
 
 /**
  * Duplicate Post class to watch for the bulk actions and show notices.
+ *
+ * @internal This class is not part of the public surface of the plugin. It can change or go away in any release.
  */
 class Bulk_Actions_Watcher {
-
-	/**
-	 * Initializes the class.
-	 */
-	public function __construct() {
-		$this->register_hooks();
-	}
 
 	/**
 	 * Adds hooks to integrate with WordPress.
