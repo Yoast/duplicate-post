@@ -1717,6 +1717,7 @@ final class Post_Republisher_Test extends TestCase {
 		}
 
 		Monkey\Functions\when( '\wp_unslash' )->returnArg();
+		Monkey\Functions\when( '\get_post_meta' )->justReturn( '' );
 
 		Monkey\Functions\expect( '\get_post' )
 			->once()
@@ -1768,6 +1769,60 @@ final class Post_Republisher_Test extends TestCase {
 			'a copy that is still a draft'           => [ 'draft', false ],
 			'a scheduled copy'                       => [ 'future', false ],
 			'no copy'                                => [ null, false ],
+		];
+	}
+
+	/**
+	 * Tests that a stored ID that names no rewrite copy of the opened post is removed.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Republisher::clean_up_orphaned_copy
+	 *
+	 * @dataProvider provide_stored_ids_without_a_copy
+	 *
+	 * @param string $stored_id  The stored ID of the copy. Empty when there is none.
+	 * @param bool   $is_removed Whether the stored ID is removed.
+	 *
+	 * @return void
+	 */
+	public function test_clean_up_orphaned_copy_removes_a_stored_id_without_a_copy( $stored_id, $is_removed ) {
+		$_GET['post']   = '1';
+		$_GET['action'] = 'edit';
+
+		$original     = Mockery::mock( WP_Post::class );
+		$original->ID = 1;
+
+		$this->copy_links->allows( 'is_rewrite_copy' )->with( $original )->andReturnFalse();
+		$this->copy_links->allows( 'delete_republished_copy' )->with( $original );
+		$this->copy_links->allows( 'get_rewrite_copy' )->with( $original )->andReturnNull();
+
+		Monkey\Functions\when( '\wp_unslash' )->returnArg();
+		Monkey\Functions\when( '\get_post' )->justReturn( $original );
+		Monkey\Functions\when( '\current_user_can' )->justReturn( true );
+
+		Monkey\Functions\expect( '\get_post_meta' )
+			->once()
+			->with( 1, '_dp_has_rewrite_republish_copy', true )
+			->andReturn( $stored_id );
+
+		if ( $is_removed ) {
+			Monkey\Functions\expect( '\delete_post_meta' )->once()->with( 1, '_dp_has_rewrite_republish_copy', $stored_id );
+		}
+		else {
+			Monkey\Functions\expect( '\delete_post_meta' )->never();
+		}
+
+		$this->instance->clean_up_orphaned_copy();
+	}
+
+	/**
+	 * Provides what a post without a rewrite copy can have stored as the ID of its copy.
+	 *
+	 * @return array<string, array<string|bool>>
+	 */
+	public static function provide_stored_ids_without_a_copy() {
+		return [
+			'a stored ID'  => [ '123', true ],
+			'no stored ID' => [ '', false ],
 		];
 	}
 

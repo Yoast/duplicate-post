@@ -619,6 +619,7 @@ class Post_Republisher {
 	 *
 	 * A copy of the opened post that was republished and stayed behind is deleted. A copy that is stuck in the
 	 * dp-rewrite-republish status and never reached the original is set back to a draft. An extra copy goes to the trash.
+	 * A stored ID that names no rewrite copy of the opened post is removed.
 	 *
 	 * WordPress checks later than this whether the user may edit the post.
 	 *
@@ -646,7 +647,17 @@ class Post_Republisher {
 
 		$copy = $this->copy_links->get_rewrite_copy( $post );
 
-		if ( $copy && $copy->post_status === 'dp-rewrite-republish' ) {
+		if ( ! $copy ) {
+			$stored_id = \get_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', true );
+
+			if ( $stored_id ) {
+				\delete_post_meta( $post->ID, '_dp_has_rewrite_republish_copy', $stored_id );
+			}
+
+			return;
+		}
+
+		if ( $copy->post_status === 'dp-rewrite-republish' ) {
 			$this->set_copy_to_draft( $copy );
 		}
 	}
