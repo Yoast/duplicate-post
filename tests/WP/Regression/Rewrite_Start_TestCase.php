@@ -626,6 +626,47 @@ abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
+	 * Tests that a rewrite is started for a post whose mark does not name a rewrite copy of that post, that the mark names the new rewrite copy
+	 * afterwards, and that the post that the mark named stays as it is.
+	 *
+	 * @dataProvider provide_what_a_mark_without_a_rewrite_copy_names
+	 *
+	 * @param string $named What the mark names.
+	 *
+	 * @return void
+	 */
+	public function test_rewrite_is_started_when_the_mark_names_no_rewrite_copy_of_the_post( $named ) {
+		$original     = $this->create_original( 'publish' );
+		$named_id     = $this->store_mark_that_names( $original, $named );
+		$named_post   = \get_post( $named_id );
+		$named_marks  = $this->get_marks( $named_id );
+		$posts_before = $this->count_posts();
+
+		$this->assertSame( ( $named === 'no post' ), ( $named_post === null ) );
+
+		$copy = $this->start_rewrite( $original );
+
+		$this->assertSame( ( $posts_before + 1 ), $this->count_posts() );
+		$this->assertSame( [ '_dp_has_rewrite_republish_copy' => [ (string) $copy->ID ] ], $this->get_marks( $original->ID ) );
+		$this->assertSame( [ (string) $original->ID ], $this->get_marks( $copy->ID )['_dp_original'] );
+		$this->assertEquals( $named_post, \get_post( $named_id ) );
+		$this->assertSame( $named_marks, $this->get_marks( $named_id ) );
+	}
+
+	/**
+	 * Provides what a mark names that does not name a rewrite copy of the post.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_what_a_mark_without_a_rewrite_copy_names() {
+		return [
+			'a post that does not exist'     => [ 'no post' ],
+			'an unrelated post'              => [ 'an unrelated post' ],
+			'a rewrite copy of another post' => [ 'a rewrite copy of another post' ],
+		];
+	}
+
+	/**
 	 * Tests that a user who may edit the posts of a post type can start a rewrite without the right to create posts of that post type.
 	 *
 	 * @return void

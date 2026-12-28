@@ -476,4 +476,66 @@ final class Rewrite_Clean_Up_Test extends Separate_Request_TestCase {
 			'the copy is moved to the trash'     => [ false ],
 		];
 	}
+
+	/**
+	 * Tests that wp-admin offers the link "Rewrite & Republish" in the list of posts, and shows no notice about a rewrite copy in the classic editor,
+	 * when the mark of the post does not name a rewrite copy of that post. A rewrite copy in the trash still counts.
+	 *
+	 * @dataProvider provide_rewrite_copies_that_wp_admin_shows
+	 *
+	 * @param string $named           What the mark names: "a draft" or "a copy in the trash" for a rewrite copy of the post, or something else.
+	 * @param bool   $is_link_shown   Whether the list of posts shows the link.
+	 * @param string $expected_notice The start of the notice in the classic editor. An empty text when there is no notice about a rewrite copy.
+	 *
+	 * @return void
+	 */
+	public function test_wp_admin_shows_whether_there_is_a_rewrite_copy( $named, $is_link_shown, $expected_notice ) {
+		$original = $this->create_original();
+
+		if ( $named === 'a draft' ) {
+			$this->store_rewrite_copy_of( $original );
+		}
+		elseif ( $named === 'a copy in the trash' ) {
+			\wp_trash_post( $this->store_rewrite_copy_of( $original )->ID );
+		}
+		else {
+			$this->store_mark_that_names( $original, $named );
+		}
+
+		// The Classic Editor plugin switches the block editor off in the same way.
+		\add_filter( 'use_block_editor_for_post_type', '__return_false' );
+		$GLOBALS['post'] = $original;
+
+		$row_links = $this->get_row_links( $original );
+		$notices   = $this->get_admin_notices( 'post' );
+
+		$this->assertSame(
+			[
+				'link'   => $is_link_shown,
+				'notice' => ( $expected_notice !== '' ),
+			],
+			[
+				'link'   => \in_array( 'rewrite', $row_links, true ),
+				'notice' => ( \strpos( $notices, 'duplicate of this post' ) !== false ),
+			],
+		);
+		if ( $expected_notice !== '' ) {
+			$this->assertStringContainsString( $expected_notice, $notices );
+		}
+	}
+
+	/**
+	 * Provides what the mark of a post names, and what wp-admin shows for that post.
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: string}>
+	 */
+	public static function provide_rewrite_copies_that_wp_admin_shows() {
+		return [
+			'a rewrite copy that is a draft'              => [ 'a draft', false, 'A duplicate of this post was made.' ],
+			'a rewrite copy in the trash'                 => [ 'a copy in the trash', false, 'a duplicate of this post already exists in the trash.' ],
+			'a rewrite copy that does not exist any more' => [ 'no post', true, '' ],
+			'an unrelated post'                           => [ 'an unrelated post', true, '' ],
+			'a rewrite copy of another post'              => [ 'a rewrite copy of another post', true, '' ],
+		];
+	}
 }
