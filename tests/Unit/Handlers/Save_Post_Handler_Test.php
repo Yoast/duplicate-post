@@ -168,6 +168,7 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_delete_on_save_post_returns_when_user_cannot_edit() {
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( false );
 
@@ -186,10 +187,12 @@ final class Save_Post_Handler_Test extends TestCase {
 	 */
 	public function test_delete_on_save_post_returns_when_post_not_found() {
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( null );
 
@@ -211,17 +214,23 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
 		$this->copy_links
-			->shouldReceive( 'is_rewrite_copy' )
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( true );
+
+		// Checkbox is set.
+		$_POST['duplicate_post_remove_original'] = '1';
 
 		Functions\expect( 'delete_post_meta' )->never();
 
@@ -240,15 +249,18 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
 		$this->copy_links
-			->shouldReceive( 'is_rewrite_copy' )
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -272,15 +284,18 @@ final class Save_Post_Handler_Test extends TestCase {
 		$post->ID = 123;
 
 		Functions\expect( 'current_user_can' )
+			->once()
 			->with( 'edit_post', 123 )
 			->andReturn( true );
 
 		Functions\expect( 'get_post' )
+			->once()
 			->with( 123 )
 			->andReturn( $post );
 
 		$this->copy_links
-			->shouldReceive( 'is_rewrite_copy' )
+			->expects( 'is_rewrite_copy' )
+			->once()
 			->with( $post )
 			->andReturn( false );
 
@@ -288,8 +303,8 @@ final class Save_Post_Handler_Test extends TestCase {
 		$_POST['duplicate_post_remove_original'] = '1';
 
 		Functions\expect( 'delete_post_meta' )
-			->with( 123, '_dp_original' )
-			->once();
+			->once()
+			->with( 123, '_dp_original' );
 
 		$this->instance->delete_on_save_post( 123 );
 	}

@@ -744,8 +744,7 @@ class Post_Republisher {
 		\remove_action( 'post_updated', 'wp_save_post_revision', 10 );
 
 		// Republish taxonomies and meta.
-		$this->republish_post_taxonomies( $post );
-		$this->republish_post_meta( $post );
+		$this->post_duplicator->copy_to_original( $post, $original_post );
 
 		// Republish the post.
 		$is_republished = $this->republish_post_elements( $post, $original_post );
@@ -845,43 +844,6 @@ class Post_Republisher {
 		}
 
 		return $rewritten_post_id !== 0;
-	}
-
-	/**
-	 * Republishes the post taxonomies overwriting the ones of the original post.
-	 *
-	 * @param WP_Post $post The copy's post object.
-	 *
-	 * @return void
-	 */
-	protected function republish_post_taxonomies( $post ) {
-		$original_post_id = $this->copy_links->get_original_id( $post->ID );
-
-		$copy_taxonomies_options = [
-			'taxonomies_excludelist' => [],
-			'use_filters'            => false,
-			'copy_format'            => true,
-		];
-		$this->post_duplicator->copy_post_taxonomies( $original_post_id, $post, $copy_taxonomies_options );
-	}
-
-	/**
-	 * Republishes the post meta overwriting the ones of the original post.
-	 *
-	 * @param WP_Post $post The copy's post object.
-	 *
-	 * @return void
-	 */
-	protected function republish_post_meta( $post ) {
-		$original_post_id = $this->copy_links->get_original_id( $post->ID );
-
-		$copy_meta_options = [
-			'meta_excludelist' => [],
-			'use_filters'      => false,
-			'copy_thumbnail'   => true,
-			'copy_template'    => true,
-		];
-		$this->post_duplicator->copy_post_meta_info( $original_post_id, $post, $copy_meta_options );
 	}
 
 	/**

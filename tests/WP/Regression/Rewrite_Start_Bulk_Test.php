@@ -31,17 +31,6 @@ final class Rewrite_Start_Bulk_Test extends Rewrite_Start_TestCase {
 	}
 
 	/**
-	 * The rights that differ from the ones the roles have after the plugin is installed, by role and by name.
-	 *
-	 * @return array<string, array<string, bool>>
-	 */
-	protected function get_changed_rights() {
-		return [
-			'author' => [ 'copy_posts' => true ],
-		];
-	}
-
-	/**
 	 * Does the bulk action "Rewrite & Republish" for one post, and checks the address that WordPress goes to afterwards.
 	 *
 	 * @param WP_Post $post The post.
@@ -49,9 +38,10 @@ final class Rewrite_Start_Bulk_Test extends Rewrite_Start_TestCase {
 	 * @return bool Whether the address says that the rewrite was started.
 	 */
 	protected function ask_to_start_rewrite( WP_Post $post ) {
-		$address = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', $post->post_type, [ $post->ID ] );
+		$not_started = ( \current_user_can( 'edit_post', $post->ID ) ) ? 'edit.php?bulk_rewriting=0' : 'edit.php?bulk_rewriting=0&bulk_rewriting_skipped=1';
+		$address     = $this->do_bulk_action( 'duplicate_post_bulk_rewrite_republish', $post->post_type, [ $post->ID ] );
 
-		$this->assertContains( $address, [ \admin_url( 'edit.php?bulk_rewriting=0' ), \admin_url( 'edit.php?bulk_rewriting=1' ) ] );
+		$this->assertContains( $address, [ \admin_url( $not_started ), \admin_url( 'edit.php?bulk_rewriting=1' ) ] );
 
 		return ( $address === \admin_url( 'edit.php?bulk_rewriting=1' ) );
 	}
@@ -81,6 +71,21 @@ final class Rewrite_Start_Bulk_Test extends Rewrite_Start_TestCase {
 		$this->assertSame( ( $posts_before + 1 ), $this->count_posts() );
 		$this->assertNotSame( '', \get_post_meta( $own->ID, '_dp_has_rewrite_republish_copy', true ) );
 		$this->assertSame( [], $this->describe( \get_post( $others->ID ) )['marks'] );
+	}
+
+	/**
+	 * Tests that other code is told about the start of a rewrite, and not about a rewrite copy, when WordPress does not store the rewrite copy.
+	 *
+	 * @return void
+	 */
+	public function test_other_code_is_not_told_about_a_rewrite_copy_that_is_not_stored() {
+		$original = $this->create_original( 'publish' );
+
+		\add_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$this->assertFalse( $this->ask_to_start_rewrite( $original ) );
+		$this->assertSame( 1, \did_action( 'duplicate_post_before_rewriting' ) );
+		$this->assertSame( 0, \did_action( 'duplicate_post_rewrite_copy_created' ) );
 	}
 
 	/**

@@ -356,7 +356,12 @@ final class WPML_Translations_Test extends TestCase {
 
 		$cache = Mockery::mock( 'overload:WPML_WP_Cache' );
 		$cache
-			->shouldReceive( 'flush_group_cache' )
+			->expects( '__construct' )
+			->once()
+			->with( 'WPML_Package' );
+		$cache
+			->expects( 'flush_group_cache' )
+			->once()
 			->andReturnUsing(
 				static function () use ( &$calls ) {
 					$calls[] = 'cache emptied';

@@ -145,9 +145,9 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that create_duplicate_for_rewrite_and_republish creates a copy with correct meta.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
 	 *
 	 * @return void
 	 */
@@ -177,10 +177,9 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that create_duplicate_for_rewrite_and_republish copies content correctly.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_title
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_status
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_new_post_from_settings
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_copy_author_id
 	 *
 	 * @return void
 	 */
@@ -208,7 +207,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that create_duplicate_for_rewrite_and_republish copies taxonomies.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_taxonomies
 	 *
 	 * @return void
 	 */
@@ -237,9 +236,8 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that a Rewrite & Republish copy gets the featured image, the page template and the post format.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::get_default_copy_options
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_taxonomies
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
 	 *
 	 * @return void
 	 */
@@ -261,8 +259,7 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers ::republish
 	 * @covers ::republish_post_elements
-	 * @covers ::republish_post_taxonomies
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 * @covers ::determine_post_status
 	 *
 	 * @return void
@@ -427,8 +424,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * @covers ::republish
 	 * @covers ::delete_copy
 	 * @covers ::republish_post_elements
-	 * @covers ::republish_post_taxonomies
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -549,8 +545,7 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers ::republish
 	 * @covers ::republish_post_elements
-	 * @covers ::republish_post_taxonomies
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 * @covers ::determine_post_status
 	 *
 	 * @return void
@@ -701,7 +696,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish handles post with no taxonomies.
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -739,7 +734,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * The prevention logic is in the UI/permissions layer.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
 	 *
 	 * @return void
 	 */
@@ -836,7 +831,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that copy preserves original content when created.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate_for_rewrite_and_republish
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::create_duplicate
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::insert_copy
 	 *
 	 * @return void
 	 */
@@ -980,7 +975,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish removes taxonomies when they are removed from copy.
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -1062,7 +1057,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * it does not actively remove meta from the original that is missing in the copy.
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -1096,8 +1091,7 @@ final class Post_Republisher_Test extends TestCase {
 	 *
 	 * @covers ::republish
 	 * @covers ::republish_post_elements
-	 * @covers ::republish_post_taxonomies
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -1150,7 +1144,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish completely replaces taxonomies (not just adds them).
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_taxonomies
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -1185,7 +1179,7 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that republish transfers new meta added to copy to the original.
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_meta
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
 	 *
 	 * @return void
 	 */
@@ -1218,8 +1212,8 @@ final class Post_Republisher_Test extends TestCase {
 	 * Tests that the fields of the plugin and of the editor stay with their own post on a republish.
 	 *
 	 * @covers ::republish
-	 * @covers ::republish_post_meta
-	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_post_meta_info
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
 	 *
 	 * @return void
 	 */

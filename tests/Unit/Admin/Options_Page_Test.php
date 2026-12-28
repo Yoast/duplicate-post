@@ -99,11 +99,11 @@ final class Options_Page_Test extends TestCase {
 		Monkey\Functions\stubs( [ 'is_admin' => true ] );
 
 		Monkey\Actions\expectAdded( 'admin_menu' )
-			->with( [ $this->instance, 'register_menu' ] )
-			->once();
+			->once()
+			->with( [ $this->instance, 'register_menu' ] );
 		Monkey\Actions\expectAdded( 'admin_init' )
-			->with( [ $this->options, 'register_settings' ] )
-			->once();
+			->once()
+			->with( [ $this->options, 'register_settings' ] );
 
 		$this->instance->register_hooks();
 	}
@@ -119,10 +119,8 @@ final class Options_Page_Test extends TestCase {
 		Monkey\Functions\stubs( [ 'is_admin' => false ] );
 
 		Monkey\Actions\expectAdded( 'admin_menu' )
-			->with( [ $this->instance, 'register_menu' ] )
 			->never();
 		Monkey\Actions\expectAdded( 'admin_init' )
-			->with( [ $this->options, 'register_settings' ] )
 			->never();
 
 		$this->instance->register_hooks();
@@ -156,21 +154,19 @@ final class Options_Page_Test extends TestCase {
 		$this->stubTranslationFunctions();
 
 		Monkey\Functions\expect( '\add_options_page' )
-			->with(
-				[
-					\__( 'Duplicate Post Options', 'duplicate-post' ),
-					\__( 'Duplicate Post', 'duplicate-post' ),
-					'manage_options',
-					'duplicatepost',
-					[ $this->instance, 'generate_page' ],
-				],
-			)
 			->once()
+			->with(
+				\__( 'Duplicate Post Options', 'duplicate-post' ),
+				\__( 'Duplicate Post', 'duplicate-post' ),
+				'manage_options',
+				'duplicatepost',
+				[ $this->instance, 'generate_page' ],
+			)
 			->andReturn( 'duplicatepost_page_hook' );
 
 		Monkey\Actions\expectAdded( 'duplicatepost_page_hook' )
-			->with( [ $this->instance, 'enqueue_assets' ] )
-			->once();
+			->once()
+			->with( [ $this->instance, 'enqueue_assets' ] );
 
 		$this->instance->register_menu();
 	}
