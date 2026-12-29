@@ -51,6 +51,7 @@ class Post_Duplicator {
 		'copy_children',
 		'copy_attachments',
 		'copy_comments',
+		'copy_notes',
 		'title_prefix',
 		'title_suffix',
 		'increase_menu_order_by',
@@ -116,16 +117,25 @@ class Post_Duplicator {
 	private $copy_links;
 
 	/**
+	 * The object that copies the Notes of a post.
+	 *
+	 * @var Notes_Copier
+	 */
+	private $notes_copier;
+
+	/**
 	 * Initializes the class.
 	 *
 	 * @param Plugin_Options|null   $plugin_options   The options of the plugin.
 	 * @param Copy_Permissions|null $copy_permissions What the user may copy.
 	 * @param Copy_Links|null       $copy_links       The links between a post and its copies.
+	 * @param Notes_Copier|null     $notes_copier     The object that copies the Notes of a post.
 	 */
-	public function __construct( ?Plugin_Options $plugin_options = null, ?Copy_Permissions $copy_permissions = null, ?Copy_Links $copy_links = null ) {
+	public function __construct( ?Plugin_Options $plugin_options = null, ?Copy_Permissions $copy_permissions = null, ?Copy_Links $copy_links = null, ?Notes_Copier $notes_copier = null ) {
 		$this->plugin_options   = ( $plugin_options ?? new Plugin_Options() );
 		$this->copy_links       = ( $copy_links ?? new Copy_Links() );
 		$this->copy_permissions = ( $copy_permissions ?? new Copy_Permissions( new Post_Types( $this->plugin_options ), $this->copy_links ) );
+		$this->notes_copier     = ( $notes_copier ?? new Notes_Copier() );
 	}
 
 	/**
@@ -149,6 +159,7 @@ class Post_Duplicator {
 			'copy_attachments'       => false,
 			'copy_children'          => false,
 			'copy_comments'          => false,
+			'copy_notes'             => false,
 			'copy_menu_order'        => true,
 			'title_prefix'           => '',
 			'title_suffix'           => '',
@@ -659,7 +670,7 @@ class Post_Duplicator {
 		/**
 		 * Filters the options of a copy that follows the settings of the plugin.
 		 *
-		 * The entries copy_meta, copy_children, copy_attachments, copy_comments and copy_taxonomies
+		 * The entries copy_meta, copy_children, copy_attachments, copy_comments, copy_notes and copy_taxonomies
 		 * tell whether that part of the post is copied. A child post is a copy of its own, with its own options.
 		 *
 		 * @since 4.8
@@ -734,6 +745,10 @@ class Post_Duplicator {
 
 		if ( $options['copy_comments'] ) {
 			$this->copy_post_comments( $new_id, $post, $options );
+		}
+
+		if ( $options['copy_notes'] ) {
+			$this->notes_copier->copy( $new_id, $post, $options['copy_date'] );
 		}
 
 		if ( $options['copy_taxonomies'] ) {
@@ -1217,6 +1232,7 @@ class Post_Duplicator {
 			'copy_children'          => ( (int) $this->plugin_options->get( 'duplicate_post_copychildren' ) === 1 ),
 			'copy_attachments'       => ( (int) $this->plugin_options->get( 'duplicate_post_copyattachments' ) === 1 ),
 			'copy_comments'          => ( (int) $this->plugin_options->get( 'duplicate_post_copycomments' ) === 1 ),
+			'copy_notes'             => ( (int) $this->plugin_options->get( 'duplicate_post_copynotes' ) === 1 ),
 			'title_prefix'           => $this->plugin_options->get( 'duplicate_post_title_prefix' ),
 			'title_suffix'           => $this->plugin_options->get( 'duplicate_post_title_suffix' ),
 			'increase_menu_order_by' => $this->plugin_options->get( 'duplicate_post_increase_menu_order_by' ),

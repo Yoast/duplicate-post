@@ -55,6 +55,7 @@ final class Admin_Everything_On_Test extends Start_Up_TestCase {
 			'duplicate_post_copychildren'                 => '1',
 			'duplicate_post_copyattachments'              => '1',
 			'duplicate_post_copycomments'                 => '1',
+			'duplicate_post_copynotes'                    => '1',
 			'duplicate_post_show_original_column'         => '1',
 			'duplicate_post_show_original_in_post_states' => '1',
 			'duplicate_post_show_original_meta_box'       => '1',
