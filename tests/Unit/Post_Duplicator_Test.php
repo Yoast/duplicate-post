@@ -71,7 +71,10 @@ final class Post_Duplicator_Test extends TestCase {
 			->andReturn( true )
 			->byDefault();
 
-		$this->copy_links = Mockery::mock( Copy_Links::class );
+		// Each copy of a post of the type "post" asks whether its original is sticky.
+		Monkey\Functions\when( '\is_sticky' )->justReturn( false );
+
+				$this->copy_links = Mockery::mock( Copy_Links::class );
 
 		$this->instance = new Post_Duplicator( null, $this->copy_permissions, $this->copy_links );
 	}

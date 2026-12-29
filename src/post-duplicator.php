@@ -321,6 +321,7 @@ class Post_Duplicator {
 		if ( ! \is_wp_error( $new_post_id ) ) {
 			\delete_post_meta( $new_post_id, '_dp_original' );
 			\add_post_meta( $new_post_id, '_dp_original', $post->ID );
+			$this->copy_sticky_state( $new_post_id, $post );
 		}
 
 		return $new_post_id;
@@ -616,6 +617,23 @@ class Post_Duplicator {
 
 		\delete_post_meta( $new_post_id, '_dp_original' );
 		\add_post_meta( $new_post_id, '_dp_original', $post->ID );
+
+		$this->copy_sticky_state( $new_post_id, $post );
+	}
+
+	/**
+	 * Makes a copy sticky when its original is sticky.
+	 *
+	 * @param int     $new_post_id The ID of the copy.
+	 * @param WP_Post $post        The original post object.
+	 *
+	 * @return void
+	 */
+	private function copy_sticky_state( $new_post_id, $post ) {
+		// Sticky is only a feature of the post post type.
+		if ( $post->post_type === 'post' && \is_sticky( $post->ID ) ) {
+			\stick_post( $new_post_id );
+		}
 	}
 
 	/**
