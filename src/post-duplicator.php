@@ -279,6 +279,8 @@ class Post_Duplicator {
 			\do_action( 'duplicate_post_rewrite_copy_created', $new_post_id, $post );
 		}
 
+		wp_save_post_revision( $new_post_id );
+
 		return $new_post_id;
 	}
 
