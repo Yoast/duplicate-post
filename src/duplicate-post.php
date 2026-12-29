@@ -114,6 +114,13 @@ class Duplicate_Post {
 	protected $copy_permissions;
 
 	/**
+	 * Notes_Cleaner object.
+	 *
+	 * @var Notes_Cleaner
+	 */
+	protected $notes_cleaner;
+
+	/**
 	 * Initializes the main class.
 	 *
 	 * @param User_Interface     $user_interface     The User_Interface object.
@@ -129,6 +136,7 @@ class Duplicate_Post {
 	 * @param Legacy_Copy_Hooks  $legacy_copy_hooks  The Legacy_Copy_Hooks object.
 	 * @param Plugin_Links       $plugin_links       The Plugin_Links object.
 	 * @param Copy_Permissions   $copy_permissions   The Copy_Permissions object.
+	 * @param Notes_Cleaner      $notes_cleaner      The Notes_Cleaner object.
 	 */
 	public function __construct(
 		User_Interface $user_interface,
@@ -143,7 +151,8 @@ class Duplicate_Post {
 		Welcome_Notice $welcome_notice,
 		Legacy_Copy_Hooks $legacy_copy_hooks,
 		Plugin_Links $plugin_links,
-		Copy_Permissions $copy_permissions
+		Copy_Permissions $copy_permissions,
+		Notes_Cleaner $notes_cleaner
 	) {
 		$this->user_interface     = $user_interface;
 		$this->handler            = $handler;
@@ -158,6 +167,7 @@ class Duplicate_Post {
 		$this->legacy_copy_hooks  = $legacy_copy_hooks;
 		$this->plugin_links       = $plugin_links;
 		$this->copy_permissions   = $copy_permissions;
+		$this->notes_cleaner      = $notes_cleaner;
 	}
 
 	/**
@@ -195,5 +205,6 @@ class Duplicate_Post {
 		$this->welcome_notice->register_hooks();
 		$this->legacy_copy_hooks->register_hooks();
 		$this->plugin_links->register_hooks();
+		$this->notes_cleaner->register_hooks();
 	}
 }
