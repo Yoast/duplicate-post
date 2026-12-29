@@ -2,12 +2,14 @@
 
 namespace Yoast\WP\Duplicate_Post\Tests\WP\UI;
 
+use WP_REST_Request;
+use WP_REST_Response;
 use Yoast\WP\Duplicate_Post\Service_Provider;
 use Yoast\WP\Duplicate_Post\UI\Block_Editor;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
 /**
- * Tests the filter that removes the original from the link suggestions of Yoast SEO.
+ * Integration tests for the Block_Editor class.
  *
  * @coversDefaultClass \Yoast\WP\Duplicate_Post\UI\Block_Editor
  */
@@ -117,6 +119,61 @@ final class Block_Editor_Test extends TestCase {
 			'a post that does not exist'                 => [ 'a post that does not exist', 'post' ],
 			'a term with the ID of a Rewrite & Republish copy' => [ 'a Rewrite & Republish copy', 'term' ],
 		];
+	}
+
+	/**
+	 * Tests removing the permalink fields from a Rewrite & Republish response.
+	 *
+	 * @covers ::remove_rewrite_republish_permalink
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
+	 *
+	 * @return void
+	 */
+	public function test_remove_rewrite_republish_permalink() {
+		$copy = self::factory()->post->create_and_get();
+		\update_post_meta( $copy->ID, '_dp_is_rewrite_republish_copy', 1 );
+
+		$request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $copy->ID );
+		$request->set_param( 'context', 'edit' );
+		$response = new WP_REST_Response(
+			[
+				'permalink_template' => 'https://example.com/%postname%/',
+				'generated_slug'     => $copy->post_name,
+				'title'              => [ 'raw' => $copy->post_title ],
+			],
+		);
+
+		$filtered_response = $this->instance->remove_rewrite_republish_permalink( $response, $copy, $request );
+		$data              = $filtered_response->get_data();
+
+		$this->assertArrayNotHasKey( 'permalink_template', $data );
+		$this->assertArrayNotHasKey( 'generated_slug', $data );
+		$this->assertSame( [ 'raw' => $copy->post_title ], $data['title'] );
+	}
+
+	/**
+	 * Tests that normal REST responses retain their permalink fields.
+	 *
+	 * @covers ::remove_rewrite_republish_permalink
+	 * @covers \Yoast\WP\Duplicate_Post\Copy_Links::is_rewrite_copy
+	 *
+	 * @return void
+	 */
+	public function test_remove_rewrite_republish_permalink_does_not_change_normal_post() {
+		$post    = self::factory()->post->create_and_get();
+		$request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post->ID );
+		$request->set_param( 'context', 'edit' );
+		$response = new WP_REST_Response(
+			[
+				'permalink_template' => 'https://example.com/%postname%/',
+				'generated_slug'     => $post->post_name,
+			],
+		);
+
+		$data = $this->instance->remove_rewrite_republish_permalink( $response, $post, $request )->get_data();
+
+		$this->assertArrayHasKey( 'permalink_template', $data );
+		$this->assertArrayHasKey( 'generated_slug', $data );
 	}
 
 	/**
