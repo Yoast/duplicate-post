@@ -50,6 +50,10 @@ class Original_Post_Watcher {
 	public function register_hooks() {
 		\add_action( 'admin_notices', [ $this, 'add_admin_notice' ] );
 		\add_action( 'enqueue_block_editor_assets', [ $this, 'add_block_editor_notice' ], 11 );
+
+		if ( \defined( 'ELEMENTOR_VERSION' ) ) {
+			\add_filter( 'elementor/document/config', [ $this, 'add_original_changed_warning_to_elementor_config' ], 11, 2 );
+		}
 	}
 
 	/**
@@ -113,6 +117,31 @@ class Original_Post_Watcher {
 				'before',
 			);
 		}
+	}
+
+	/**
+	 * Adds the warning to the data that Elementor loads for a page.
+	 *
+	 * @param array<string, array<string, array<string, string>|bool|string|null>|bool|int|string|null> $config  The data that Elementor loads for the page.
+	 * @param int                                                                                       $post_id The ID of the page.
+	 *
+	 * @return array<string, array<string, array<string, string>|bool|string|null>|bool|int|string|null> The data, with the warning in the entry of the plugin when the original has changed.
+	 */
+	public function add_original_changed_warning_to_elementor_config( $config, $post_id ) {
+		if ( ! isset( $config['duplicatePost'] ) || ! \is_array( $config['duplicatePost'] ) ) {
+			return $config;
+		}
+
+		// For an empty ID, get_post() returns the current post.
+		$post = ( empty( $post_id ) ) ? null : \get_post( $post_id );
+
+		if ( ! $post instanceof WP_Post || ! $this->has_original_changed( $post ) ) {
+			return $config;
+		}
+
+		$config['duplicatePost']['originalChangedWarning'] = [ 'text' => $this->build_notice_text() ];
+
+		return $config;
 	}
 
 	/**
