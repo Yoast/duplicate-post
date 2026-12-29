@@ -205,6 +205,12 @@ final class Admin_Bar_Test extends TestCase {
 			->with( $post )
 			->andReturn( $can_be_rewritten );
 
+		$this->copy_links
+			->allows( 'get_rewrite_copy' )
+			->with( $post )
+			->andReturnNull()
+			->byDefault();
+
 		$this->link_builder
 			->allows( 'build_new_draft_link' )
 			->with( $post )
@@ -387,6 +393,64 @@ final class Admin_Bar_Test extends TestCase {
 				'can_be_rewritten'  => true,
 				'expected_menus'    => [],
 			],
+		];
+	}
+
+	/**
+	 * Tests when the admin bar gets the "Edit Rewritten Post" link.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Admin_Bar::admin_bar_render
+	 *
+	 * @dataProvider provide_rewrite_copies
+	 *
+	 * @param string      $copy_status The status of the Rewrite & Republish copy.
+	 * @param string|null $edit_link   The edit link of the copy, null when the user cannot edit it.
+	 * @param int         $expected    How many times the link is added.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_render_edit_rewritten_post_link( $copy_status, $edit_link, $expected ) {
+		Monkey\Functions\when( '\is_admin_bar_showing' )
+			->justReturn( true );
+		Monkey\Functions\when( '\get_edit_post_link' )
+			->justReturn( $edit_link );
+
+		$post         = $this->stub_request();
+		$wp_admin_bar = $this->stub_admin_bar( $post, '0', '0' );
+
+		$copy              = Mockery::mock( WP_Post::class );
+		$copy->ID          = 456;
+		$copy->post_status = $copy_status;
+
+		$this->copy_links
+			->expects( 'get_rewrite_copy' )
+			->with( $post )
+			->andReturn( $copy );
+
+		$wp_admin_bar
+			->expects( 'add_menu' )
+			->times( $expected )
+			->with(
+				[
+					'id'    => 'edit-rewrite-republish',
+					'title' => 'Edit Rewritten Post',
+					'href'  => $edit_link,
+				],
+			);
+
+		$this->instance->admin_bar_render();
+	}
+
+	/**
+	 * Provides Rewrite & Republish copies, with how many links the admin bar gets for them.
+	 *
+	 * @return array<string, array<int, string|int|null>>
+	 */
+	public static function provide_rewrite_copies() {
+		return [
+			'a copy that can be edited'    => [ 'dp-rewrite-republish', 'http://example.com/edit-copy', 1 ],
+			'a copy in the trash'          => [ 'trash', 'http://example.com/edit-copy', 0 ],
+			'a copy that cannot be edited' => [ 'dp-rewrite-republish', null, 0 ],
 		];
 	}
 
