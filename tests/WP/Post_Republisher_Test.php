@@ -1257,6 +1257,34 @@ final class Post_Republisher_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the original gets its slug back from the trash after the republish of a rewrite copy that was in the trash itself.
+	 *
+	 * @covers ::republish
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::copy_to_original
+	 * @covers \Yoast\WP\Duplicate_Post\Post_Duplicator::replace_custom_fields
+	 *
+	 * @return void
+	 */
+	public function test_original_keeps_its_slug_after_the_republish_of_a_restored_copy() {
+		$original = $this->create_original_post( [ 'post_name' => 'the-original-slug' ] );
+		$copy     = $this->create_rewrite_and_republish_copy( $original );
+
+		\wp_trash_post( $copy->ID );
+		\wp_untrash_post( $copy->ID );
+
+		$this->assertSame( [ '' ], \get_post_meta( $copy->ID, '_wp_desired_post_slug', false ), 'The restored copy does not have the empty field.' );
+
+		$this->instance->republish( \get_post( $copy->ID ), $original );
+
+		$this->assertSame( [], \get_post_meta( $original->ID, '_wp_desired_post_slug', false ), 'The original received the field of the copy.' );
+
+		\wp_trash_post( $original->ID );
+		\wp_untrash_post( $original->ID );
+
+		$this->assertSame( 'the-original-slug', \get_post( $original->ID )->post_name );
+	}
+
+	/**
 	 * Tests that republish preserves the original post slug even when title changes.
 	 *
 	 * @covers ::republish

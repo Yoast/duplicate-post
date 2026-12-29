@@ -24,6 +24,7 @@ final class Post_Duplicator_Test extends TestCase {
 	private const FIELDS = [
 		'_edit_lock',
 		'_edit_last',
+		'_wp_desired_post_slug',
 		'_dp_original',
 		'_dp_is_rewrite_republish_copy',
 		'_dp_has_rewrite_republish_copy',
@@ -1772,7 +1773,7 @@ final class Post_Duplicator_Test extends TestCase {
 		$post = $this->mock_post();
 
 		Monkey\Functions\when( '\get_post_custom_keys' )
-			->justReturn( [ '_edit_lock', '_thumbnail_id', '_wp_page_template', 'price' ] );
+			->justReturn( [ '_edit_lock', '_wp_desired_post_slug', '_thumbnail_id', '_wp_page_template', 'price' ] );
 		Monkey\Functions\when( '\get_post_custom_values' )->alias(
 			static function ( $name ) {
 				return [ 'The value of ' . $name ];
