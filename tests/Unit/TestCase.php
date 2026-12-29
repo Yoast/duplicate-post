@@ -13,6 +13,15 @@ use Yoast\WPTestUtils\BrainMonkey\YoastTestCase;
 abstract class TestCase extends YoastTestCase {
 
 	/**
+	 * Makes the site look like one with Elementor. Only for a test that runs in a separate process.
+	 *
+	 * @return void
+	 */
+	protected function activate_elementor() {
+		\define( 'ELEMENTOR_VERSION', '4.4.4' );
+	}
+
+	/**
 	 * Stubs the translation functions so that a text of the plugin comes back with a mark before it.
 	 * Each function has its own mark. A text that is asked for with another text domain comes back unchanged.
 	 *

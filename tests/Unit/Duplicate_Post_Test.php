@@ -6,6 +6,7 @@ use Brain\Monkey;
 use Mockery;
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Elementor;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
@@ -68,6 +69,7 @@ final class Duplicate_Post_Test extends TestCase {
 			$this->mock_part( Legacy_Copy_Hooks::class, 'the old copy functions' ),
 			$this->mock_part( Plugin_Links::class, 'the links on the Plugins screen' ),
 			$this->mock_part( Copy_Permissions::class, 'the rights' ),
+			$this->mock_part( Elementor::class, 'Elementor' ),
 		);
 	}
 
@@ -105,6 +107,55 @@ final class Duplicate_Post_Test extends TestCase {
 
 		$this->assertSame( $this->get_parts_of_every_request(), $this->started );
 		$this->assertFalse( \has_action( 'admin_init', [ $this->instance, 'register_admin_hooks' ] ) );
+	}
+
+	/**
+	 * Tests that, on a site with Elementor, the part for Elementor is started right after the republisher, also outside wp-admin.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::__construct
+	 * @covers \Yoast\WP\Duplicate_Post\Duplicate_Post::register_hooks
+	 *
+	 * @dataProvider provide_is_admin
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param bool $is_admin Whether the request is one in wp-admin.
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks_with_elementor( $is_admin ) {
+		$this->activate_elementor();
+
+		Monkey\Functions\when( 'is_admin' )->justReturn( $is_admin );
+
+		$this->instance->register_hooks();
+
+		$this->assertSame(
+			[
+				'the settings page',
+				'the user interface',
+				'the handlers',
+				'the watchers',
+				'the republisher',
+				'Elementor',
+				'the revisions migrator',
+				'the rights',
+			],
+			$this->started,
+		);
+	}
+
+	/**
+	 * Provides whether the request is one in wp-admin.
+	 *
+	 * @return array<string, array<bool>>
+	 */
+	public static function provide_is_admin() {
+		return [
+			'in wp-admin'      => [ true ],
+			'outside wp-admin' => [ false ],
+		];
 	}
 
 	/**

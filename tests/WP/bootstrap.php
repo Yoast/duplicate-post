@@ -35,6 +35,9 @@ if ( $duplicate_post_tests_request !== null && $duplicate_post_tests_request->ki
 if ( $duplicate_post_tests_request !== null && $duplicate_post_tests_request->kind === Regression\Test_Request::SCHEDULER && ! \defined( 'DOING_CRON' ) ) {
 	\define( 'DOING_CRON', true );
 }
+if ( $duplicate_post_tests_request !== null && \in_array( 'elementor', $duplicate_post_tests_request->other_plugins, true ) ) {
+	\define( 'ELEMENTOR_VERSION', '4.4.4' );
+}
 
 if ( $duplicate_post_tests_request !== null && $duplicate_post_tests_request->kind === Regression\Test_Request::REST_API ) {
 	// WordPress marks a request as one for the REST API right before it starts the REST API, after the plugins are loaded.

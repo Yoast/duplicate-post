@@ -79,7 +79,7 @@ final class Test_Request {
 	public $is_logged_in;
 
 	/**
-	 * The other plugins that are active on the site: `wpml`, `jetpack-markdown`.
+	 * The other plugins that are active on the site: `wpml`, `jetpack-markdown`, `elementor`.
 	 *
 	 * @var array<int, string>
 	 */
@@ -160,7 +160,7 @@ final class Test_Request {
 	}
 
 	/**
-	 * Loads the stand-ins for the other plugins. Runs after the main file of the plugin is loaded,
+	 * Loads the stand-ins for the other plugins that need one. For `elementor`, the start file of the tests sets the constant. Runs after the main file of the plugin is loaded,
 	 * and before WordPress tells the plugins that all of them are loaded.
 	 *
 	 * @return void
