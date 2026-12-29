@@ -86,6 +86,7 @@ class Post_Duplicator {
 	private const INTERNAL_META_NAMES = [
 		'_edit_lock',
 		'_edit_last',
+		'_wp_desired_post_slug',
 		'_dp_original',
 		'_dp_is_rewrite_republish_copy',
 		'_dp_has_rewrite_republish_copy',
@@ -912,6 +913,7 @@ class Post_Duplicator {
 		$meta_excludelist   = $this->get_list( $options['meta_excludelist'] );
 		$meta_excludelist[] = '_edit_lock'; // Edit lock.
 		$meta_excludelist[] = '_edit_last'; // Edit lock.
+		$meta_excludelist[] = '_wp_desired_post_slug';
 		$meta_excludelist[] = '_dp_is_rewrite_republish_copy';
 		$meta_excludelist[] = '_dp_has_rewrite_republish_copy';
 		if ( ! $options['copy_template'] ) {

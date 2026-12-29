@@ -209,7 +209,7 @@ abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 
 	/**
 	 * Tests that the rewrite copy of a post that is itself a copy names that post as its original, and does not get what WordPress
-	 * keeps about the last edit of that post.
+	 * keeps about the last edit of that post and about its time in the trash.
 	 *
 	 * @return void
 	 */
@@ -806,7 +806,7 @@ abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 	}
 
 	/**
-	 * Creates a post that is a copy of another post and that somebody edited.
+	 * Creates a post that is a copy of another post, that somebody edited and that was in the trash as a draft.
 	 *
 	 * @return WP_Post
 	 */
@@ -816,6 +816,7 @@ abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 		\update_post_meta( $post->ID, '_dp_original', self::factory()->post->create() );
 		\update_post_meta( $post->ID, '_edit_lock', '1577934245:' . $post->post_author );
 		\update_post_meta( $post->ID, '_edit_last', $post->post_author );
+		\update_post_meta( $post->ID, '_wp_desired_post_slug', '' );
 
 		return $post;
 	}
@@ -832,6 +833,7 @@ abstract class Rewrite_Start_TestCase extends Separate_Request_TestCase {
 		$this->assertSame( [ (string) $original->ID ], \get_post_meta( $copy->ID, '_dp_original', false ) );
 		$this->assertSame( [], \get_post_meta( $copy->ID, '_edit_lock', false ) );
 		$this->assertSame( [], \get_post_meta( $copy->ID, '_edit_last', false ) );
+		$this->assertSame( [], \get_post_meta( $copy->ID, '_wp_desired_post_slug', false ) );
 		$this->assertSame( [ 'green' ], \get_post_meta( $copy->ID, 'colour', false ) );
 	}
 

@@ -27,6 +27,7 @@ final class Copy_Details_Function_Test extends Copy_Details_TestCase {
 		$original = self::factory()->post->create_and_get( [ 'post_status' => 'draft' ] );
 		\update_post_meta( $original->ID, '_edit_lock', '1700000000:1' );
 		\update_post_meta( $original->ID, '_edit_last', '1' );
+		\update_post_meta( $original->ID, '_wp_desired_post_slug', '' );
 		\update_post_meta( $original->ID, '_dp_is_rewrite_republish_copy', '1' );
 		\update_post_meta( $original->ID, '_dp_has_rewrite_republish_copy', '999' );
 		\update_post_meta( $original->ID, '_dp_original', '998' );
