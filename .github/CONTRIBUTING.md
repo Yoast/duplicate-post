@@ -103,7 +103,7 @@ src/
 ├── abilities/    Abilities for the Abilities API of WordPress, and the class that registers them.
 ├── admin/        Admin screens, settings, and their views.
 ├── commands/     WP-CLI commands.
-├── compat/       Code that makes the plugin work together with other plugins (WPML, Jetpack).
+├── compat/       Code that makes the plugin work together with other plugins (WPML, Jetpack, Elementor).
 ├── handlers/     Request handlers (bulk, REST, save-post, links, …).
 ├── routes/       REST routes.
 ├── tasks/        What an ability, a REST route and a WP-CLI command do: one class per task.
