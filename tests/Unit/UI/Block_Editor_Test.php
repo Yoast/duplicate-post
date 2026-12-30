@@ -122,37 +122,63 @@ final class Block_Editor_Test extends TestCase {
 	 */
 	private function stub_current_post( array $changes = [] ) {
 		$state = ( $changes + [
-			'is_edit_post'           => true,
-			'is_new_post'            => false,
-			'has_post'               => true,
-			'is_copy'                => false,
-			'has_copy'               => false,
-			'show_links'             => true,
-			'original_id'            => '',
-			'can_edit_original'      => true,
-			'show_original_meta_box' => '0',
+			'is_edit_post'            => true,
+			'is_new_post'             => false,
+			'has_post'                => true,
+			'is_copy'                 => false,
+			'has_copy'                => false,
+			'show_links'              => true,
+			'original_id'             => '',
+			'can_edit_original'       => true,
+			'show_original_meta_box'  => '0',
+			'rewrite_copy_status'     => null,
+			'can_edit_rewrite_copy'   => true,
+			'is_another_post_current' => false,
+			'post_status'             => 'draft',
 		] );
 
 		$post = null;
 		if ( $state['has_post'] ) {
-			$post     = Mockery::mock( WP_Post::class );
-			$post->ID = 123;
+			$post              = Mockery::mock( WP_Post::class );
+			$post->ID          = 123;
+			$post->post_status = $state['post_status'];
 		}
 
 		$original     = Mockery::mock( WP_Post::class );
 		$original->ID = 64;
 
+		$current_post = $post;
+		if ( $state['is_another_post_current'] ) {
+			$current_post     = Mockery::mock( WP_Post::class );
+			$current_post->ID = 789;
+		}
+
+		$rewrite_copy = null;
+		if ( $state['rewrite_copy_status'] !== null ) {
+			$rewrite_copy              = Mockery::mock( WP_Post::class );
+			$rewrite_copy->ID          = 456;
+			$rewrite_copy->post_status = $state['rewrite_copy_status'];
+		}
+
 		$this->edit_screen->allows( 'is_edit_post' )->andReturn( $state['is_edit_post'] );
 		$this->edit_screen->allows( 'is_new_post' )->andReturn( $state['is_new_post'] );
 
 		Monkey\Functions\when( '\get_post' )->alias(
-			static function ( $post_or_id = null ) use ( $post, $original ) {
-				return ( $post_or_id === 64 ) ? $original : $post;
+			static function ( $post_or_id = null ) use ( $post, $original, $current_post ) {
+				if ( empty( $post_or_id ) ) {
+					return $current_post;
+				}
+
+				return ( [
+					64  => $original,
+					123 => $post,
+				][ $post_or_id ] ?? null );
 			},
 		);
 
 		$this->copy_links->allows( 'is_rewrite_copy' )->with( $post )->andReturn( $state['is_copy'] );
 		$this->copy_links->allows( 'has_rewrite_copy' )->with( $post )->andReturn( $state['has_copy'] );
+		$this->copy_links->allows( 'get_rewrite_copy' )->with( $post )->andReturn( $rewrite_copy );
 		$this->copy_links->allows( 'get_original_id' )->with( 123 )->andReturn( (int) $state['original_id'] );
 		$this->copy_links->allows( 'get_original' )->with( $post )->andReturn( ( $state['original_id'] === '' ) ? null : $original );
 
@@ -169,7 +195,22 @@ final class Block_Editor_Test extends TestCase {
 		Monkey\Functions\when( '\get_edit_post_link' )->alias(
 			static function ( $post_id, $context ) use ( $state ) {
 				// The answer is null when the current user cannot edit the post.
+				if ( $post_id === 456 && $context === 'raw' && $state['can_edit_rewrite_copy'] ) {
+					return 'http://fakeu.rl/rewrite-copy-edit';
+				}
+
 				return ( $post_id === 64 && $context === 'raw' && $state['can_edit_original'] ) ? 'http://fakeu.rl/original-edit' : null;
+			},
+		);
+
+		Monkey\Functions\when( '\get_option' )->returnArg();
+		Monkey\Functions\when( '\get_the_time' )->alias(
+			static function ( $format, $dated_post ) use ( $rewrite_copy ) {
+				if ( $dated_post !== $rewrite_copy ) {
+					return 'the time of another post';
+				}
+
+				return ( $format === 'date_format' ) ? 'December 30, 2026' : '10:00 am';
 			},
 		);
 
@@ -293,6 +334,28 @@ final class Block_Editor_Test extends TestCase {
 			),
 			'Does not have expected wpseo_link_suggestions_indexables filter',
 		);
+
+		$this->assertFalse( \has_filter( 'elementor/document/config' ), 'The filter of Elementor is attached on a site without Elementor.' );
+	}
+
+	/**
+	 * Tests that the data about each page is added for Elementor on a site with Elementor.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::register_hooks
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_register_hooks_with_elementor() {
+		$this->activate_elementor();
+
+		Monkey\Filters\expectAdded( 'elementor/document/config' )
+			->once()
+			->with( [ $this->instance, 'add_page_data_to_elementor_config' ], 10, 2 );
+
+		$this->instance->register_hooks();
 	}
 
 	/**
@@ -645,6 +708,201 @@ final class Block_Editor_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the Elementor script receives the same data for a post that has a rewrite copy as the block editor does.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_elementor_script
+	 *
+	 * @return void
+	 */
+	public function test_enqueue_elementor_script_for_a_post_with_a_rewrite_copy() {
+		$this->stub_current_post(
+			[
+				'has_copy'            => true,
+				'rewrite_copy_status' => 'draft',
+			],
+		);
+
+		$this->asset_manager
+			->expects( 'enqueue_elementor_script' )
+			->once()
+			->andReturnUsing(
+				function ( $edit_js_object ) {
+					$this->assertSame( \array_merge( self::JS_OBJECT, [ 'rewriteAndRepublishLink' => '' ] ), $edit_js_object );
+				},
+			);
+
+		$this->instance->enqueue_elementor_script();
+	}
+
+	/**
+	 * Tests which data Elementor receives about a page that is not the current post, next to the data that is there already.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::add_page_data_to_elementor_config
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_rewrite_copy_warning
+	 *
+	 * @dataProvider provide_elementor_pages
+	 *
+	 * @param array<string, bool|string|null>                       $changes  What is different from a post that is no copy and has no copy.
+	 * @param array<string, bool|string|array<string, string>|null> $expected What is different in the data from that of such a post.
+	 *
+	 * @return void
+	 */
+	public function test_add_page_data_to_elementor_config( $changes, $expected ) {
+		$this->stub_translations_of_the_plugin();
+		$this->stub_current_post( ( $changes + [ 'is_another_post_current' => true ] ) );
+
+		$this->assertSame(
+			[
+				'container'     => 'body',
+				'duplicatePost' => \array_merge(
+					[
+						'rewriting'          => false,
+						'originalEditURL'    => '',
+						'rewriteCopyWarning' => null,
+						'republishText'      => null,
+					],
+					$expected,
+				),
+			],
+			$this->instance->add_page_data_to_elementor_config( [ 'container' => 'body' ], 123 ),
+		);
+	}
+
+	/**
+	 * Provides the states of a page with the data for each.
+	 *
+	 * @return array<string, array<string, array<string, bool|string|array<string, string>|null>>>
+	 */
+	public static function provide_elementor_pages() {
+		return [
+			'a normal page' => [
+				'changes'  => [],
+				'expected' => [],
+			],
+			'a rewrite copy' => [
+				'changes'  => [
+					'is_copy'     => true,
+					'original_id' => '64',
+				],
+				'expected' => [
+					'rewriting'       => true,
+					'originalEditURL' => 'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678',
+					'republishText'   => 'translated: Republish',
+				],
+			],
+			'a rewrite copy that is pending review' => [
+				'changes'  => [
+					'is_copy'     => true,
+					'original_id' => '64',
+					'post_status' => 'pending',
+				],
+				'expected' => [
+					'rewriting'       => true,
+					'originalEditURL' => 'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678',
+					'republishText'   => 'translated: Republish',
+				],
+			],
+			'a scheduled rewrite copy' => [
+				'changes'  => [
+					'is_copy'     => true,
+					'original_id' => '64',
+					'post_status' => 'future',
+				],
+				'expected' => [
+					'rewriting'       => true,
+					'originalEditURL' => 'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678',
+				],
+			],
+			'a scheduled page that is no copy' => [
+				'changes'  => [ 'post_status' => 'future' ],
+				'expected' => [],
+			],
+			'an original with a rewrite copy in the trash' => [
+				'changes'  => [
+					'has_copy'            => true,
+					'rewrite_copy_status' => 'trash',
+				],
+				'expected' => [],
+			],
+			'an original with a scheduled rewrite copy' => [
+				'changes'  => [
+					'has_copy'            => true,
+					'rewrite_copy_status' => 'future',
+				],
+				'expected' => [
+					'rewriteCopyWarning' => [
+						'text'     => 'translated: A duplicate is scheduled to replace this post on December 30, 2026 at 10:00 am.',
+						'linkText' => 'translated: Edit the duplicate',
+						'url'      => 'http://fakeu.rl/rewrite-copy-edit',
+					],
+				],
+			],
+			'an original with a draft rewrite copy' => [
+				'changes'  => [
+					'has_copy'            => true,
+					'rewrite_copy_status' => 'draft',
+				],
+				'expected' => [
+					'rewriteCopyWarning' => [
+						'text'     => 'translated: Changes you make here will be replaced when the duplicate is republished.',
+						'linkText' => 'translated: Edit the duplicate',
+						'url'      => 'http://fakeu.rl/rewrite-copy-edit',
+					],
+				],
+			],
+			'an original with a rewrite copy that the user cannot edit' => [
+				'changes'  => [
+					'has_copy'              => true,
+					'rewrite_copy_status'   => 'draft',
+					'can_edit_rewrite_copy' => false,
+				],
+				'expected' => [
+					'rewriteCopyWarning' => [
+						'text'     => 'translated: Changes you make here will be replaced when the duplicate is republished.',
+						'linkText' => 'translated: Edit the duplicate',
+						'url'      => '',
+					],
+				],
+			],
+		];
+	}
+
+	/**
+	 * Tests that the data for Elementor stays as it is for an ID that no post has.
+	 *
+	 * WordPress answers with the current post when it is asked for the post 0.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::add_page_data_to_elementor_config
+	 *
+	 * @dataProvider provide_ids_without_a_post
+	 *
+	 * @param int $post_id The ID.
+	 *
+	 * @return void
+	 */
+	public function test_add_page_data_to_elementor_config_without_a_post( $post_id ) {
+		$this->stub_current_post();
+
+		$this->assertSame(
+			[ 'container' => 'body' ],
+			$this->instance->add_page_data_to_elementor_config( [ 'container' => 'body' ], $post_id ),
+		);
+	}
+
+	/**
+	 * Provides IDs that no post has.
+	 *
+	 * @return array<string, array<int>>
+	 */
+	public static function provide_ids_without_a_post() {
+		return [
+			'an unknown ID' => [ 999 ],
+			'no ID'         => [ 0 ],
+		];
+	}
+
+	/**
 	 * Tests that the Elementor script is not loaded without a post.
 	 *
 	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::enqueue_elementor_script
@@ -717,5 +975,31 @@ final class Block_Editor_Test extends TestCase {
 			->never();
 
 		$this->instance->hide_elementor_post_status();
+	}
+
+	/**
+	 * Tests that the deprecated method still gives other code the address for the current post.
+	 *
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_post_edit_url
+	 * @covers \Yoast\WP\Duplicate_Post\UI\Block_Editor::get_original_edit_url
+	 *
+	 * @return void
+	 */
+	public function test_get_original_post_edit_url() {
+		$this->stub_current_post(
+			[
+				'is_copy'     => true,
+				'original_id' => '64',
+			],
+		);
+
+		Monkey\Functions\expect( '_deprecated_function' )
+			->once()
+			->with( Block_Editor::class . '::get_original_post_edit_url', 'Yoast Duplicate Post 4.8' );
+
+		$this->assertSame(
+			'http://basic.wordpress.test/wp-admin/post.php?action=edit&post=64&dprepublished=1&dpcopy=123&dpnonce=12345678',
+			$this->instance->get_original_post_edit_url(),
+		);
 	}
 }

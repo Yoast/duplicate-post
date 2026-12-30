@@ -52,7 +52,7 @@ abstract class Separate_Request_TestCase extends TestCase {
 	}
 
 	/**
-	 * The other plugins that are active on the site: `wpml`, `jetpack-markdown`.
+	 * The other plugins that are active on the site: `wpml`, `jetpack-markdown`, `elementor`.
 	 *
 	 * @return array<int, string>
 	 */

@@ -38,6 +38,8 @@ What is put back after a test: every setting that was changed for the test, with
 | `Theme_Functions_Test` | The functions for theme authors, called from a page of the site. |
 | `Plugins_Screen_Test` | The links on the Plugins screen, and for whom and where the welcome notice is shown. |
 | `Jetpack_Fields_Test`, `Jetpack_Markdown_Test`, `WPML_Function_Test`, `WPML_Bulk_Test` | How the plugin works together with Jetpack and WPML. Stand-ins from `tests/WP/Doubles/` take the place of those plugins. They are loaded before the plugins of the site finish loading. |
+| `Elementor_Fields_Test` | Which custom fields of Elementor a copy and a rewrite copy get, which ones the original loses after a republish, and which styles of the original Elementor is asked to clear, for requests in wp-admin, to the REST API and of the scheduler. Also that all fields are copied on a site without Elementor. The tests only say that Elementor is active and store its fields by hand. |
+| `Elementor_Editor_Test` | What the plugin tells the Elementor editor about each page that it opens: whether the page is a rewrite copy, where the user goes after the republish, the text of the button that republishes, the warning about a rewrite copy, and the warning about an original that was edited in the meantime. Also that nothing is added for a page that does not exist and on a site without Elementor. |
 
 ### The start-up tests
 
@@ -89,7 +91,7 @@ Not tested anywhere in `tests/WP/`:
 - Sending the settings form. The tests store the settings directly and then start a fresh request.
 - The WP-CLI commands. WP-CLI is not loaded in these tests. The unit tests check the commands with stand-ins for the classes of WP-CLI.
 - The welcome notice on a site that is part of a network. The tests only check the cases in which no notice is shown.
-- The real Jetpack and WPML. The stand-ins only do what the plugin asks of them.
+- The real Jetpack, WPML and Elementor. The stand-ins only do what the plugin asks of them.
 - The scripts for the block editor, the classic editor and Elementor, and most of the notices and links that the plugin prints on the screens of wp-admin.
 - The check for changes between a rewrite copy and its original.
 

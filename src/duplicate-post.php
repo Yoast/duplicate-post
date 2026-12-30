@@ -4,6 +4,7 @@ namespace Yoast\WP\Duplicate_Post;
 
 use Yoast\WP\Duplicate_Post\Admin\Options_Page;
 use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
+use Yoast\WP\Duplicate_Post\Compat\Elementor;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
@@ -114,6 +115,13 @@ class Duplicate_Post {
 	protected $copy_permissions;
 
 	/**
+	 * Elementor object.
+	 *
+	 * @var Elementor
+	 */
+	protected $elementor;
+
+	/**
 	 * Initializes the main class.
 	 *
 	 * @param User_Interface     $user_interface     The User_Interface object.
@@ -129,6 +137,7 @@ class Duplicate_Post {
 	 * @param Legacy_Copy_Hooks  $legacy_copy_hooks  The Legacy_Copy_Hooks object.
 	 * @param Plugin_Links       $plugin_links       The Plugin_Links object.
 	 * @param Copy_Permissions   $copy_permissions   The Copy_Permissions object.
+	 * @param Elementor          $elementor          The Elementor object.
 	 */
 	public function __construct(
 		User_Interface $user_interface,
@@ -143,7 +152,8 @@ class Duplicate_Post {
 		Welcome_Notice $welcome_notice,
 		Legacy_Copy_Hooks $legacy_copy_hooks,
 		Plugin_Links $plugin_links,
-		Copy_Permissions $copy_permissions
+		Copy_Permissions $copy_permissions,
+		Elementor $elementor
 	) {
 		$this->user_interface     = $user_interface;
 		$this->handler            = $handler;
@@ -158,6 +168,7 @@ class Duplicate_Post {
 		$this->legacy_copy_hooks  = $legacy_copy_hooks;
 		$this->plugin_links       = $plugin_links;
 		$this->copy_permissions   = $copy_permissions;
+		$this->elementor          = $elementor;
 	}
 
 	/**
@@ -176,6 +187,11 @@ class Duplicate_Post {
 		$this->handler->register_hooks();
 		$this->watchers->register_hooks();
 		$this->post_republisher->register_hooks();
+
+		if ( \defined( 'ELEMENTOR_VERSION' ) ) {
+			$this->elementor->register_hooks();
+		}
+
 		$this->revisions_migrator->register_hooks();
 		$this->copy_permissions->register_hooks();
 	}

@@ -76,6 +76,10 @@ class Block_Editor {
 		\add_action( 'admin_enqueue_scripts', [ $this, 'should_previously_used_keyword_assessment_run' ], 9 );
 		\add_action( 'enqueue_block_editor_assets', [ $this, 'enqueue_block_editor_scripts' ] );
 		\add_filter( 'wpseo_link_suggestions_indexables', [ $this, 'remove_original_from_wpseo_link_suggestions' ], 10, 3 );
+
+		if ( \defined( 'ELEMENTOR_VERSION' ) ) {
+			\add_filter( 'elementor/document/config', [ $this, 'add_page_data_to_elementor_config' ], 10, 2 );
+		}
 	}
 
 	/**
@@ -92,6 +96,37 @@ class Block_Editor {
 
 		$edit_js_object = $this->generate_js_object( $post );
 		$this->asset_manager->enqueue_elementor_script( $edit_js_object );
+	}
+
+	/**
+	 * Adds what the Elementor script needs to know about a page to the data that Elementor loads for that page.
+	 *
+	 * Elementor asks for this data for every page that its editor opens, also when the user goes to another page inside the editor.
+	 *
+	 * @param array<string, array<string, string>|bool|int|string|null> $config  The data that Elementor loads for the page.
+	 * @param int                                                       $post_id The ID of the page.
+	 *
+	 * @return array<string, array<string, array<string, string>|bool|string|null>|bool|int|string|null> The data, with an entry of the plugin when the page exists.
+	 */
+	public function add_page_data_to_elementor_config( $config, $post_id ) {
+		// For an empty ID, get_post() returns the current post.
+		$post = ( empty( $post_id ) ) ? null : \get_post( $post_id );
+
+		if ( ! $post instanceof WP_Post ) {
+			return $config;
+		}
+
+		$is_rewrite_copy = $this->copy_links->is_rewrite_copy( $post );
+
+		$config['duplicatePost'] = [
+			'rewriting'          => $is_rewrite_copy,
+			'originalEditURL'    => $this->get_original_edit_url( $post ),
+			'rewriteCopyWarning' => $this->get_rewrite_copy_warning( $post ),
+			// In the Elementor editor, a click on the button only saves a scheduled copy.
+			'republishText'      => ( $is_rewrite_copy && $post->post_status !== 'future' ) ? \__( 'Republish', 'duplicate-post' ) : null,
+		];
+
+		return $config;
 	}
 
 	/**
@@ -215,11 +250,11 @@ class Block_Editor {
 	/**
 	 * Generates a URL to the original post edit screen.
 	 *
+	 * @param WP_Post|null $post The copy.
+	 *
 	 * @return string The URL. Empty if the copy post doesn't have an original.
 	 */
-	private function get_original_edit_url() {
-		$post = \get_post();
-
+	private function get_original_edit_url( $post ) {
 		if ( ! $post instanceof WP_Post || ! $this->copy_links->is_rewrite_copy( $post ) ) {
 			return '';
 		}
@@ -238,6 +273,40 @@ class Block_Editor {
 			],
 			\admin_url( 'post.php?action=edit&post=' . $original_post_id ),
 		);
+	}
+
+	/**
+	 * Generates the warning that the Elementor editor shows for a post that has a Rewrite & Republish copy.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return array<string, string>|null The sentence, the text of the link and its URL. The URL is empty when the user cannot edit the copy.
+	 *                                    Null when the post has no copy or the copy is in the trash.
+	 */
+	private function get_rewrite_copy_warning( WP_Post $post ) {
+		$copy = $this->copy_links->get_rewrite_copy( $post );
+
+		if ( ! $copy instanceof WP_Post || $copy->post_status === 'trash' ) {
+			return null;
+		}
+
+		$text = \__( 'Changes you make here will be replaced when the duplicate is republished.', 'duplicate-post' );
+
+		if ( $copy->post_status === 'future' ) {
+			$text = \sprintf(
+				/* translators: %1$s: scheduled date of the copy, %2$s: scheduled time of the copy. */
+				\__( 'A duplicate is scheduled to replace this post on %1$s at %2$s.', 'duplicate-post' ),
+				\get_the_time( \get_option( 'date_format' ), $copy ),
+				\get_the_time( \get_option( 'time_format' ), $copy ),
+			);
+		}
+
+		return [
+			'text'     => $text,
+			'linkText' => \__( 'Edit the duplicate', 'duplicate-post' ),
+			// get_edit_post_link() returns null when the current user cannot edit the copy.
+			'url'      => \esc_url_raw( (string) \get_edit_post_link( $copy->ID, 'raw' ) ),
+		];
 	}
 
 	/**
@@ -271,7 +340,7 @@ class Block_Editor {
 			'showLinks'               => $this->plugin_options->get( 'duplicate_post_show_link' ),
 			'showLinksIn'             => $this->plugin_options->get( 'duplicate_post_show_link_in' ),
 			'rewriting'               => ( $is_rewrite_and_republish_copy ) ? 1 : 0,
-			'originalEditURL'         => $this->get_original_edit_url(),
+			'originalEditURL'         => $this->get_original_edit_url( $post ),
 			'showOriginalMetaBox'     => (int) $this->plugin_options->get( 'duplicate_post_show_original_meta_box' ) === 1,
 			'originalItem'            => $original_data,
 		];
@@ -366,6 +435,6 @@ class Block_Editor {
 	public function get_original_post_edit_url() {
 		\_deprecated_function( __METHOD__, 'Yoast Duplicate Post 4.8' );
 
-		return $this->get_original_edit_url();
+		return $this->get_original_edit_url( \get_post() );
 	}
 }

@@ -491,6 +491,18 @@ trait Plugin_Entry_Points {
 	}
 
 	/**
+	 * Asks which data the plugins add for a page that the Elementor editor opens, the way Elementor does.
+	 *
+	 * @param int                  $post_id The page.
+	 * @param array<string, mixed> $config  The data that is there already.
+	 *
+	 * @return array<string, mixed> The data with what the plugins add.
+	 */
+	protected function get_elementor_config( $post_id, array $config ) {
+		return $this->let_wordpress_ask( 'elementor/document/config', $config, $post_id );
+	}
+
+	/**
 	 * Asks which bulk actions the plugin adds to the list of posts of a type.
 	 *
 	 * @param string $post_type The post type.

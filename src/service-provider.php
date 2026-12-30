@@ -14,6 +14,7 @@ use Yoast\WP\Duplicate_Post\Admin\Plugin_Upgrade;
 use Yoast\WP\Duplicate_Post\Commands\Clone_Command;
 use Yoast\WP\Duplicate_Post\Commands\Info_Command;
 use Yoast\WP\Duplicate_Post\Commands\Rewrite_Command;
+use Yoast\WP\Duplicate_Post\Compat\Elementor;
 use Yoast\WP\Duplicate_Post\Compat\Jetpack;
 use Yoast\WP\Duplicate_Post\Compat\Legacy_Copy_Hooks;
 use Yoast\WP\Duplicate_Post\Compat\WPML_Translations;
@@ -89,6 +90,7 @@ class Service_Provider {
 			Legacy_Copy_Hooks::class,
 			Plugin_Links::class,
 			Copy_Permissions::class,
+			Elementor::class,
 		],
 
 		Edit_Screen::class              => [],
@@ -180,6 +182,7 @@ class Service_Provider {
 		],
 		Plugin_Upgrade::class           => [ Plugin_Options::class ],
 
+		Elementor::class                => [],
 		Jetpack::class                  => [],
 		Legacy_Copy_Hooks::class        => [ Plugin_Options::class ],
 		WPML_Translations::class        => [ Post_Duplicator::class ],
