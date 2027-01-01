@@ -43,7 +43,7 @@ class Revisions_Migrator {
 		foreach ( $copy_revisions as $revision ) {
 			$revision->post_parent = $original_post->ID;
 			$revision->post_name   = "$original_post->ID-revision-v1";
-			\wp_update_post( $revision );
+			\wp_update_post( \wp_slash( (array) $revision ) );
 		}
 
 		$revisions_to_keep = \wp_revisions_to_keep( $original_post );

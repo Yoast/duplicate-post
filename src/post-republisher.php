@@ -867,8 +867,8 @@ class Post_Republisher {
 		$sent_form   = $_POST;
 		$_POST['ID'] = $original_post->ID;
 
-		// Republish the original post.
-		$rewritten_post_id = \wp_update_post( $post_to_be_rewritten );
+		// Republish the original post. wp_update_post() expects slashed data.
+		$rewritten_post_id = \wp_update_post( \wp_slash( (array) $post_to_be_rewritten ) );
 
 		if ( isset( $sent_form['ID'] ) ) {
 			$_POST['ID'] = $sent_form['ID'];
